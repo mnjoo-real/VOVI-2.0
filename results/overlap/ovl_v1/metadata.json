@@ -1,0 +1,66 @@
+{
+  "args": {
+    "dataset": [
+      "zeroth",
+      "fleurs"
+    ],
+    "engine": "sensevoice",
+    "sep": [
+      "none",
+      "vad",
+      "convtasnet",
+      "gated"
+    ],
+    "overlap": [
+      0.0,
+      0.25,
+      0.5,
+      1.0
+    ],
+    "sir": [
+      0.0
+    ],
+    "limit": 40,
+    "seed": 20261116,
+    "no_oracle": false,
+    "no_detect": false,
+    "name": "ovl_v1"
+  },
+  "engine": {
+    "engine": "sherpa-onnx",
+    "model": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+    "language": "ko",
+    "itn": true
+  },
+  "separators": {
+    "none": {
+      "method": "none (mixture as one stream)"
+    },
+    "convtasnet": {
+      "method": "Conv-TasNet",
+      "weights": "JorisCos/ConvTasNet_Libri2Mix_sepclean_16k",
+      "package": "asteroid",
+      "train_data": "Libri2Mix sep_clean (English read speech, 16 kHz)",
+      "params_m": 5.07
+    }
+  },
+  "detector": {
+    "model": "pyannote/segmentation-3.0",
+    "export": "sherpa-onnx",
+    "int8": true,
+    "frame_s": 0.016875,
+    "window_s": 10.0
+  },
+  "started": "2026-11-16 23:51:01",
+  "datasets": {
+    "zeroth": {
+      "pairs": 40,
+      "partner": "different speaker"
+    },
+    "fleurs": {
+      "pairs": 40,
+      "partner": "different utterance"
+    }
+  },
+  "finished": "2026-11-17 01:19:28"
+}

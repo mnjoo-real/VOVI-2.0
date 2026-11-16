@@ -169,6 +169,28 @@ logs/latency_*.csv  발화 종료 → 자막 / 수어 시작까지 지연 기록
 - 숫자 표기 차이(“2011년” vs “이천십일 년”)는 오류로 잡히므로 `cer_no_digit`도 함께 본다.
 - 소음 제거(`--denoise`)는 현재 `none`만 있고 다음 단계에서 RNNoise / DeepFilterNet을 추가한다.
 
+### 겹침 발화 평가 (`vovi_eval.overlap`)
+
+두 사람이 동시에 말할 때 각자의 자막이 얼마나 정확한지 측정한다.
+
+```bash
+# 추가 설치 (torch 2.2.2 = Intel Mac 마지막 wheel)
+.venv/bin/pip install --only-binary :all: "torch==2.2.2" "torchaudio==2.2.2" "numpy<2" asteroid-filterbanks rapidfuzz
+.venv/bin/pip install --no-deps asteroid
+# 실행
+.venv/bin/python -m vovi_eval.overlap --dataset zeroth fleurs --sep none vad convtasnet gated \
+    --overlap 0 0.25 0.5 1.0 --sir 0 --limit 40 --name ovl_v1
+```
+
+| 구성 | 내용 |
+|---|---|
+| 섞기 | 발화 A + 다른 화자의 발화 B, 음성 구간만 남기고 겹침 비율 0/25/50/100 %(짧은 발화 기준), 같은 크기(SIR 0 dB) |
+| 시스템 | `none` 자막 1줄 · `vad` 쉼 기준 턴 분할 · `convtasnet` 항상 2화자 분리 · `gated` 겹침 감지된 턴만 분리 · `oracle` 따로 녹음된 원본 |
+| 겹침 감지 | pyannote segmentation-3.0 (ONNX int8, 1.5 MB), P(겹침) ≥ 0.3 이면 분리 |
+| 지표 | cpCER(화자별 자막, 최소 순열), bagCER(내용 전체), 감지 프레임 P/R/F1, RTF |
+
+`vad`·`gated`의 턴→화자 배정은 정답 라벨을 쓴다(HUD에서는 카메라 입 움직임으로 배정한다는 가정). 결과: `results/overlap/ovl_v1/`.
+
 ## 수어 렌더러 (자체 SVG) · 비수지 표현
 
 `vovi_hud/sign/svgrender.py` — MediaPipe와 무관한 파라미터식 SVG 렌더러. 같은 SVG를 HUD(resvg로 래스터화), 웹, 발표 자료, 향후 iPad 앱에서 그대로 쓴다.

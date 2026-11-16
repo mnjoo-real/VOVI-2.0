@@ -8,3 +8,9 @@ kiwipiepy
 certifi
 resvg-py
 noisereduce
+# overlapped speech (vovi_eval.overlap): torch 2.2.2 is the last x86_64 macOS wheel
+torch==2.2.2
+torchaudio==2.2.2
+asteroid-filterbanks
+# asteroid itself: pip install --no-deps asteroid   (its full dependency list pulls in a training stack we don't need)
+rapidfuzz
