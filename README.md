@@ -42,6 +42,18 @@ cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
 | 지문자 | 한글 자모 (`지문자:ㄱ`) | A–Z (`fs:A`) |
 | 수어 사전 | `data/signs/` (AI-Hub) | `data/signs_asl/` (ASL Citizen 등, 별도로 받아야 함) |
 
+#### ASL 사전 만들기: Microsoft ASL Citizen (`sign/aslcitizen.py`)
+
+```bash
+.venv/bin/python -m vovi_hud.sign.aslcitizen --list MEETING DOCUMENT      # 있는 수어인지 확인
+.venv/bin/python -m vovi_hud.sign.aslcitizen --words-file data/asl_vocab_demo.txt
+```
+- 데이터: ASL Citizen (Desai et al., NeurIPS 2023) — 수어 2,731개, 영상 83,399개, 농인 포함 수어자 52명. **Microsoft 공식 배포본**을 라이선스 동의 후 사용(연구용, 재배포 금지).
+- 42.8 GB zip을 받지 않고, 공식 URL에서 **필요한 영상만 HTTP range 요청으로** 꺼낸다(영상당 약 0.6 MB). 로컬 zip도 `--src`로 지정 가능.
+- 단어마다 수어자 3명의 영상을 MediaPipe로 추적해 가장 잘 잡힌 것을 고르고, 몸·손(Holistic) + 얼굴 블렌드셰이프(FaceLandmarker)를 저장.
+- 영상, 분할 CSV, 추출한 키포인트(`data/aslcitizen/`, `data/signs_asl/`)는 git에서 제외.
+- ASL Citizen에 REPORT·QUESTION·PREPARE가 없어서, 영어 테스트 문장은 있는 수어(DOCUMENT, ASK, SEND)로 표현했다. 다른 수어로 바꿔치기하지 않는다.
+
 처음 실행하면 macOS가 터미널의 카메라·마이크 권한을 물어봄 → 허용 후 다시 실행.
 뒷면 카메라(상대방을 향한 외장 카메라)를 쓸 때는 `--camera 1 --no-mirror`.
 

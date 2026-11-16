@@ -109,6 +109,12 @@ def main():
             total = sum(len(v) for v in sets.values()) * len(conds) * len(dens)
             k = 0
             for dname, rows in sets.items():
+                lang = datasets.LANG.get(dname, "ko")
+                if lang not in eng.langs:
+                    print(f"[{eng.name}] skips {dname} (language {lang})")
+                    k += len(rows) * len(conds) * len(dens)
+                    continue
+                eng.lang = lang
                 for row in rows:
                     clean = datasets.read_audio(row)
                     for dn_name, dn in dens.items():

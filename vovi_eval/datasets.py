@@ -1,4 +1,4 @@
-"""Korean speech test sets with reference transcripts.
+"""Korean and English speech test sets with reference transcripts.
 
 Each prepared set lives in data/eval/<name>/ as
     wavs/<id>.wav        16 kHz mono PCM16
@@ -7,6 +7,9 @@ Each prepared set lives in data/eval/<name>/ as
 
     python -m vovi_eval.datasets zeroth
     python -m vovi_eval.datasets fleurs
+    python -m vovi_eval.datasets fleurs_en librispeech librispeech_other     # English
+
+LANG maps each set to its language; English sets are scored by WER (textnorm.py).
 """
 from __future__ import annotations
 
@@ -38,7 +41,24 @@ SOURCES = {
         "license": "CC BY 4.0 (Google FLEURS)",
         "note": "read Wikipedia sentences, ko_kr test split",
     },
+    "fleurs_en": {
+        "url_tsv": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/en_us/test.tsv",
+        "url_audio": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/en_us/audio/test.tar.gz",
+        "license": "CC BY 4.0 (Google FLEURS)",
+        "note": "read Wikipedia sentences, en_us test split (same sentences as the Korean set, translated)",
+    },
+    "librispeech": {
+        "url": "https://www.openslr.org/resources/12/test-clean.tar.gz",
+        "license": "CC BY 4.0 (LibriSpeech, OpenSLR SLR12)",
+        "note": "read audiobooks, test-clean",
+    },
+    "librispeech_other": {
+        "url": "https://www.openslr.org/resources/12/test-other.tar.gz",
+        "license": "CC BY 4.0 (LibriSpeech, OpenSLR SLR12)",
+        "note": "read audiobooks, test-other (harder speakers / recordings)",
+    },
 }
+LANG = {"zeroth": "ko", "fleurs": "ko", "fleurs_en": "en", "librispeech": "en", "librispeech_other": "en"}
 
 
 def _download(url: str, dest: Path) -> Path:
@@ -114,11 +134,12 @@ def prepare_zeroth() -> Path:
     return out
 
 
-def prepare_fleurs() -> Path:
-    src = SOURCES["fleurs"]
-    out = DATA / "fleurs"
-    tsv = _download(src["url_tsv"], DATA / "_raw" / "fleurs_ko_test.tsv")
-    tgz = _download(src["url_audio"], DATA / "_raw" / "fleurs_ko_test.tar.gz")
+def prepare_fleurs(set_name: str = "fleurs") -> Path:
+    src = SOURCES[set_name]
+    out = DATA / set_name
+    tag = "ko" if set_name == "fleurs" else set_name.split("_")[1]
+    tsv = _download(src["url_tsv"], DATA / "_raw" / f"fleurs_{tag}_test.tsv")
+    tgz = _download(src["url_audio"], DATA / "_raw" / f"fleurs_{tag}_test.tar.gz")
     meta = {}
     with open(tsv, encoding="utf-8") as f:
         for row in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -141,11 +162,42 @@ def prepare_fleurs() -> Path:
                          "duration": round(len(audio) / SR, 3), "speaker": info["gender"],
                          "sentence_id": info["sid"]})
     rows.sort(key=lambda r: r["id"])
-    _write(out, rows, {"name": "fleurs", **src, "tsv_sha256": _sha256(tsv), "audio_sha256": _sha256(tgz)})
+    _write(out, rows, {"name": set_name, "lang": LANG[set_name], **src, "tsv_sha256": _sha256(tsv),
+                       "audio_sha256": _sha256(tgz)})
     return out
 
 
-PREPARE = {"zeroth": prepare_zeroth, "fleurs": prepare_fleurs}
+def prepare_librispeech(name: str = "librispeech") -> Path:
+    """LibriSpeech test set: FLAC + one *.trans.txt per chapter ("<id> TEXT IN CAPITALS")."""
+    src = SOURCES[name]
+    out = DATA / name
+    tgz = _download(src["url"], DATA / "_raw" / Path(src["url"]).name)
+    (out / "wavs").mkdir(parents=True, exist_ok=True)
+    trans, audio_of = {}, {}
+    with tarfile.open(tgz) as tar:
+        for m in tar:
+            if not m.isfile():
+                continue
+            if m.name.endswith(".trans.txt"):
+                for line in tar.extractfile(m).read().decode("utf-8").splitlines():
+                    uid, _, text = line.partition(" ")
+                    trans[uid] = text.strip()
+            elif m.name.endswith(".flac"):
+                audio, sr = sf.read(io.BytesIO(tar.extractfile(m).read()), dtype="float32")
+                uid = Path(m.name).stem
+                path = out / "wavs" / f"{uid}.wav"
+                sf.write(path, _to_16k_mono(audio, sr), SR, subtype="PCM_16")
+                audio_of[uid] = (path, len(audio) / sr)
+    rows = [{"id": uid, "path": str(p.relative_to(ROOT)), "text": trans[uid], "duration": round(d, 3),
+             "speaker": uid.split("-")[0]} for uid, (p, d) in sorted(audio_of.items()) if uid in trans]
+    _write(out, rows, {"name": name, "lang": "en", **src, "raw_sha256": _sha256(tgz)})
+    return out
+
+
+PREPARE = {"zeroth": prepare_zeroth, "fleurs": prepare_fleurs,
+           "fleurs_en": lambda: prepare_fleurs("fleurs_en"),
+           "librispeech": prepare_librispeech,
+           "librispeech_other": lambda: prepare_librispeech("librispeech_other")}
 
 
 def load(name: str, limit: int | None = None, seed: int = 0) -> list[dict]:

@@ -63,12 +63,13 @@ def _en() -> Profile:
         code="en", sign_language="ASL", sign_dir=ROOT / "data" / "signs_asl",
         classify=grammar_en.classify, make_translator=GlossTranslatorEn,
         test_sentences=[
+            # worded with signs that exist in ASL Citizen (no REPORT / QUESTION / PREPARE there)
             "Hello, let's start today's meeting.",
-            "Did you finish the report?",
+            "Did you finish the document?",
             "Where is the meeting?",
             "We are not meeting today.",
-            "Please prepare the report by next Monday.",
-            "If you have a question, please tell me.",
+            "Please send the document next Monday.",
+            "If you don't understand, please ask me.",
             "Let's go eat lunch together.",
             "Wow, that is amazing!",
         ],

@@ -38,7 +38,7 @@ import numpy as np
 from . import keypoints as kp
 from . import nmm as N
 from . import nonmanual as geo
-from .dictionary import SignClip, SignDictionary, safe_name
+from .dictionary import SignClip, SignDictionary, reindex, safe_name
 
 FPS = 30.0
 CONF = 0.1            # joint confidence below this = not detected
@@ -469,8 +469,11 @@ def convert(root: Path, view="F", signer=None, words=None, include_sentences=Fal
             print(f"  keep self-recorded clip for {g}")
             continue
         written.append(dic.save(clip))
+        dic.clips.pop(g, None)     # keep memory flat over thousands of words
         print(f"\r[aihub] {k + 1}/{len(cands)} {g}            ", end="", flush=True)
     print(f"\n[aihub] wrote {len(written)} clips to {dic.root}")
+    if written:
+        reindex(dic.root)          # lazy loading for large dictionaries (3,000 words)
     return written
 
 

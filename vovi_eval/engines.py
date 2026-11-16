@@ -35,6 +35,8 @@ def _sherpa_model(name: str) -> Path:
 class Engine:
     name = "base"
     info: dict = {}
+    langs = ("ko", "en")    # languages the engine can transcribe
+    lang = "ko"             # set by the runner per dataset
 
     def load(self) -> None: ...
 
@@ -46,6 +48,8 @@ class Whisper(Engine):
     def __init__(self, size: str, beam: int = 1, threads: int = 4):
         self.size, self.beam, self.threads = size, beam, threads
         self.name = f"whisper-{size}"
+        if size.endswith(".en"):          # English-only checkpoints
+            self.langs, self.lang = ("en",), "en"
         self.info = {"engine": "faster-whisper", "model": size, "compute_type": "int8", "beam": beam,
                      "device": "cpu"}
 
@@ -54,7 +58,7 @@ class Whisper(Engine):
         self.m = WhisperModel(self.size, device="cpu", compute_type="int8", cpu_threads=self.threads)
 
     def transcribe(self, audio):
-        segs, _ = self.m.transcribe(audio, language="ko", beam_size=self.beam, vad_filter=False,
+        segs, _ = self.m.transcribe(audio, language=self.lang, beam_size=self.beam, vad_filter=False,
                                     condition_on_previous_text=False, without_timestamps=True)
         return " ".join(s.text.strip() for s in segs).strip()
 
@@ -65,19 +69,26 @@ class SenseVoice(Engine):
 
     def __init__(self, threads: int = 4):
         self.threads = threads
-        self.info = {"engine": "sherpa-onnx", "model": self.MODEL, "language": "ko", "itn": True}
+        self.info = {"engine": "sherpa-onnx", "model": self.MODEL, "language": "set per dataset", "itn": True}
+        self.r = {}
+
+    def _rec(self, lang):
+        if lang not in self.r:   # the language is fixed when the recogniser is built
+            import sherpa_onnx
+            d = _sherpa_model(self.MODEL)
+            self.r[lang] = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+                model=str(d / "model.int8.onnx"), tokens=str(d / "tokens.txt"),
+                num_threads=self.threads, language=lang, use_itn=True)
+        return self.r[lang]
 
     def load(self):
-        import sherpa_onnx
-        d = _sherpa_model(self.MODEL)
-        self.r = sherpa_onnx.OfflineRecognizer.from_sense_voice(
-            model=str(d / "model.int8.onnx"), tokens=str(d / "tokens.txt"),
-            num_threads=self.threads, language="ko", use_itn=True)
+        self._rec(self.lang)
 
     def transcribe(self, audio):
-        s = self.r.create_stream()
+        r = self._rec(self.lang)
+        s = r.create_stream()
         s.accept_waveform(SR, audio)
-        self.r.decode_stream(s)
+        r.decode_stream(s)
         return s.result.text.strip()
 
 
@@ -88,6 +99,7 @@ class Zipformer(Engine):
     def __init__(self, threads: int = 4):
         self.threads = threads
         self.info = {"engine": "sherpa-onnx", "model": self.MODEL, "mode": "streaming, fed whole utterance"}
+        self.langs = ("ko",)
 
     def load(self):
         import sherpa_onnx

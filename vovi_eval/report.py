@@ -4,6 +4,8 @@
 
 CER is corpus-level (total character edits / total reference characters), with a
 95% bootstrap confidence interval over utterances (1000 resamples, fixed seed).
+The headline metric ("err") is CER for Korean sets and WER for English sets
+(datasets.LANG): Korean spacing is unreliable, English words are the natural unit.
 """
 from __future__ import annotations
 
@@ -13,6 +15,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+
+from .datasets import LANG
 
 # Fixed categorical order (reference palette, light mode). Colour follows the
 # engine name, never its rank, so the same engine keeps its colour across charts.
@@ -56,6 +60,11 @@ def summarize(rows: list[dict]) -> list[dict]:
         stt = np.array([float(r["stt_s"]) for r in g])
         dns = np.array([float(r.get("denoise_s") or 0) for r in g])
         lo, hi = _cer_ci(ce, cl, rng)
+        wea = np.array([int(r["word_err"]) for r in g])
+        wla = np.array([int(r["word_len"]) for r in g])
+        wlo, whi = _cer_ci(wea, wla, rng)
+        en = LANG.get(ds, "ko") == "en"
+        ea, la = (wea, wla) if en else (ce, cl)
         out.append({
             "dataset": ds, "engine": eng, "denoise": dn, "noise": nz, "snr": snr, "n": len(g),
             "cer": round(ce.sum() / max(cl.sum(), 1), 4), "cer_ci_low": round(lo, 4), "cer_ci_high": round(hi, 4),
@@ -66,6 +75,11 @@ def summarize(rows: list[dict]) -> list[dict]:
             "total_rtf": round((stt.sum() + dns.sum()) / dur.sum(), 3),
             "latency_p50_s": round(float(np.median(stt)), 3), "latency_p95_s": round(float(np.percentile(stt, 95)), 3),
             "audio_s_mean": round(float(dur.mean()), 2),
+            "wer_ci_low": round(wlo, 4), "wer_ci_high": round(whi, 4),
+            "metric": "WER" if en else "CER",
+            "err": round(ea.sum() / max(la.sum(), 1), 4),
+            "err_ci_low": round(wlo if en else lo, 4), "err_ci_high": round(whi if en else hi, 4),
+            "err_no_digit": round(ea[nd].sum() / max(la[nd].sum(), 1), 4),
         })
     return out
 
@@ -109,9 +123,9 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
             xs = np.arange(len(snrs))
             for eng in engines_:
                 pts = {r["snr"]: r for r in rows if r["engine"] == eng and r["noise"] in (nz, "-")}
-                y = [pts[s]["cer"] * 100 if s in pts else np.nan for s in snrs]
-                lo = [pts[s]["cer_ci_low"] * 100 if s in pts else np.nan for s in snrs]
-                hi = [pts[s]["cer_ci_high"] * 100 if s in pts else np.nan for s in snrs]
+                y = [pts[s]["err"] * 100 if s in pts else np.nan for s in snrs]
+                lo = [pts[s]["err_ci_low"] * 100 if s in pts else np.nan for s in snrs]
+                hi = [pts[s]["err_ci_high"] * 100 if s in pts else np.nan for s in snrs]
                 c = engine_color(eng, seen)
                 ax.fill_between(xs, lo, hi, color=c, alpha=0.12, linewidth=0)
                 ax.plot(xs, y, color=c, linewidth=2, marker="o", markersize=6,
@@ -119,11 +133,11 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
             ax.set_xticks(xs, [("clean" if s == "clean" else f"{s} dB") for s in snrs])
             ax.set_title(f"noise: {nz}", color=TEXT, fontsize=11, loc="left")
             ax.set_xlabel("SNR", color=TEXT2, fontsize=10)
-        axes[0][0].set_ylabel("CER (%)  ↓ better", color=TEXT2, fontsize=10)
+        axes[0][0].set_ylabel(f"{rows[0]['metric']} (%)  ↓ better", color=TEXT2, fontsize=10)
         axes[0][0].set_ylim(bottom=0)
         handles, labels = axes[0][0].get_legend_handles_labels()
         fig.legend(handles, labels, loc="upper right", frameon=False, fontsize=10, labelcolor=TEXT)
-        fig.suptitle(f"STT CER vs noise — {ds}, denoise={dn}  (shaded: 95% CI)", color=TEXT, fontsize=12, x=0.01, ha="left")
+        fig.suptitle(f"STT {rows[0]['metric']} vs noise — {ds}, denoise={dn}  (shaded: 95% CI)", color=TEXT, fontsize=12, x=0.01, ha="left")
         fig.tight_layout(rect=(0, 0, 0.86, 0.94))
         p = out / f"cer_vs_snr_{ds}_{dn}.png"
         fig.savefig(p, dpi=160)
@@ -154,9 +168,9 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
             xs = np.arange(len(snrs))
             for dn in dens:
                 pts = {r["snr"]: r for r in rows if r["denoise"] == dn and r["noise"] in (nz, "-")}
-                y = [pts[s]["cer"] * 100 if s in pts else np.nan for s in snrs]
-                lo = [pts[s]["cer_ci_low"] * 100 if s in pts else np.nan for s in snrs]
-                hi = [pts[s]["cer_ci_high"] * 100 if s in pts else np.nan for s in snrs]
+                y = [pts[s]["err"] * 100 if s in pts else np.nan for s in snrs]
+                lo = [pts[s]["err_ci_low"] * 100 if s in pts else np.nan for s in snrs]
+                hi = [pts[s]["err_ci_high"] * 100 if s in pts else np.nan for s in snrs]
                 c = dn_color(dn)
                 if "@" not in dn:   # CI bands only for the full-strength series, blends would hide them
                     ax.fill_between(xs, lo, hi, color=c, alpha=0.10, linewidth=0)
@@ -165,11 +179,11 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
             ax.set_xticks(xs, [("clean" if s == "clean" else f"{s} dB") for s in snrs])
             ax.set_title(f"noise: {nz}", color=TEXT, fontsize=11, loc="left")
             ax.set_xlabel("SNR", color=TEXT2, fontsize=10)
-        axes[0][0].set_ylabel("CER (%)  ↓ better", color=TEXT2, fontsize=10)
+        axes[0][0].set_ylabel(f"{rows[0]['metric']} (%)  ↓ better", color=TEXT2, fontsize=10)
         axes[0][0].set_ylim(bottom=0)
         handles, labels = axes[0][0].get_legend_handles_labels()
         fig.legend(handles, labels, loc="upper right", frameon=False, fontsize=10, labelcolor=TEXT, title="denoise")
-        fig.suptitle(f"Denoising front-end vs STT CER — {ds}, {eng}  (shaded: 95% CI)", color=TEXT, fontsize=12,
+        fig.suptitle(f"Denoising front-end vs STT {rows[0]['metric']} — {ds}, {eng}  (shaded: 95% CI)", color=TEXT, fontsize=12,
                      x=0.01, ha="left")
         fig.tight_layout(rect=(0, 0, 0.86, 0.94))
         p = out / f"denoise_{ds}_{eng}.png"
@@ -186,14 +200,14 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
         _style(ax)
         for r in rows:
             c = engine_color(r["engine"], seen)
-            ax.errorbar(r["rtf"], r["cer"] * 100, yerr=[[100 * (r["cer"] - r["cer_ci_low"])], [100 * (r["cer_ci_high"] - r["cer"])]],
+            ax.errorbar(r["rtf"], r["err"] * 100, yerr=[[100 * (r["err"] - r["err_ci_low"])], [100 * (r["err_ci_high"] - r["err"])]],
                         fmt="o", color=c, markersize=8, markeredgecolor=SURFACE, markeredgewidth=2, elinewidth=1.5, capsize=0)
-            ax.annotate(r["engine"], (r["rtf"], r["cer"] * 100), textcoords="offset points", xytext=(8, 4),
+            ax.annotate(r["engine"], (r["rtf"], r["err"] * 100), textcoords="offset points", xytext=(8, 4),
                         fontsize=10, color=TEXT)
         ax.axvline(1.0, color=TEXT2, linewidth=1, linestyle=(0, (4, 3)))
         ax.text(1.0, ax.get_ylim()[1], " real-time limit (RTF=1)", color=TEXT2, fontsize=9, va="top")
         ax.set_xlabel("RTF on this CPU  ← faster", color=TEXT2, fontsize=10)
-        ax.set_ylabel("CER (%)  ↓ better", color=TEXT2, fontsize=10)
+        ax.set_ylabel(f"{rows[0]['metric']} (%)  ↓ better", color=TEXT2, fontsize=10)
         ax.set_xlim(left=0)
         ax.set_ylim(bottom=0)
         ax.set_title(f"Accuracy vs speed — {ds}, clean", color=TEXT, fontsize=12, loc="left")
@@ -218,12 +232,12 @@ def build(out: Path) -> None:
         w.writerows(summary)
     files = plot(summary, out)
     print(f"[report] {out / 'summary.csv'}")
-    hdr = f"{'dataset':8} {'engine':24} {'denoise':8} {'noise':8} {'snr':>5} {'n':>4} {'CER%':>6} {'95% CI':>13} {'noDigit':>7} {'RTF':>5}"
+    hdr = f"{'dataset':8} {'engine':24} {'denoise':8} {'noise':8} {'snr':>5} {'n':>4} {'err%':>6} {'95% CI':>13} {'noDigit':>7} {'RTF':>5}"
     print(hdr)
     for s in summary:
         print(f"{s['dataset']:8} {s['engine']:24} {s['denoise']:8} {s['noise']:8} {s['snr']:>5} {s['n']:>4} "
-              f"{100 * s['cer']:6.1f} {100 * s['cer_ci_low']:6.1f}-{100 * s['cer_ci_high']:<6.1f} "
-              f"{100 * s['cer_no_digit']:7.1f} {s['rtf']:5.2f}")
+              f"{100 * s['err']:6.1f} {100 * s['err_ci_low']:6.1f}-{100 * s['err_ci_high']:<6.1f} "
+              f"{100 * s['err_no_digit']:7.1f} {s['rtf']:5.2f} {s['metric']}")
     for p in files:
         print(f"[chart] {p}")
 

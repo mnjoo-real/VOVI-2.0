@@ -1,0 +1,58 @@
+# ASL Citizen glosses for the English demo.  Format: GLOSS [| extra English words]
+# (only glosses that exist in ASL Citizen; the test sentences in lang.py use these words)
+HELLO
+TODAY
+START
+MEETING | meet
+FINISH | done
+DOCUMENT
+WHERE
+NOT
+WE
+YOU
+ME | i
+MY
+YOUR
+PLEASE
+NEXT
+MONDAY
+TELL
+ASK
+HAVE
+GO
+EAT1 | eat
+LUNCH1 | lunch
+TOGETHER
+WOW
+AMAZING
+THAT
+WHAT1 | what
+WHEN
+WHO
+WHY
+HOW1 | how
+THANKYOU | thanks
+SORRY
+YES
+NO
+TIME
+WORK
+TOMORROW
+YESTERDAY
+WEEK
+UNDERSTAND
+AGAIN
+SLOW
+WAIT
+HELP
+KNOW
+GOOD
+NAME
+PROJECT
+SEND
+READY
+PLAN
+BOSS
+OFFICE
+DISCUSS
+IF

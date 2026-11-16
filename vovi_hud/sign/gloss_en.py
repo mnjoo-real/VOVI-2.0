@@ -22,7 +22,8 @@ from .gloss import GlossToken
 from .grammar_en import WH
 
 CONTRACTIONS = {"n't": " not", "'re": " are", "'m": " am", "'ll": " will", "'ve": " have", "'d": " would"}
-SPECIAL = {"can't": "can not", "won't": "will not", "cannot": "can not", "let's": "let us"}
+# "let's": ASL marks a suggestion without a LET sign, so it is dropped (grammar_en still sees it)
+SPECIAL = {"can't": "can not", "won't": "will not", "cannot": "can not", "let's": ""}
 DROP = {"a", "an", "the", "is", "am", "are", "was", "were", "be", "been", "being", "to", "of",
         "do", "does", "did", "'s", "s"}
 TIME = {"today", "tomorrow", "yesterday", "now", "later", "tonight", "morning", "afternoon", "evening",
