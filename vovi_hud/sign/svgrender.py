@@ -41,6 +41,8 @@ class Style:
     depth: bool = False
     impact: bool = False
     amplify: float = 1.0
+    halo: bool = True    # dark band around the hand (readable in front of the face)
+    palm: bool = True    # filled palm when the palm faces the viewer (orientation parameter)
 
     def label(self) -> str:
         fx = "".join(c for c, on in (("M", self.motion), ("D", self.depth), ("I", self.impact)) if on) or "-"
@@ -322,12 +324,32 @@ class SvgRenderer:
         w = self.sw * 0.85 * s
         if st.hand == 1:
             self._dot(center, self.sw * 1.4, INK)
-        elif st.hand == 2:
-            for f in kp.FINGERS:
-                self._poly(Hp[[0, f[0], f[len(f) // 2], f[-1]]], w=w)
-        elif st.hand >= 3:
-            for a, b in kp.HAND_EDGES:
-                self._poly(Hp[[a, b]], w=w * 0.7)
+            return self._dot(Hp[0], self.sw * 0.95)
+        if st.hand == 2:
+            lines = [Hp[[0, f[0], f[len(f) // 2], f[-1]]] for f in kp.FINGERS]
+            lw = w
+        else:
+            lines = [Hp[[a, b]] for a, b in kp.HAND_EDGES]
+            lw = w * 0.7
+        # halo: a card-coloured band under the hand so it stays readable in front of the
+        # face or body (where the hand is - chin, cheek, chest - is part of the sign)
+        if st.halo:
+            for ln in lines:
+                self._poly(ln, color=CARD, w=lw + 2 * self.sw * 0.55)
+        # palm orientation: filled palm = palm faces the viewer, empty = back of the hand
+        # (2-D winding of wrist -> index base -> pinky base; edge-on hands stay empty)
+        if st.palm:
+            a, b = Hp[5] - Hp[0], Hp[17] - Hp[0]
+            cross = float(a[0] * b[1] - a[1] * b[0])
+            area = abs(cross) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-6)
+            facing = (cross > 0) ^ (side == "lh") ^ self.mirror
+            if facing and area > 0.25:
+                # stroked with the same colour so it still shows under the finger lines
+                self._add(f'<polygon points="{_pts(Hp[kp.PALM])}" fill="{ACCENT}" stroke="{ACCENT}" '
+                          f'stroke-width="{_f(lw * 2.2)}" stroke-linejoin="round" opacity="0.75"/>')
+        for ln in lines:
+            self._poly(ln, w=lw)
+        if st.hand >= 3:
             for p in Hp[[4, 8, 12, 16, 20]]:
                 self._dot(p, 2.5 * s, INK)
         if st.hand > 0:

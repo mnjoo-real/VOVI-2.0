@@ -44,7 +44,37 @@ cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
 ```
 SPACE 녹화 시작(3초 카운트다운)/정지 → `p` 미리보기 → `s` 저장 / `r` 다시.
 저장 위치: `data/signs/<gloss>.json` (어깨 중심·어깨너비 기준으로 정규화된 키포인트).
-정확한 동작은 국립국어원 한국수어사전 영상을 참고. AI Hub 수어 데이터가 승인되면 같은 포맷으로 변환하는 어댑터만 추가하면 됨.
+정확한 동작은 국립국어원 한국수어사전 영상을 참고.
+
+## 수지 표현: AI-Hub 수어 데이터 가져오기 (`sign/aihub.py`)
+
+AI-Hub 「수어 영상」 데이터셋의 **키포인트(OpenPose JSON)와 형태소 라벨**을 VoVi 수어 사전 형식으로 변환한다.
+영상은 필요 없고 정면(F) 뷰만 쓰며, `.zip` 파일을 풀지 않고 그대로 읽는다.
+
+```bash
+# 1) 무엇이 들어 있는지 확인만 (파일 안 씀)
+.venv/bin/python -m vovi_hud.sign.aihub ~/Downloads/수어영상 --words-file data/aihub_vocab_demo.txt --dry-run
+# 2) 시연용 어휘 변환 → data/signs/*.json
+.venv/bin/python -m vovi_hud.sign.aihub ~/Downloads/수어영상 --words-file data/aihub_vocab_demo.txt
+# 전체 단어 / 문장 영상에서도 형태소 단위로 잘라오기
+.venv/bin/python -m vovi_hud.sign.aihub ~/Downloads/수어영상 --include-sentences
+```
+
+| 단계 | 처리 |
+|---|---|
+| 몸 | OpenPose BODY_25 → MediaPipe 33점 배치, 클립 전체의 어깨 중앙값으로 한 번만 정규화(흔들림 없음) |
+| 손 | 21점 구조가 동일. 신뢰도 낮은 관절은 버리고 0.3초 이하 공백은 보간, 3프레임 평활 |
+| 얼굴 | dlib 68점 → 렌더러의 눈썹·눈·입술 그룹으로 매핑, 얼굴 윤곽은 턱선 + 콧등으로 맞춤 |
+| 비수지 | 수어 시작 전 프레임 = 그 수어자의 무표정 → 거기서의 **변화량**만 채널로 저장 |
+| 구간 | 형태소 라벨 [시작−0.15초, 끝+0.15초]. 단어 영상 우선, 문장 영상은 단어 영상이 없을 때만 |
+| 수어자 | `--signer REAL01`로 지정, 아니면 손 추적 신뢰도가 가장 높은 수어자 |
+
+동형이의어 번호는 떼서 등록한다(`생각1` → 사전 단어 `생각`). 직접 녹화한 클립은 덮어쓰지 않는다.
+테스트(데이터 없이 합성 샘플로): `.venv/bin/python -m tests.test_aihub`
+
+**손 그리기** (`svgrender.py`, 연구 변수로 끄고 켤 수 있음)
+- `halo`: 손 둘레의 어두운 띠. 손이 얼굴·몸 앞에 있어도 위치(턱·뺨·가슴 = 수어의 '위치' 요소)가 읽힌다.
+- `palm`: 손바닥이 보는 사람을 향하면 손바닥을 파랗게 채움, 손등이면 비움 (수어의 '손바닥 방향' 요소).
 
 ## 구조
 
