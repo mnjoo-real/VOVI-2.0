@@ -47,6 +47,7 @@ class Grammar:
     cond_end: int | None = None         # char index where the conditional clause ends
     label: str = "평서문"
     cues: list[str] = field(default_factory=list)
+    lang: str = "ko"                    # ko -> KSL templates, en -> ASL templates (grammar_en.py)
 
 
 LABELS = {"declarative": "평서문", "wh_question": "설명의문문", "yn_question": "판정의문문",
@@ -126,6 +127,24 @@ TEMPLATES = {
     "conditional": {"browInnerUp": 0.5, "browOuterUpLeft": 0.55, "browOuterUpRight": 0.55,
                     "eyeWideLeft": 0.3, "eyeWideRight": 0.3},
 }
+# ASL (Kacorri & Huenerfauth 2014; Huenerfauth et al. 2011; Weast 2008; Liddell 1980):
+#   wh-question  brows LOWERED + head tilted forward      (KSL raises the brows instead)
+#   yes/no Q     brows raised + eyes wide + head forward
+#   negation     head shake + mild brow furrow
+#   conditional  brows raised + head tilt on the 'if' clause, then a pause
+# The wh-furrow is kept moderate and paired with the forward head tilt: a strong
+# lowered-brow face was read as anger in avatar tests (Huenerfauth et al. 2011).
+TEMPLATES_ASL = {
+    "wh_question": {"browDownLeft": 0.55, "browDownRight": 0.55, "eyeSquintLeft": 0.3, "eyeSquintRight": 0.3},
+    "yn_question": {"browInnerUp": 0.7, "browOuterUpLeft": 0.8, "browOuterUpRight": 0.8,
+                    "eyeWideLeft": 0.5, "eyeWideRight": 0.5},
+    "imperative": {"eyeWideLeft": 0.3, "eyeWideRight": 0.3},
+    "propositive": {},
+    "exclamative": TEMPLATES["exclamative"],
+    "negation": {"browDownLeft": 0.4, "browDownRight": 0.4, "mouthFrownLeft": 0.3, "mouthFrownRight": 0.3},
+    "conditional": {"browInnerUp": 0.55, "browOuterUpLeft": 0.6, "browOuterUpRight": 0.6,
+                    "eyeWideLeft": 0.3, "eyeWideRight": 0.3},
+}
 NEG_LEAD_S = 0.4        # negative marker starts before the manual signs
 COND_PAUSE_S = 0.35     # pause (휴지) after the conditional clause
 AMPLIFY = {"imperative": 1.2}
@@ -145,23 +164,27 @@ def overlay(kind_or_g, u: float, t_abs: float, part: str = "main") -> tuple[dict
         for k, v in tpl.items():
             ch[k] = max(ch.get(k, 0.0), v * w)
 
+    asl = getattr(g, "lang", "ko") == "en"
+    T = TEMPLATES_ASL if asl else TEMPLATES
     if part == "cond":
-        add(TEMPLATES["conditional"], _env(u))
-        return ch, (0.0, 0.0, 0.0), None
+        add(T["conditional"], _env(u))
+        return ch, (0.0, -0.12 * _env(u) if asl else 0.0, 0.0), None   # ASL: head tilted back
     e = 1.0 if part == "lead" else _env(u)
     if part != "lead":
-        if g.kind in TEMPLATES:
-            add(TEMPLATES[g.kind], e)
+        if g.kind in T:
+            add(T[g.kind], e)
         if g.kind == "yn_question":
-            pitch += 0.20 * e                       # chin pulled toward the body
-        elif g.kind == "propositive":
-            pitch += 0.30 * e                       # head bowed
+            pitch += 0.20 * e                       # KSL chin toward the body / ASL head forward
+        elif g.kind == "wh_question" and asl:
+            pitch += 0.12 * e                       # ASL head tilted forward
+        elif g.kind == "propositive" and not asl:
+            pitch += 0.30 * e                       # KSL head bowed
         elif g.kind == "declarative" and u > 0.82:
             v = (u - 0.82) / 0.18                   # one small nod at the end
             pitch += 0.22 * math.sin(math.pi * v)
             cue = "nod"
     if g.negation:
-        add(TEMPLATES["negation"], e)
+        add(T["negation"], e)
         yaw += 0.28 * e * math.sin(2 * math.pi * 2.6 * t_abs)  # head shake ~2.6 Hz
         cue = "shake"
     return ch, (yaw, pitch, roll), cue

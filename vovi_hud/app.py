@@ -6,6 +6,7 @@ sign-language panel generated from the transcript.
     python -m vovi_hud.app                 # camera + mic
     python -m vovi_hud.app --no-mic        # camera only; SPACE injects test sentences
     python -m vovi_hud.app --stt-model base
+    python -m vovi_hud.app --lang en       # English speech -> ASL (see lang.py)
 
 Keys
     q / ESC   quit
@@ -18,6 +19,7 @@ Keys
     , .       non-manual exaggeration (nmm gain) - / +
     n         (MIRROR) calibrate your neutral face: relax and look at the camera for ~1 s
     g         sentence-level grammatical NMM on/off (question, negation, ...)
+    o         mouthing on/off
     v         save the current sign panel as SVG (results/svg/)
     x         clear sign queue
 """
@@ -34,26 +36,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import lang as LANG
 from . import textdraw as td
-from .sign import grammar as G
 from .sign.dictionary import SignDictionary
-from .sign.gloss import GlossTranslator
 from .sign.player import SignPlayer
 from .sign import nonmanual as nm
 from .sign.svgrender import PRESETS, SvgRenderer, cycle
 from .vision import FaceTracker, HolisticTracker
 
 ROOT = Path(__file__).resolve().parents[1]
-TEST_SENTENCES = [
-    "안녕하세요 오늘 회의를 시작하겠습니다",
-    "보고서 다 끝났어요?",
-    "회의 어디에서 해요?",
-    "오늘 회의는 안 해요",
-    "다음 주 월요일까지 보고서를 준비해 주세요",
-    "질문 있으면 말씀해 주세요",
-    "같이 점심 먹으러 가자",
-    "와 정말 대단하다!",
-]
 CAPTION_TTL = 7.0
 PANEL_W, PANEL_H = 360, 400
 
@@ -96,13 +87,16 @@ class App:
         self.cap = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
+        self.L = LANG.get(args.lang)
+        self.ui = self.L.ui
         if not self.cap.isOpened():
-            raise SystemExit("카메라를 열 수 없습니다. 시스템 설정 > 개인정보 보호 > 카메라에서 터미널 권한을 확인하세요.")
+            raise SystemExit(self.ui["no_camera"])
         self.faces = FaceTracker()
         self.holistic: HolisticTracker | None = None
-        self.dic = SignDictionary().load()
-        self.translator = GlossTranslator(self.dic)
+        self.dic = SignDictionary(self.L.sign_dir).load()
+        self.translator = self.L.make_translator(self.dic)
         self.player = SignPlayer(max_lag=args.max_lag)
+        self.player.lang = self.L.code
         self.renderer = SvgRenderer(PANEL_W, PANEL_H)
         self.style = PRESETS[args.style]
         self.calib: list[dict] | None = None   # collecting neutral-face samples when not None
@@ -116,7 +110,7 @@ class App:
         self.seg_speaker: dict[int, int | None] = {}
         self.speaking = False
         self.level = (-90.0, -50.0)
-        self.status = "STT 로딩 중…" if not args.no_mic else "마이크 꺼짐 (SPACE: 테스트 문장)"
+        self.status = self.ui["stt_loading"] if not args.no_mic else self.ui["mic_off"]
         self.test_i = 0
         self.test_seg = 100000
         self.last_metric = {}
@@ -125,16 +119,17 @@ class App:
         self.audio = None
         if not args.no_mic:
             from .audio import AudioPipeline
-            prompt = "회의, 보고서, 발표, 일정, 프로젝트" if args.prompt else None
+            prompt = self.L.stt_prompt if args.prompt else None
             self.audio = AudioPipeline(args.stt_model, cpu_threads=args.stt_threads,
-                                       partials=args.partials, initial_prompt=prompt)
+                                       partials=args.partials, initial_prompt=prompt,
+                                       language=self.L.code, hallucinations=self.L.hallucinations)
             self.audio.start()
-        print(f"[sign] dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
+        print(f"[sign] {self.L.sign_language} dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
         tokens = self.translator.translate(text)
-        gram = G.classify(text)
+        gram = self.L.classify(text)
         self.captions[face_id] = (text, time.monotonic() + CAPTION_TTL)
         self.history.append(text)
         self.player.amplify = self.style.amplify
@@ -155,8 +150,8 @@ class App:
             kind = ev[0]
             if kind == "level":
                 self.level = (ev[1], ev[2])
-                if self.status.startswith("STT"):
-                    self.status = f"듣는 중 · {self.args.stt_model}"
+                if self.status == self.ui["stt_loading"]:
+                    self.status = f"{self.ui['listening']} · {self.args.stt_model}"
             elif kind == "vad_start":
                 self.speaking = True
                 self.faces.reset_talk()
@@ -241,12 +236,12 @@ class App:
             card = td.text_box(token.label, size, PANEL_W - 40, bg=(70, 60, 50, 230), max_lines=2)
             td.blend(img, card, (PANEL_W - card.shape[1]) // 2, int(PANEL_H * 0.86) - card.shape[0])  # keep the face visible
         if kp_frame is None and token is None:
-            hint = "수어 대기 중" if self.mode == "HUD" else "몸이 보이게 서 주세요"
+            hint = self.ui["waiting"] if self.mode == "HUD" else self.ui["stand"]
             td.put_text(img, hint, 12, PANEL_H // 2 - 14, 22, bg=(0, 0, 0, 0))
         label = ""
         if token is not None:
-            label = {"sign": f"수어 [{token.label}]", "fs": f"지문자 {token.label}",
-                     "text": f"수어 없음 · {token.label}"}[token.kind]
+            label = {"sign": f"{self.ui['sign']} [{token.label}]", "fs": f"{self.ui['fs']} {token.label}",
+                     "text": f"{self.ui['no_sign']} · {token.label}"}[token.kind]
         H, W = frame.shape[:2]
         x, y = W - PANEL_W - 20, H - PANEL_H - 70
         cv2.rectangle(frame, (x - 3, y - 3), (x + PANEL_W + 2, y + PANEL_H + 2), (90, 90, 90), 2)
@@ -255,30 +250,30 @@ class App:
         gram = self.player.current_grammar
         gtxt = f"  · {gram.label}" if gram and self.mode == "HUD" else ""
         if not self.player.grammar_on:
-            gtxt = "  · 문법표지 꺼짐"
+            gtxt = f"  · {self.ui['grammar_off']}"
         if not self.player.mouthing_on:
-            gtxt += "  · 입모양 꺼짐"
-        td.put_text(frame, f"{label}{gtxt}   대기 {lag:.1f}s", x, y + PANEL_H + 8, 20)
+            gtxt += f"  · {self.ui['mouthing_off']}"
+        td.put_text(frame, f"{label}{gtxt}   {self.ui['queue']} {lag:.1f}s", x, y + PANEL_H + 8, 20)
         td.put_text(frame, f"{self.style.label()}  ink {metric['ink'] * 100:.1f}%  prim {metric['primitives']}",
                     x, y - 34, 16, bg=(0, 0, 0, 120))
         if self.mode == "MIRROR":  # live non-manual measures (deviation from neutral)
             ch = self.renderer.last_channels
             yaw, pitch, roll = (np.degrees(x) for x in self.renderer.last_head)
             src = "MediaPipe blendshape" if kp_frame is not None and kp_frame.get("nmm") else "geometry"
-            lines = [f"비수지 채널 ({src})", f"head yaw {yaw:+.0f}° pitch {pitch:+.0f}° roll {roll:+.0f}°"]
+            lines = [f"{self.ui['nmm']} ({src})", f"head yaw {yaw:+.0f}° pitch {pitch:+.0f}° roll {roll:+.0f}°"]
             if ch:
                 top = sorted(((v, k) for k, v in ch.items() if v > 0.15), reverse=True)[:10]
                 lines += [f"{k:18s} {'█' * int(v * 10):10s} {v:.2f}" for v, k in top]
             else:
-                lines.append("얼굴 인식 안 됨")
+                lines.append(self.ui["no_face"])
             if self.calib is not None:
-                lines.insert(0, f"중립 표정 보정 중… {len(self.calib)}/30")
+                lines.insert(0, f"{self.ui['calib']} {len(self.calib)}/30")
             td.put_text(frame, "\n".join(lines), x - 330, y, 15, bg=(0, 0, 0, 150), max_w=320)
 
     def draw_status(self, frame):
         db, floor = self.level
         mic = "●" if self.speaking else "○"
-        td.put_text(frame, f"VoVi HUD · {self.mode} · {self.status} · {mic} · {self.fps:.0f} fps", 16, 14, 20)
+        td.put_text(frame, f"VoVi HUD · {self.L.sign_language} · {self.mode} · {self.status} · {mic} · {self.fps:.0f} fps", 16, 14, 20)
         if self.audio is not None:
             w = int(np.clip((db + 70) / 60, 0, 1) * 200)
             cv2.rectangle(frame, (16, 50), (216, 58), (60, 60, 60), -1)
@@ -298,7 +293,7 @@ class App:
                 self.holistic = HolisticTracker()
             self.renderer.reset_motion()
         elif k == ord(" "):
-            text = TEST_SENTENCES[self.test_i % len(TEST_SENTENCES)]
+            text = self.L.test_sentences[self.test_i % len(self.L.test_sentences)]
             self.test_i += 1
             self.test_seg += 1
             sp = self.faces.speaker()
@@ -342,7 +337,7 @@ class App:
             while True:
                 ok, raw = self.cap.read()
                 if not ok:
-                    print("카메라 프레임을 읽지 못했습니다.")
+                    print(self.ui["no_frame"])
                     break
                 frame = cv2.flip(raw, 1) if self.args.mirror else raw.copy()
                 self.poll_audio()
@@ -388,6 +383,8 @@ def main():
                     help="show interim captions while speaking (extra CPU; best with --stt-model base)")
     ap.add_argument("--prompt", action="store_true", help="bias STT with meeting vocabulary")
     ap.add_argument("--style", default="sketch", choices=list(PRESETS))
+    ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
+                    help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
     App(ap.parse_args()).run()
 

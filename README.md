@@ -20,6 +20,28 @@ cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
 .venv/bin/python -m vovi_hud.app --no-mic       # 카메라만, SPACE로 테스트 문장 입력
 .venv/bin/python -m vovi_hud.app --stt-model base --partials   # 더 빠르게 + 말하는 중 중간 자막
 ```
+### 언어 전환: 한국어→KSL / 영어→ASL (`--lang`)
+
+```bash
+.venv/bin/python -m vovi_hud.app --lang en                 # 영어 음성 → ASL (영어 시연용)
+.venv/bin/python -m vovi_hud.app --lang en --stt-model small.en   # 영어 전용 Whisper (더 정확)
+.venv/bin/python -m vovi_hud.app --lang ko                 # 기본값: 한국어 → KSL
+```
+
+렌더러·플레이어·키포인트 형식은 공통이고, 언어별로 바뀌는 것은 `vovi_hud/lang.py` 한 곳에 모여 있다.
+
+| | 한국어 → KSL | 영어 → ASL |
+|---|---|---|
+| 문장 분석 | kiwipiepy 형태소 (`grammar.py`, `gloss.py`) | 규칙 기반, 모델 다운로드 없음 (`grammar_en.py`, `gloss_en.py`) |
+| 어순 | 한국어 어순 그대로 | 시간어 앞으로, 의문사 문장 끝으로, 관사·be동사·조동사 do 생략 (절 단위) |
+| wh-의문문 | 눈썹 **올림** + 눈 크게 | 눈썹 **내림** + 고개 앞으로 (화난 표정으로 안 보이게 약하게) |
+| 예/아니오 의문문 | 눈썹 올림 + 턱 당김 | 눈썹 올림 + 고개 앞으로 |
+| 부정 | 고개 젓기 + 눈썹·입꼬리 내림 | 고개 젓기 + 약한 눈썹 내림 |
+| 조건 | 눈썹 올림 → 휴지 | 눈썹 올림 + 고개 뒤로 → 휴지 |
+| 입모양 | 한글 음절 → 열림/둥긂/펴짐/닫힘 | 영어 철자 모음 → 같은 4종 |
+| 지문자 | 한글 자모 (`지문자:ㄱ`) | A–Z (`fs:A`) |
+| 수어 사전 | `data/signs/` (AI-Hub) | `data/signs_asl/` (ASL Citizen 등, 별도로 받아야 함) |
+
 처음 실행하면 macOS가 터미널의 카메라·마이크 권한을 물어봄 → 허용 후 다시 실행.
 뒷면 카메라(상대방을 향한 외장 카메라)를 쓸 때는 `--camera 1 --no-mirror`.
 

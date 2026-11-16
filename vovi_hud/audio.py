@@ -38,7 +38,8 @@ class VadConfig:
 
 class AudioPipeline(threading.Thread):
     def __init__(self, model_size: str = "small", device_index=None, cpu_threads: int = 3,
-                 partials: bool = True, vad: VadConfig | None = None, initial_prompt: str | None = None):
+                 partials: bool = True, vad: VadConfig | None = None, initial_prompt: str | None = None,
+                 language: str = "ko", hallucinations: tuple[str, ...] = HALLUCINATIONS):
         super().__init__(daemon=True)
         self.events: queue.Queue = queue.Queue()
         self.model_size = model_size
@@ -47,6 +48,8 @@ class AudioPipeline(threading.Thread):
         self.partials = partials
         self.vad = vad or VadConfig()
         self.initial_prompt = initial_prompt
+        self.language = language
+        self.hallucinations = hallucinations
         self._raw: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self.model = None
@@ -61,7 +64,7 @@ class AudioPipeline(threading.Thread):
 
     def transcribe(self, audio: np.ndarray, beam: int = 1) -> str:
         segs, _ = self.model.transcribe(
-            audio, language="ko", beam_size=beam, vad_filter=False,
+            audio, language=self.language, beam_size=beam, vad_filter=False,
             condition_on_previous_text=False, without_timestamps=True,
             initial_prompt=self.initial_prompt,
         )
@@ -71,7 +74,7 @@ class AudioPipeline(threading.Thread):
                 continue
             parts.append(s.text.strip())
         text = " ".join(p for p in parts if p)
-        if any(h in text for h in HALLUCINATIONS) and len(audio) < SR * 2.5:
+        if any(h.lower() in text.lower() for h in self.hallucinations) and len(audio) < SR * 2.5:
             return ""
         return text
 

@@ -15,6 +15,7 @@ closed).
 from __future__ import annotations
 
 import math
+import re
 
 CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
 JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
@@ -57,9 +58,32 @@ def syllables(word: str) -> list[tuple[bool, dict, bool]]:
     return out
 
 
-def channels(word: str, u: float) -> dict | None:
+# English (ASL mouthing of the English word): spelling-based vowel groups. ASL uses
+# English mouthing mostly with nouns and fingerspelled loans; the same four visible
+# contrasts are kept.
+EN_VOWEL = [("oo", NARROW), ("ew", NARROW), ("ue", NARROW), ("ou", ROUND), ("ow", ROUND), ("oa", ROUND),
+            ("aw", ROUND), ("au", ROUND), ("oi", ROUND), ("oy", ROUND), ("ee", SPREAD), ("ea", SPREAD),
+            ("ie", SPREAD), ("ei", SPREAD), ("ey", SPREAD), ("ai", FRONT), ("ay", FRONT),
+            ("a", OPEN), ("e", FRONT), ("i", SPREAD), ("y", SPREAD), ("o", ROUND), ("u", MID)]
+
+
+def syllables_en(word: str) -> list[tuple[bool, dict, bool]]:
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if len(w) > 3 and w.endswith("e") and w[-2] not in "aeiouy":   # silent final e: "make", "time"
+        w = w[:-1]
+    parts = re.findall(r"[^aeiouy]*[aeiouy]+(?:[^aeiouy]+$)?", w)
+    out = []
+    for p in parts:
+        m = re.match(r"([^aeiouy]*)([aeiouy]+)([^aeiouy]*)", p)
+        onset, vow, coda = m.groups()
+        shape = next((sh for k, sh in EN_VOWEL if vow.startswith(k)), MID)
+        out.append((bool(onset) and onset[-1] in "mbp", shape, bool(coda) and coda[0] in "mbp"))
+    return out
+
+
+def channels(word: str, u: float, lang: str = "ko") -> dict | None:
     """Mouth channels at progress u (0..1) through the sign; None = no mouthing now."""
-    syl = syllables(word)
+    syl = syllables_en(word) if lang == "en" else syllables(word)
     if not syl or u >= SPAN or u < 0:
         return None
     x = u / SPAN * len(syl)

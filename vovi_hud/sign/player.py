@@ -61,6 +61,7 @@ class SignPlayer:
         self.amplify = 1.0
         self.grammar_on = True
         self.mouthing_on = True       # Korean word mouth shapes over sign / text-card items
+        self.lang = "ko"              # mouthing language (ko | en)
         self.queue: deque[_Item] = deque()
         self.cur: _Item | None = None
         self.t0 = 0.0
@@ -129,7 +130,7 @@ class SignPlayer:
         tok = item.token
         if not self.mouthing_on or tok is None or tok.kind not in ("sign", "text"):
             return None
-        return M.channels(tok.source or tok.label, t_in / max(item.duration, 1e-3))
+        return M.channels(tok.source or tok.label, t_in / max(item.duration, 1e-3), self.lang)
 
     def _apply_grammar(self, frame: dict, item: _Item, t_in: float, now: float) -> dict:
         """clip face -> mouthing replaces the mouth -> sentence grammar markers on top."""
