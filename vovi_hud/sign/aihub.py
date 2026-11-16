@@ -167,6 +167,7 @@ def raw_frame(d: dict) -> dict | None:
     def clean(a, conf=CONF):
         b = a[:, :2].copy()
         b[a[:, 2] < conf] = np.nan
+        b[(a[:, 0] == 0) & (a[:, 1] == 0)] = np.nan   # some exports mark misses as (0, 0) with conf 1
         return b
     out["body"] = clean(body)
     for side, key in (("lh", "hand_left_keypoints_2d"), ("rh", "hand_right_keypoints_2d")):
@@ -324,6 +325,46 @@ def hand_quality(raws: list[dict | None], s: int, e: int) -> float:
     return float(np.mean([max(r["lh_conf"], r["rh_conf"]) for r in seg]))
 
 
+def auto_span(raws: list[dict | None], rise: float = 0.3) -> tuple[float, float] | None:
+    """Sign span without a morpheme label: frames where either wrist is raised more than
+    `rise` shoulder widths above its resting height (median of the first 0.3 s)."""
+    sh, wr = [], {"l": [], "r": []}
+    for r in raws:
+        b = r["body"] if r else None
+        if b is None:
+            sh.append(np.nan); wr["l"].append(np.nan); wr["r"].append(np.nan)
+            continue
+        sh.append(np.linalg.norm(b[BODY25["l_sh"]] - b[BODY25["r_sh"]]))
+        wr["l"].append(b[BODY25["l_wr"], 1]); wr["r"].append(b[BODY25["r_wr"], 1])
+    width = np.nanmedian(sh)
+    if not np.isfinite(width):
+        return None
+    n0 = max(3, int(0.3 * FPS))
+    active = np.zeros(len(raws), bool)
+    for k in ("l", "r"):
+        y = np.asarray(wr[k], float)
+        rest = np.nanmedian(y[:n0])
+        with np.errstate(invalid="ignore"):
+            active |= (rest - y) / width > rise
+    idx = np.flatnonzero(active)
+    if len(idx) == 0:
+        return None
+    return idx[0] / FPS, idx[-1] / FPS
+
+
+def read_labels(path: Path | None) -> dict[str, str]:
+    """CSV/TSV lines 'WORD1501,안녕하세요' (or the full video id). Blank gloss = not labelled."""
+    out = {}
+    if path is None or not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        parts = [x.strip() for x in re.split(r"[,\t]", line, maxsplit=1)]
+        if len(parts) == 2 and parts[1] and not line.startswith("#"):
+            m = re.search(r"(WORD|SEN)\d+", parts[0])
+            out[m.group(0) if m else parts[0]] = parts[1]
+    return out
+
+
 # ------------------------------------------------------------------ main
 def lemma(name: str) -> str:
     """'가다1' -> '가다', '회의(모임)' -> '회의'"""
@@ -332,7 +373,7 @@ def lemma(name: str) -> str:
 
 
 def convert(root: Path, view="F", signer=None, words=None, include_sentences=False, limit=None,
-            dry_run=False, out_dir: Path | None = None) -> list[Path]:
+            dry_run=False, out_dir: Path | None = None, labels: Path | None = None) -> list[Path]:
     src = Source(root)
     print(f"[aihub] indexing {root} (view {view}) ...")
     frames_idx, morph_idx = index(src, view)
@@ -341,17 +382,21 @@ def convert(root: Path, view="F", signer=None, words=None, include_sentences=Fal
     # candidates: gloss -> [(priority, quality, video, start, end)]
     cands: dict[str, list] = defaultdict(list)
     cache: dict[str, list] = {}
-    for vid in sorted(morph_idx):
-        if vid not in frames_idx:
-            continue
+    names = read_labels(labels)
+    for vid in sorted(frames_idx):
         kind = NAME_RE.search(vid).group(2)
         if kind == "SEN" and not include_sentences:
             continue
         if signer and NAME_RE.search(vid).group(3) != signer:
             continue
-        segs = morphemes(src.read(morph_idx[vid]))
+        word_id = re.search(r"(WORD|SEN|FS)\d+", vid).group(0)
+        segs = morphemes(src.read(morph_idx[vid])) if vid in morph_idx else []
         if kind == "WORD" and segs:   # word video: the whole labelled span is the sign
             segs = [(min(s for s, _, _ in segs), max(e for _, e, _ in segs), segs[0][2])]
+        elif kind == "WORD":          # no morpheme file (e.g. the light sample): label file or id,
+            segs = [(None, None, names.get(word_id, word_id))]   # span found from the wrists
+        elif not segs:
+            continue
         for s, e, g in segs:
             if want and g not in want and lemma(g) not in want:
                 continue
@@ -369,8 +414,17 @@ def convert(root: Path, view="F", signer=None, words=None, include_sentences=Fal
                 cache.clear() if len(cache) > 8 else None
                 cache[c[2]] = [raw_frame(src.read(r)) for r in frames_idx[c[2]]]
             raws = cache[c[2]]
+            if c[3] is None:
+                span = auto_span(raws)
+                if span is None:
+                    c[1] = -1.0
+                    continue
+                c[3], c[4] = span
             c[1] = hand_quality(raws, int(c[3] * FPS), int(c[4] * FPS) + 1)
         pri, q, vid, s, e = max(lst, key=lambda c: c[1])
+        if q < 0:
+            print(f"[aihub] skip {g}: no hand movement found")
+            continue
         raws = cache[vid]
         a, b = max(0, int((s - PAD_S) * FPS)), min(len(raws), int((e + PAD_S) * FPS) + 1)
         allf = to_frames(raws)
@@ -403,12 +457,14 @@ def main():
     ap.add_argument("--include-sentences", action="store_true", help="also cut signs out of sentence videos")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--out", type=Path, help="dictionary folder (default data/signs)")
+    ap.add_argument("--labels", type=Path, default=Path(__file__).resolve().parents[2] / "data" / "aihub_labels.csv",
+                    help="CSV 'WORD1501,gloss' used when a video has no morpheme file")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     words = list(a.words or [])
     if a.words_file:
         words += [w.strip() for w in a.words_file.read_text(encoding="utf-8").splitlines() if w.strip()]
-    convert(a.root, a.view, a.signer, words or None, a.include_sentences, a.limit, a.dry_run, a.out)
+    convert(a.root, a.view, a.signer, words or None, a.include_sentences, a.limit, a.dry_run, a.out, a.labels)
 
 
 if __name__ == "__main__":

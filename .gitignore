@@ -5,3 +5,7 @@ __pycache__/
 data/eval/
 models/
 logs/
+
+# AI-Hub data: licence forbids redistribution; keep local
+수어 영상_경량데이터/
+data/signs/
