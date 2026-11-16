@@ -436,9 +436,9 @@ def convert(root: Path, view="F", signer=None, words=None, include_sentences=Fal
             break
         best_pri = min(c[0] for c in lst)
         lst = [c for c in lst if c[0] == best_pri][:6]       # at most 6 signers scored per gloss
+        cache.clear()                                         # only this gloss's videos in memory
         for c in lst:
             if c[2] not in cache:
-                cache.clear() if len(cache) > 8 else None
                 cache[c[2]] = [raw_frame(src.read(r)) for r in frames_idx[c[2]]]
             raws = cache[c[2]]
             if c[3] is None:
