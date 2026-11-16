@@ -256,6 +256,8 @@ class App:
         gtxt = f"  · {gram.label}" if gram and self.mode == "HUD" else ""
         if not self.player.grammar_on:
             gtxt = "  · 문법표지 꺼짐"
+        if not self.player.mouthing_on:
+            gtxt += "  · 입모양 꺼짐"
         td.put_text(frame, f"{label}{gtxt}   대기 {lag:.1f}s", x, y + PANEL_H + 8, 20)
         td.put_text(frame, f"{self.style.label()}  ink {metric['ink'] * 100:.1f}%  prim {metric['primitives']}",
                     x, y - 34, 16, bg=(0, 0, 0, 120))
@@ -326,6 +328,8 @@ class App:
             print(f"[svg] saved {p}")
         elif k == ord("g"):
             self.player.grammar_on = not self.player.grammar_on
+        elif k == ord("o"):
+            self.player.mouthing_on = not self.player.mouthing_on
         elif k == ord("x"):
             self.player.clear()
         return True

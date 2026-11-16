@@ -50,7 +50,7 @@ class Style:
 
 
 PRESETS: dict[str, Style] = {
-    "sketch": Style(),
+    "sketch": Style(body=1),   # torso lines carry no linguistic information (MobileASL ROI studies)
     "full": Style(hand=3, nmm_gain=1.0, motion=False),
     "manual_only": Style(face=0),
     "nmm_plain": Style(nmm_gain=1.0, motion=False),

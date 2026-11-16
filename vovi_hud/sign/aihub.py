@@ -45,6 +45,9 @@ CONF = 0.1            # joint confidence below this = not detected
 HAND_CONF = 0.25      # mean hand confidence below this = hand not detected
 MAX_GAP_S = 0.3
 PAD_S = 0.15
+DEADZONE = 0.3        # face channels below this are noise for dlib-68 points
+ROBUST = ("browInnerUp", "browOuterUpLeft", "browOuterUpRight", "browDownLeft", "browDownRight",
+          "eyeWideLeft", "eyeWideRight", "eyeSquintLeft", "eyeSquintRight", "jawOpen")
 
 # OpenPose BODY_25 -> MediaPipe Pose 33
 BODY25 = {"nose": 0, "neck": 1, "r_sh": 2, "r_el": 3, "r_wr": 4, "l_sh": 5, "l_el": 6, "l_wr": 7,
@@ -310,12 +313,36 @@ def add_face_channels(frames: list[dict], neutral_until: int) -> None:
     if len(rest) < 3:
         rest = [x for x in feats if x is not None]
     neutral = geo.calibrate(rest) if rest else dict(geo.NEUTRAL)
-    for f, x in zip(frames, feats):
-        if x is not None:
-            # jawOpen is absolute in from_geometry (MediaPipe lips meet at rest); dlib inner-lip
-            # points of a resting mouth do not, so measure the opening from this signer's rest
-            x = dict(x, mouth_open=max(0.0, x["mouth_open"] - neutral["mouth_open"]))
-            f["nmm"], f["head"] = N.from_geometry(x, neutral)
+    chans, heads = [], []
+    for x in feats:
+        if x is None:
+            chans.append(None); heads.append(None)
+            continue
+        # jawOpen is absolute in from_geometry (MediaPipe lips meet at rest); dlib inner-lip
+        # points of a resting mouth do not, so measure the opening from this signer's rest
+        x = dict(x, mouth_open=max(0.0, x["mouth_open"] - neutral["mouth_open"]))
+        c, h = N.from_geometry(x, neutral)
+        chans.append(c); heads.append(h)
+    # dlib-68 points are too coarse for mouth corners, cheeks and one-sided eye changes
+    # (they produced frowns / smiles the signer never made), and break when a hand covers
+    # the face. Keep only what survives that: brows, symmetric eye aperture, jaw, head.
+    # Mouth shapes come from mouthing.py instead.
+    n = len(frames)
+    for i, f in enumerate(frames):
+        win = [c for c in chans[max(0, i - 2):i + 3] if c is not None]       # 5-frame median
+        hw = [h for h in heads[max(0, i - 2):i + 3] if h is not None]
+        if not win:
+            continue
+        med = lambda k: float(np.median([c.get(k, 0.0) for c in win]))
+        out = {}
+        for k in ROBUST:
+            v = med(k)
+            if k.startswith("eye"):          # one-sided eye change = tracking noise
+                other = k.replace("Left", "Right") if "Left" in k else k.replace("Right", "Left")
+                v = min(v, med(other))
+            out[k] = 0.0 if v < DEADZONE else (v - DEADZONE) / (1 - DEADZONE)
+        f["nmm"] = {k: round(v, 3) for k, v in out.items() if v > 0}
+        f["head"] = tuple(float(np.median([h[j] for h in hw])) for j in range(3))
 
 
 def hand_quality(raws: list[dict | None], s: int, e: int) -> float:

@@ -118,7 +118,10 @@ TEMPLATES = {
     "propositive": {"browInnerUp": 0.2},
     "exclamative": {"eyeWideLeft": 0.8, "eyeWideRight": 0.8, "browInnerUp": 0.6, "browOuterUpLeft": 0.6, "browOuterUpRight": 0.6,
                     "jawOpen": 0.3, "mouthFunnel": 0.55},
-    "negation": {"browDownLeft": 0.6, "browDownRight": 0.6, "mouthFrownLeft": 0.6, "mouthFrownRight": 0.6,
+    # brows / mouth kept moderate: a strong lowered-brow + frown face reads as anger and
+    # lowered comprehension in avatar tests (Huenerfauth et al. 2011); the head shake
+    # (+ its motion cue) carries the negation
+    "negation": {"browDownLeft": 0.45, "browDownRight": 0.45, "mouthFrownLeft": 0.4, "mouthFrownRight": 0.4,
                  "mouthStretchLeft": 0.3, "mouthStretchRight": 0.3},
     "conditional": {"browInnerUp": 0.5, "browOuterUpLeft": 0.55, "browOuterUpRight": 0.55,
                     "eyeWideLeft": 0.3, "eyeWideRight": 0.3},

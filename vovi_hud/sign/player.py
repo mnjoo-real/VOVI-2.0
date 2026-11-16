@@ -21,6 +21,7 @@ import numpy as np
 
 from . import grammar as G
 from . import keypoints as kp
+from . import mouthing as M
 from . import nmm as N
 from . import nonmanual as geo
 from .gloss import GlossToken
@@ -59,6 +60,7 @@ class SignPlayer:
         self.speed = speed
         self.amplify = 1.0
         self.grammar_on = True
+        self.mouthing_on = True       # Korean word mouth shapes over sign / text-card items
         self.queue: deque[_Item] = deque()
         self.cur: _Item | None = None
         self.t0 = 0.0
@@ -123,17 +125,32 @@ class SignPlayer:
         if self.cur and self.on_start and (prev is None or prev.sentence_id != self.cur.sentence_id):
             self.on_start(self.cur.sentence_id, now)
 
+    def _mouth(self, item: _Item, t_in: float) -> dict | None:
+        tok = item.token
+        if not self.mouthing_on or tok is None or tok.kind not in ("sign", "text"):
+            return None
+        return M.channels(tok.source or tok.label, t_in / max(item.duration, 1e-3))
+
     def _apply_grammar(self, frame: dict, item: _Item, t_in: float, now: float) -> dict:
+        """clip face -> mouthing replaces the mouth -> sentence grammar markers on top."""
         g = item.grammar
-        if g is None or item.part == "pause":
+        mouth = self._mouth(item, t_in)
+        if (g is None or item.part == "pause") and mouth is None:
             return frame
-        u = (item.offset + t_in) / max(item.part_total, 1e-3)
-        ch, (dy, dp, dr), cue = G.overlay(g, u, now, item.part)
         base = frame.get("nmm")
         head = frame.get("head")
         if base is None and frame.get("face") is not None:   # keep the clip's own face (geometry)
             base, head = N.from_geometry(geo.features(frame), geo.NEUTRAL)
         merged = N.clean(base)
+        if mouth is not None:
+            for k2 in M.MOUTH_KEYS:
+                merged[k2] = mouth.get(k2, 0.0)
+        if g is None or item.part == "pause":
+            out = dict(frame)
+            out["nmm"], out["head"] = merged, head
+            return out
+        u = (item.offset + t_in) / max(item.part_total, 1e-3)
+        ch, (dy, dp, dr), cue = G.overlay(g, u, now, item.part)
         for k2, v in ch.items():
             merged[k2] = max(merged.get(k2, 0.0), v)
         y, p, r = head or (0.0, 0.0, 0.0)
