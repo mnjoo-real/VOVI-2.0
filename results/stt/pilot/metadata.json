@@ -1,0 +1,99 @@
+{
+  "args": {
+    "dataset": [
+      "zeroth"
+    ],
+    "engines": [
+      "sensevoice",
+      "zipformer",
+      "whisper-small"
+    ],
+    "denoise": [
+      "none"
+    ],
+    "noise": [
+      "meeting",
+      "cafe"
+    ],
+    "snr": [
+      "clean",
+      "10",
+      "0"
+    ],
+    "limit": 20,
+    "seed": 20261116,
+    "name": "pilot"
+  },
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
+    "platform": "macOS-15.7.9-x86_64-i386-64bit",
+    "python": "3.12.0",
+    "packages": {
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.9.0",
+      "sherpa-onnx": "2.0.1",
+      "numpy": "1.26.4",
+      "jiwer": "4.0.0",
+      "soundfile": "0.14.0"
+    }
+  },
+  "started": "2026-11-16 18:39:18",
+  "datasets": {
+    "zeroth": {
+      "name": "zeroth",
+      "url": "https://huggingface.co/datasets/kresnik/zeroth_korean/resolve/main/data/test-00000-of-00001.parquet",
+      "license": "CC BY 4.0 (Zeroth-Korean, OpenSLR SLR40)",
+      "note": "read speech, test split (speakers disjoint from train)",
+      "raw_sha256": "2f6382b902622ede1bf35e5a167a9b06b0f1b8c896e1947324b8b5180fca7502",
+      "n_utterances": 457,
+      "total_hours": 1.191,
+      "n_used": 20,
+      "hours_used": 0.051
+    }
+  },
+  "noise": {
+    "meeting": {
+      "name": "meeting",
+      "source": "DEMAND OMEETING (ch01)",
+      "license": "CC BY-SA 3.0",
+      "seconds": 300.0,
+      "zip_sha256": "512016cad3a42511a0fb7e3c74d6924e6efde4921a6101361f1306bf90bf2e5a"
+    },
+    "cafe": {
+      "name": "cafe",
+      "source": "DEMAND PCAFETER (ch01)",
+      "license": "CC BY-SA 3.0",
+      "seconds": 300.0,
+      "zip_sha256": "89be7194b83cd583c4b12f4bf7c19e9cf0e612b95312e9f4aedc968cd811bcd5"
+    }
+  },
+  "engines": {
+    "sensevoice": {
+      "engine": "sherpa-onnx",
+      "model": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+      "language": "ko",
+      "itn": true,
+      "load_s": 195.97
+    },
+    "zipformer": {
+      "engine": "sherpa-onnx",
+      "model": "sherpa-onnx-streaming-zipformer-korean-2024-06-16",
+      "mode": "streaming, fed whole utterance",
+      "load_s": 296.32
+    },
+    "whisper-small": {
+      "engine": "faster-whisper",
+      "model": "small",
+      "compute_type": "int8",
+      "beam": 1,
+      "device": "cpu",
+      "load_s": 5.7
+    }
+  },
+  "denoisers": {
+    "none": {
+      "method": "none"
+    }
+  },
+  "finished": "2026-11-16 19:00:56"
+}

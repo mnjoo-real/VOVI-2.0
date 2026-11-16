@@ -1,0 +1,137 @@
+"""Korean sentence -> sequence of sign tokens.
+
+Baseline (dictionary-based) translator:
+  1. phrase triggers (e.g. "안녕하세요") are matched on the raw text first;
+  2. the rest is analysed morphologically (kiwipiepy, if installed) and each
+     content lemma is looked up in the sign dictionary;
+  3. proper nouns / foreign words with no sign are fingerspelled (지문자);
+  4. other content words with no sign become a short text card, so information
+     is never silently dropped (hybrid sign + caption output).
+
+KSL grammar (word order, classifiers, spatial reference) is NOT modelled here;
+this module is the baseline that a learned text->gloss model will replace.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .dictionary import SignClip, SignDictionary
+
+try:
+    from kiwipiepy import Kiwi  # type: ignore
+except ImportError:  # pragma: no cover
+    Kiwi = None
+
+CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+JONG = ["", "ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ",
+        "ㄹㅌ", "ㄹㅍ", "ㄹㅎ", "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+# compound vowels spelled as a sequence of two handshapes
+VOWEL_SPLIT = {"ㅘ": "ㅗㅏ", "ㅙ": "ㅗㅐ", "ㅝ": "ㅜㅓ", "ㅞ": "ㅜㅔ"}
+
+CONTENT_TAGS = {"NNG", "NNP", "NP", "NR", "VV", "VA", "MAG", "IC", "XR", "SL", "SN", "MM"}
+FINGERSPELL_TAGS = {"NNP", "SL"}
+
+
+def to_jamo(text: str) -> list[str]:
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch) - 0xAC00
+        if 0 <= code < 11172:
+            cho, rest = divmod(code, 21 * 28)
+            jung, jong = divmod(rest, 28)
+            out.append(CHO[cho])
+            out.extend(VOWEL_SPLIT.get(JUNG[jung], JUNG[jung]))
+            out.extend(JONG[jong])
+        elif "ㄱ" <= ch <= "ㅣ":
+            out.append(ch)
+        elif ch.isalnum():
+            out.append(ch.upper())
+    return out
+
+
+@dataclass
+class GlossToken:
+    kind: str          # "sign" | "fs" (fingerspelled letter) | "text" (no sign, show caption card)
+    label: str         # gloss / jamo / word
+    clip: SignClip | None = None
+    source: str = ""   # surface text this token came from
+    pos: int = 0       # character offset in the sentence (for clause-level grammar)
+
+
+class GlossTranslator:
+    def __init__(self, dictionary: SignDictionary, fingerspell_unknown_nouns: bool = False):
+        self.dic = dictionary
+        self.fs_unknown = fingerspell_unknown_nouns
+        self.kiwi = Kiwi() if Kiwi is not None else None
+        self._pos = 0
+
+    # ---------------------------------------------------------------- helpers
+    def _fingerspell(self, word: str) -> list[GlossToken]:
+        toks = []
+        for j in to_jamo(word):
+            clip = self.dic.clips.get(f"지문자:{j}")
+            toks.append(GlossToken("fs", j, clip, word, self._pos))
+        return toks
+
+    def _phrase_spans(self, text: str) -> list[tuple[int, int, str]]:
+        """Multi-syllable triggers matched on raw text (longest first, no overlap)."""
+        spans: list[tuple[int, int, str]] = []
+        taken = [False] * len(text)
+        for w in sorted((w for w in self.dic.word_index if len(w) >= 3), key=len, reverse=True):
+            start = text.find(w)
+            while start != -1:
+                end = start + len(w)
+                if not any(taken[start:end]):
+                    spans.append((start, end, w))
+                    for i in range(start, end):
+                        taken[i] = True
+                start = text.find(w, end)
+        return sorted(spans)
+
+    # ------------------------------------------------------------------- main
+    def translate(self, text: str) -> list[GlossToken]:
+        text = text.strip()
+        if not text:
+            return []
+        spans = self._phrase_spans(text)
+        items: list[tuple[int, GlossToken | list[GlossToken]]] = []
+        for s, e, w in spans:
+            g = self.dic.word_index[w]
+            items.append((s, GlossToken("sign", g, self.dic.clips[g], w, s)))
+
+        def covered(pos: int) -> bool:
+            return any(s <= pos < e for s, e, _ in spans)
+
+        if self.kiwi is not None:
+            for t in self.kiwi.tokenize(text):
+                if covered(t.start) or t.tag not in CONTENT_TAGS:
+                    continue
+                lemma = t.form + "다" if t.tag in ("VV", "VA") else t.form
+                clip = self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
+                if clip is not None:
+                    items.append((t.start, GlossToken("sign", clip.gloss, clip, t.form, t.start)))
+                elif t.tag in FINGERSPELL_TAGS or (self.fs_unknown and t.tag == "NNG"):
+                    self._pos = t.start
+                    items.append((t.start, self._fingerspell(t.form)))
+                elif t.tag in ("NNG", "NR", "SN", "XR"):
+                    items.append((t.start, GlossToken("text", t.form, None, t.form, t.start)))
+        else:  # fallback: longest dictionary prefix of each eojeol
+            pos = 0
+            for word in text.split():
+                start = text.find(word, pos)
+                pos = start + len(word)
+                if covered(start):
+                    continue
+                for n in range(len(word), 0, -1):
+                    clip = self.dic.lookup_word(word[:n])
+                    if clip is not None:
+                        items.append((start, GlossToken("sign", clip.gloss, clip, word, start)))
+                        break
+                else:
+                    items.append((start, GlossToken("text", word, None, word, start)))
+
+        out: list[GlossToken] = []
+        for _, tok in sorted(items, key=lambda x: x[0]):
+            out.extend(tok if isinstance(tok, list) else [tok])
+        return out

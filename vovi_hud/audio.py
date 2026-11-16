@@ -1,0 +1,168 @@
+"""Microphone -> voice activity detection -> streaming Korean STT.
+
+Runs in a background thread and emits events on `events` (a queue.Queue):
+    ("vad_start", seg_id, t)
+    ("partial",   seg_id, text)
+    ("vad_end",   seg_id, t)                    # end of speech detected
+    ("final",     seg_id, text, info)           # info: timing for latency logging
+    ("level",     dbfs)                         # input level, ~10x per second
+    ("error",     message)
+"""
+from __future__ import annotations
+
+import queue
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass
+
+import numpy as np
+
+SR = 16000
+FRAME = 480  # 30 ms
+
+# Phrases Whisper tends to hallucinate on silence/noise in Korean
+HALLUCINATIONS = ("시청해주셔서", "구독과 좋아요", "MBC 뉴스", "자막 제공")
+
+
+@dataclass
+class VadConfig:
+    margin_db: float = 10.0     # speech if level > noise floor + margin
+    start_frames: int = 3       # 90 ms above threshold to open a segment
+    end_ms: int = 700           # silence that closes a segment
+    preroll_ms: int = 300
+    max_seg_s: float = 15.0
+    min_seg_s: float = 0.35
+    partial_every_s: float = 1.8
+
+
+class AudioPipeline(threading.Thread):
+    def __init__(self, model_size: str = "small", device_index=None, cpu_threads: int = 3,
+                 partials: bool = True, vad: VadConfig | None = None, initial_prompt: str | None = None):
+        super().__init__(daemon=True)
+        self.events: queue.Queue = queue.Queue()
+        self.model_size = model_size
+        self.device_index = device_index
+        self.cpu_threads = cpu_threads
+        self.partials = partials
+        self.vad = vad or VadConfig()
+        self.initial_prompt = initial_prompt
+        self._raw: queue.Queue = queue.Queue()
+        self._stop = threading.Event()
+        self.model = None
+
+    # ------------------------------------------------------------------ STT
+    def _load(self):
+        from faster_whisper import WhisperModel
+        t = time.time()
+        self.model = WhisperModel(self.model_size, device="cpu", compute_type="int8",
+                                  cpu_threads=self.cpu_threads)
+        print(f"[stt] loaded faster-whisper '{self.model_size}' in {time.time() - t:.1f}s")
+
+    def transcribe(self, audio: np.ndarray, beam: int = 1) -> str:
+        segs, _ = self.model.transcribe(
+            audio, language="ko", beam_size=beam, vad_filter=False,
+            condition_on_previous_text=False, without_timestamps=True,
+            initial_prompt=self.initial_prompt,
+        )
+        parts = []
+        for s in segs:
+            if s.no_speech_prob > 0.6 and s.avg_logprob < -0.8:
+                continue
+            parts.append(s.text.strip())
+        text = " ".join(p for p in parts if p)
+        if any(h in text for h in HALLUCINATIONS) and len(audio) < SR * 2.5:
+            return ""
+        return text
+
+    # ------------------------------------------------------------- audio io
+    def _callback(self, indata, frames, t, status):
+        self._raw.put(indata[:, 0].copy())
+
+    def stop(self):
+        self._stop.set()
+
+    def run(self):
+        try:
+            self._load()
+        except Exception as e:  # model download / load failure
+            self.events.put(("error", f"STT 모델 로드 실패: {e}"))
+            return
+        try:
+            import sounddevice as sd
+            stream = sd.InputStream(samplerate=SR, channels=1, dtype="float32", blocksize=FRAME,
+                                    device=self.device_index, callback=self._callback)
+            stream.start()
+        except Exception as e:
+            self.events.put(("error", f"마이크 열기 실패: {e}"))
+            return
+        print("[audio] microphone started")
+        try:
+            self._loop()
+        finally:
+            stream.stop()
+            stream.close()
+
+    def _loop(self):
+        cfg = self.vad
+        floor = -50.0
+        pre = deque(maxlen=cfg.preroll_ms // 30)
+        buf: list[np.ndarray] = []
+        above = 0
+        silence_ms = 0
+        active = False
+        seg_id = 0
+        seg_start = 0.0
+        last_partial = 0.0
+        last_level = 0.0
+        pending = np.zeros(0, np.float32)
+
+        while not self._stop.is_set():
+            try:
+                chunk = self._raw.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            pending = np.concatenate([pending, chunk])
+            while len(pending) >= FRAME:
+                fr, pending = pending[:FRAME], pending[FRAME:]
+                db = 20 * np.log10(np.sqrt(np.mean(fr ** 2)) + 1e-9)
+                now = time.monotonic()
+                if now - last_level > 0.1:
+                    self.events.put(("level", db, floor))
+                    last_level = now
+                is_speech = db > floor + cfg.margin_db
+                if not active:
+                    # noise floor follows the quiet level (fast down, slow up)
+                    floor = min(db, floor) * 0.3 + floor * 0.7 if db < floor else floor * 0.995 + db * 0.005
+                    pre.append(fr)
+                    above = above + 1 if is_speech else 0
+                    if above >= cfg.start_frames:
+                        active, buf, silence_ms = True, list(pre), 0
+                        seg_id += 1
+                        seg_start = now
+                        last_partial = now
+                        self.events.put(("vad_start", seg_id, now))
+                    continue
+
+                buf.append(fr)
+                silence_ms = 0 if is_speech else silence_ms + 30
+                dur = len(buf) * FRAME / SR
+                if silence_ms >= cfg.end_ms or dur >= cfg.max_seg_s:
+                    active, above = False, 0
+                    t_end = now
+                    self.events.put(("vad_end", seg_id, t_end))
+                    if dur >= cfg.min_seg_s:
+                        audio = np.concatenate(buf)
+                        t0 = time.monotonic()
+                        text = self.transcribe(audio, beam=2)
+                        t1 = time.monotonic()
+                        self.events.put(("final", seg_id, text, {
+                            "seg_start": seg_start, "vad_end": t_end, "stt_start": t0, "stt_end": t1,
+                            "audio_s": dur, "rtf": (t1 - t0) / max(dur, 1e-3)}))
+                    buf = []
+                    pre.clear()
+                elif self.partials and now - last_partial >= cfg.partial_every_s and dur > 1.0:
+                    text = self.transcribe(np.concatenate(buf), beam=1)
+                    last_partial = time.monotonic()
+                    if text:
+                        self.events.put(("partial", seg_id, text))

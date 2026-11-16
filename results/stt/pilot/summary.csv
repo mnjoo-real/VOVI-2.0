@@ -1,0 +1,16 @@
+dataset,engine,denoise,noise,snr,n,cer,cer_ci_low,cer_ci_high,cer_no_digit,n_no_digit,wer,rtf,latency_p50_s,latency_p95_s,audio_s_mean
+zeroth,sensevoice,none,-,clean,20,0.0217,0.0104,0.0339,0.0217,20,0.0968,0.116,1.066,1.635,9.24
+zeroth,sensevoice,none,cafe,0,20,0.2771,0.2047,0.3648,0.2771,20,0.4613,0.12,1.036,1.807,9.24
+zeroth,sensevoice,none,cafe,10,20,0.0494,0.0299,0.0721,0.0494,20,0.1806,0.113,0.947,1.781,9.24
+zeroth,sensevoice,none,meeting,0,20,0.2229,0.1732,0.2861,0.2249,19,0.4323,0.116,1.004,1.865,9.24
+zeroth,sensevoice,none,meeting,10,20,0.041,0.0242,0.061,0.041,20,0.1323,0.113,0.962,1.713,9.24
+zeroth,whisper-small,none,-,clean,20,0.1072,0.0646,0.1615,0.0501,10,0.4032,0.39,3.556,4.289,9.24
+zeroth,whisper-small,none,cafe,0,20,0.5759,0.474,0.6858,0.6114,11,0.8226,0.955,3.959,28.368,9.24
+zeroth,whisper-small,none,cafe,10,20,0.1675,0.1116,0.2229,0.1241,12,0.4839,0.405,3.78,4.546,9.24
+zeroth,whisper-small,none,meeting,0,20,0.5157,0.4323,0.618,0.5571,11,0.7387,0.762,4.356,15.279,9.24
+zeroth,whisper-small,none,meeting,10,20,0.1723,0.1362,0.2166,0.1361,12,0.5065,0.419,3.674,4.843,9.24
+zeroth,zipformer,none,-,clean,20,0.8398,0.7189,0.9347,0.8431,18,0.9903,0.159,1.487,2.078,9.24
+zeroth,zipformer,none,cafe,0,20,0.9699,0.9294,0.9957,0.9699,20,1.0,0.149,1.426,2.127,9.24
+zeroth,zipformer,none,cafe,10,20,0.8566,0.7564,0.9316,0.8819,15,0.9903,0.159,1.365,2.239,9.24
+zeroth,zipformer,none,meeting,0,20,0.9325,0.8649,0.9794,0.9333,17,1.0,0.148,1.282,1.875,9.24
+zeroth,zipformer,none,meeting,10,20,0.8578,0.747,0.9382,0.8357,16,0.9935,0.168,1.357,2.374,9.24

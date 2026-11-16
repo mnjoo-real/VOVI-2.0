@@ -1,0 +1,373 @@
+"""VoVi parametric SVG sign renderer (no MediaPipe dependency).
+
+Input  : a VoVi frame  {pose, lh, rh, face?, nmm?, head?}  (see keypoints.py, nmm.py)
+Output : an SVG string (resolution-independent; the same file works in a browser,
+         a slide, or an iPad app) and, for the HUD, a rasterised BGR image (resvg).
+
+Design: white round-capped line art on a dark card, blue accents for joints and
+motion. The face is a *semantic* face: each non-manual channel moves one drawn
+part, and parts that only matter when active (nose wrinkle, tongue, cheek marks,
+lower eyelid) appear only then.
+
+Style controls per channel (RQ1) and global exaggeration (nmm_gain); complexity
+is reported as the number of SVG primitives and the ink ratio (RQ3).
+"""
+from __future__ import annotations
+
+import math
+from collections import deque
+from dataclasses import dataclass, replace
+
+import cv2
+import numpy as np
+
+from . import keypoints as kp
+from . import nmm as N
+from . import nonmanual as geo
+
+try:
+    import resvg_py
+except ImportError:  # pragma: no cover
+    resvg_py = None
+
+
+@dataclass(frozen=True)
+class Style:
+    hand: int = 2        # 0 hidden | 1 dot | 2 finger fan | 3 full skeleton
+    body: int = 2        # 0 hidden | 1 shoulder arc + arms | 2 + torso
+    face: int = 1        # 0 head only (manual-only control) | 1 semantic NMM face
+    nmm_gain: float = 1.3
+    motion: bool = True
+    depth: bool = False
+    impact: bool = False
+    amplify: float = 1.0
+
+    def label(self) -> str:
+        fx = "".join(c for c, on in (("M", self.motion), ("D", self.depth), ("I", self.impact)) if on) or "-"
+        return f"H{self.hand} B{self.body} F{self.face} nmm x{self.nmm_gain:.1f} fx:{fx} amp x{self.amplify:.1f}"
+
+
+PRESETS: dict[str, Style] = {
+    "sketch": Style(),
+    "full": Style(hand=3, nmm_gain=1.0, motion=False),
+    "manual_only": Style(face=0),
+    "nmm_plain": Style(nmm_gain=1.0, motion=False),
+    "cartoon": Style(nmm_gain=1.8, depth=True, impact=True, amplify=1.3),
+}
+
+BG, CARD, EDGE = "#1e1e1e", "#262626", "#484848"
+INK, ACCENT = "#f5f5f5", "#4a90e2"
+HEAD_SCALE = 1.45
+
+
+def _f(x: float) -> str:
+    return f"{x:.1f}"
+
+
+def _pts(pts) -> str:
+    return " ".join(f"{_f(x)},{_f(y)}" for x, y in pts)
+
+
+class SvgRenderer:
+    def __init__(self, width: int = 360, height: int = 400, mirror: bool = False):
+        self.W, self.H = width, height
+        self.mirror = mirror
+        self.scale = width * 0.34
+        self.origin = np.array([width / 2, height * 0.56])
+        self.sw = max(5.0, width / 52)          # main stroke width
+        self.neutral = dict(geo.NEUTRAL)        # for the geometry fallback
+        self._trail = {"lh": deque(maxlen=10), "rh": deque(maxlen=10)}
+        self._speed = {"lh": 0.0, "rh": 0.0}
+        self._impact = {"lh": 0, "rh": 0}
+        self.last_channels: dict | None = None
+        self.last_head = (0.0, 0.0, 0.0)
+        self._n = 0
+        self._el: list[str] = []
+
+    def reset_motion(self):
+        for k in self._trail:
+            self._trail[k].clear()
+            self._speed[k] = 0.0
+            self._impact[k] = 0
+
+    # ------------------------------------------------------------ primitives
+    def _px(self, p) -> np.ndarray:
+        q = np.asarray(p, np.float64)[..., :2].copy()
+        if self.mirror:
+            q[..., 0] = -q[..., 0]
+        return q * self.scale + self.origin
+
+    def _add(self, s: str):
+        self._el.append(s)
+        self._n += 1
+
+    def _path(self, d: str, color=INK, w=None, fill="none", dash=None):
+        extra = f' stroke-dasharray="{dash}"' if dash else ""
+        self._add(f'<path d="{d}" fill="{fill}" stroke="{color}" stroke-width="{_f(w or self.sw)}" '
+                  f'stroke-linecap="round" stroke-linejoin="round"{extra}/>')
+
+    def _poly(self, pts, color=INK, w=None, closed=False, fill="none"):
+        tag = "polygon" if closed else "polyline"
+        self._add(f'<{tag} points="{_pts(pts)}" fill="{fill}" stroke="{color}" stroke-width="{_f(w or self.sw)}" '
+                  f'stroke-linecap="round" stroke-linejoin="round"/>')
+
+    def _dot(self, c, r, color=ACCENT):
+        self._add(f'<circle cx="{_f(c[0])}" cy="{_f(c[1])}" r="{_f(r)}" fill="{color}"/>')
+
+    def _circle(self, c, r, color=INK, w=None, fill="none"):
+        self._add(f'<circle cx="{_f(c[0])}" cy="{_f(c[1])}" r="{_f(r)}" fill="{fill}" stroke="{color}" '
+                  f'stroke-width="{_f(w or self.sw)}"/>')
+
+    # ------------------------------------------------------------------ body
+    def _body(self, pose, st):
+        if st.body <= 0:
+            return
+        P = self._px(pose)
+        ls, rs = P[kp.L_SH], P[kp.R_SH]
+        c = (ls + rs) / 2 + np.array([0, -0.20 * self.scale])
+        self._path(f"M{_f(rs[0])},{_f(rs[1])} Q{_f(c[0])},{_f(c[1])} {_f(ls[0])},{_f(ls[1])}")
+        if st.body >= 2:
+            dn = 0.95 * self.scale
+            for s in (ls, rs):
+                self._path(f"M{_f(s[0])},{_f(s[1])} L{_f(s[0])},{_f(s[1] + dn)}")
+        for sh, el, wr in ((kp.L_SH, kp.L_EL, kp.L_WR), (kp.R_SH, kp.R_EL, kp.R_WR)):
+            self._poly(P[[sh, el, wr]])
+        for j in (kp.L_SH, kp.R_SH):
+            self._dot(P[j], self.sw * 0.95)
+
+    # ------------------------------------------------------------------ head
+    def _head_geom(self, pose, face):
+        if face is not None:
+            oval = self._px(face["oval"])
+            c = oval.mean(0)
+            r = 0.5 * max(oval[:, 1].max() - oval[:, 1].min(), 1.0) * 0.92
+        else:
+            c = self._px(pose[kp.NOSE]) + np.array([0, -0.05 * self.scale])
+            r = 0.30 * self.scale
+        chin = c + np.array([0, r])
+        r *= HEAD_SCALE
+        return chin - np.array([0, r]), r
+
+    def _channels(self, frame):
+        if frame.get("nmm") is not None:
+            return N.clean(frame["nmm"]), tuple(frame.get("head") or (0.0, 0.0, 0.0))
+        if frame.get("face") is not None:
+            return N.from_geometry(geo.features(frame), self.neutral)
+        return N.empty(), (0.0, 0.0, 0.0)
+
+    def _face(self, frame, st):
+        pose = frame["pose"]
+        c, r = self._head_geom(pose, frame.get("face"))
+        self._circle(c, r)
+        cue = frame.get("head_cue")
+        if cue == "shake":            # dashed arcs on both sides: head shaking (negation)
+            for s in (-1, 1):
+                a, m, b = c + r * np.array([s * 1.22, -0.45]), c + r * np.array([s * 1.42, 0.0]), c + r * np.array([s * 1.22, 0.45])
+                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}",
+                           color=ACCENT, w=self.sw * 0.6, dash="6 6")
+        elif cue == "nod":            # dashed arc over the head: nod
+            a, m, b = c + r * np.array([-0.5, -1.22]), c + r * np.array([0.0, -1.45]), c + r * np.array([0.5, -1.22])
+            self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}",
+                       color=ACCENT, w=self.sw * 0.6, dash="6 6")
+        if st.face <= 0:
+            return
+        ch, (yaw, pitch, roll) = self._channels(frame)
+        self.last_channels, self.last_head = ch, (yaw, pitch, roll)
+        g = st.nmm_gain
+        v = lambda k: float(np.clip(ch.get(k, 0.0) * g, 0, 1))
+        mx = -1.0 if self.mirror else 1.0
+        roll_d = roll * min(g, 1.5) * mx
+        R = np.array([[math.cos(roll_d), -math.sin(roll_d)], [math.sin(roll_d), math.cos(roll_d)]])
+        shift = np.array([math.sin(np.clip(yaw * g, -1.2, 1.2)) * 0.55 * mx,
+                          math.sin(np.clip(pitch * g, -1.0, 1.0)) * 0.35])
+        P = lambda x, y: c + r * (R @ (np.array([x, y]) + shift))
+        w2 = self.sw * 0.8
+
+        for side, sx in (("Left", 1.0), ("Right", -1.0)):
+            sx *= mx                                         # signer's left = viewer's right
+            # ---- eyes: aperture + gaze
+            o = np.clip(1 - 0.95 * v(f"eyeBlink{side}") - 0.45 * v(f"eyeSquint{side}") + 0.6 * v(f"eyeWide{side}"), 0, 1.6)
+            ex, ey, ew = 0.36 * sx, -0.02, 0.19
+            h = 0.11 * o
+            if h < 0.03:                                     # closed: flat lid
+                a, b = P(ex - ew, ey), P(ex + ew, ey)
+                self._path(f"M{_f(a[0])},{_f(a[1])} L{_f(b[0])},{_f(b[1])}", w=w2)
+            else:
+                # lid arc sits above the pupil with a visible gap, so gaze direction reads clearly
+                base = ey - 0.10
+                a, m, b = P(ex - ew, base), P(ex, base - 2 * h), P(ex + ew, base)
+                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}", w=w2)
+                if o > 1.2:                                  # wide eyes: lower lid appears
+                    l1, m2, l2 = P(ex - ew, ey + 0.04), P(ex, ey + 0.16), P(ex + ew, ey + 0.04)
+                    self._path(f"M{_f(l1[0])},{_f(l1[1])} Q{_f(m2[0])},{_f(m2[1])} {_f(l2[0])},{_f(l2[1])}", w=w2)
+                if o > 0.35:
+                    gx = (v(f"eyeLookOut{side}") - v(f"eyeLookIn{side}")) * sx
+                    gy = v(f"eyeLookDown{side}") - v(f"eyeLookUp{side}")
+                    self._dot(P(ex + 0.13 * gx, ey + 0.01 + 0.07 * gy), max(3.0, 0.075 * r), INK)
+            # ---- brows: inner/outer ends move separately
+            outer_up = 0.30 * v(f"browOuterUp{side}") - 0.05 * v(f"browDown{side}")
+            inner_up = 0.30 * v("browInnerUp") - 0.14 * v(f"browDown{side}")
+            pull = 0.06 * v(f"browDown{side}")
+            ox, oy = 0.56 * sx, -0.32 - outer_up
+            ix, iy = (0.16 - pull) * sx, -0.32 - inner_up
+            mid = P((ox + ix) / 2, (oy + iy) / 2 - 0.06)
+            a, b = P(ox, oy), P(ix, iy)
+            self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(mid[0])},{_f(mid[1])} {_f(b[0])},{_f(b[1])}")
+            # ---- cheek squint: small arc under the eye (only when active)
+            if v(f"cheekSquint{side}") > 0.35:
+                a, m, b = P(ex - 0.12, ey + 0.17), P(ex, ey + 0.12), P(ex + 0.12, ey + 0.17)
+                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}", w=w2 * 0.8)
+
+        # ---- nose wrinkle (sneer): only when active
+        sneer = 0.5 * (v("noseSneerLeft") + v("noseSneerRight"))
+        if sneer > 0.25:
+            for k in range(2 if sneer < 0.6 else 3):
+                yy = 0.06 + 0.07 * k
+                a, m, b = P(-0.09, yy), P(0, yy - 0.04), P(0.09, yy)
+                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}", w=w2 * 0.7)
+
+        # ---- mouth
+        smile = {s: v(f"mouthSmile{s}") - v(f"mouthFrown{s}") for s in SIDES_}
+        stretch = 0.5 * (v("mouthStretchLeft") + v("mouthStretchRight"))
+        pucker, funnel = v("mouthPucker"), v("mouthFunnel")
+        width = 0.30 * (1 + 0.25 * max(smile.values()) + 0.35 * stretch - 0.5 * pucker - 0.35 * funnel)
+        width = max(width, 0.08)
+        opening = 0.42 * v("jawOpen") * (1 - 0.8 * v("mouthClose")) + 0.10 * funnel
+        cx = 0.12 * (v("mouthLeft") - v("mouthRight")) * mx + 0.06 * (v("jawLeft") - v("jawRight")) * mx
+        my = 0.45 + 0.04 * v("mouthShrugLower")
+        lc = (cx + width * mx, my - 0.16 * smile["Left"])    # signer's left corner
+        rc = (cx - width * mx, my - 0.16 * smile["Right"])
+        pressed = max(v("mouthRollLower"), v("mouthRollUpper"), 0.5 * (v("mouthPressLeft") + v("mouthPressRight")))
+        A, B = P(*rc), P(*lc)
+        if max(funnel, pucker) > 0.45 and opening < 0.25:     # rounded "o"/"oo" mouth morpheme
+            o_r = 0.05 + 0.10 * funnel
+            cc = P(cx, my)
+            self._add(f'<ellipse cx="{_f(cc[0])}" cy="{_f(cc[1])}" rx="{_f(o_r * r * 0.9)}" ry="{_f((o_r + 0.04) * r)}" '
+                      f'fill="none" stroke="{INK}" stroke-width="{_f(w2)}"/>')
+            mouth_bottom = my + o_r + 0.04
+        elif opening > 0.05:                                  # open mouth: upper + lower lip
+            mid_curve = 0.5 * (smile["Left"] + smile["Right"])
+            up = P(cx, my - 0.10 * mid_curve - 0.30 * opening - 0.05 * v("mouthUpperUpLeft"))
+            lo = P(cx, my - 0.10 * mid_curve + opening * 1.6)
+            self._path(f"M{_f(A[0])},{_f(A[1])} Q{_f(up[0])},{_f(up[1])} {_f(B[0])},{_f(B[1])} "
+                       f"Q{_f(lo[0])},{_f(lo[1])} {_f(A[0])},{_f(A[1])} Z", w=w2, fill=CARD)
+            if v("teethShow") > 0.3:
+                t1, t2 = P(cx - width * 0.55, my - 0.02), P(cx + width * 0.55, my - 0.02)
+                self._path(f"M{_f(t1[0])},{_f(t1[1])} L{_f(t2[0])},{_f(t2[1])}", w=w2 * 0.6)
+            mouth_bottom = my + opening * 0.8
+        else:                                                 # closed mouth: one curve
+            mid_curve = 0.5 * (smile["Left"] + smile["Right"])
+            m = P(cx, my + 0.20 * mid_curve)
+            self._path(f"M{_f(A[0])},{_f(A[1])} Q{_f(m[0])},{_f(m[1])} {_f(B[0])},{_f(B[1])}",
+                       w=self.sw * (1.25 if pressed > 0.4 else 1.0))
+            if pressed > 0.4:                                 # pressed / rolled lips: corner ticks
+                for (x0, y0) in (rc, lc):
+                    a, b = P(x0, y0 - 0.05), P(x0, y0 + 0.05)
+                    self._path(f"M{_f(a[0])},{_f(a[1])} L{_f(b[0])},{_f(b[1])}", w=w2 * 0.7)
+            mouth_bottom = my
+        if v("lipBite") > 0.4:                                # upper teeth over the lower lip
+            tl, tr = P(cx - 0.16, my - 0.02), P(cx + 0.16, my + 0.09)
+            self._add(f'<rect x="{_f(min(tl[0], tr[0]))}" y="{_f(min(tl[1], tr[1]))}" width="{_f(abs(tr[0] - tl[0]))}" '
+                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{CARD}" stroke="{INK}" stroke-width="{_f(w2 * 0.7)}"/>')
+        if v("tongueOut") > 0.3:                              # tongue protrudes below the mouth
+            L = 0.10 + 0.16 * v("tongueOut")
+            a, b = P(cx - 0.09, mouth_bottom - 0.02), P(cx + 0.09, mouth_bottom - 0.02)
+            t1, t2 = P(cx - 0.11, mouth_bottom + L), P(cx + 0.11, mouth_bottom + L)
+            self._path(f"M{_f(a[0])},{_f(a[1])} C{_f(t1[0])},{_f(t1[1])} {_f(t2[0])},{_f(t2[1])} {_f(b[0])},{_f(b[1])}",
+                       w=w2, fill=CARD)
+        # ---- puffed cheeks: brackets beside the mouth (only when active)
+        puff = v("cheekPuff")
+        if puff > 0.2:
+            for s in (1, -1):
+                bx = cx + s * (width + 0.10 + 0.10 * puff)
+                a, m, b = P(cx + s * (width + 0.10), my - 0.15), P(bx + s * 0.06, my), P(cx + s * (width + 0.10), my + 0.15)
+                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}", w=w2)
+
+    # ----------------------------------------------------------------- hands
+    def _hand(self, pose, hand, side, st):
+        wr = kp.L_WR if side == "lh" else kp.R_WR
+        if hand is None:
+            if st.hand > 0:
+                self._dot(self._px(pose[wr]), self.sw * 0.95)
+            return
+        Hp = self._px(hand)
+        s = 1.0
+        if st.depth:
+            s = 1.0 + 0.6 * float(np.clip(-pose[wr, 2] / 1.2, 0, 1))
+            Hp = Hp[0] + (Hp - Hp[0]) * s
+        center = Hp[kp.PALM].mean(0)
+        trail, prev = self._trail[side], self._speed[side]
+        speed = float(np.linalg.norm(center - trail[-1])) if trail else 0.0
+        trail.append(center.copy())
+        self._speed[side] = 0.6 * prev + 0.4 * speed
+        if st.impact and prev > 9 and speed < 2.5:
+            self._impact[side] = 5
+        if st.motion and len(trail) >= 4:
+            pts = np.array(trail)
+            if np.linalg.norm(np.diff(pts, axis=0), axis=1).sum() > 14:
+                d = pts[-1] - pts[0]
+                n = np.array([-d[1], d[0]]) / (np.linalg.norm(d) + 1e-6)
+                if np.dot(n, pts.mean(0) - self.origin) < 0:
+                    n = -n
+                q = pts + n * 0.16 * self.scale
+                self._add(f'<polyline points="{_pts(q)}" fill="none" stroke="{ACCENT}" stroke-width="{_f(self.sw * 0.6)}" '
+                          f'stroke-linecap="round" stroke-dasharray="7 7"/>')
+        if self._impact[side] > 0:
+            k = self._impact[side]
+            for ang in np.linspace(0, 2 * np.pi, 8, endpoint=False):
+                u = np.array([math.cos(ang), math.sin(ang)])
+                a, b = center + u * (24 + (5 - k) * 4), center + u * (34 + (5 - k) * 6)
+                self._path(f"M{_f(a[0])},{_f(a[1])} L{_f(b[0])},{_f(b[1])}", color=ACCENT, w=3)
+            self._impact[side] -= 1
+        w = self.sw * 0.85 * s
+        if st.hand == 1:
+            self._dot(center, self.sw * 1.4, INK)
+        elif st.hand == 2:
+            for f in kp.FINGERS:
+                self._poly(Hp[[0, f[0], f[len(f) // 2], f[-1]]], w=w)
+        elif st.hand >= 3:
+            for a, b in kp.HAND_EDGES:
+                self._poly(Hp[[a, b]], w=w * 0.7)
+            for p in Hp[[4, 8, 12, 16, 20]]:
+                self._dot(p, 2.5 * s, INK)
+        if st.hand > 0:
+            self._dot(Hp[0], self.sw * 0.95)
+
+    # ------------------------------------------------------------------ API
+    def to_svg(self, frame: dict | None, st: Style) -> str:
+        self._el, self._n = [], 0
+        self.last_channels = None
+        if frame is not None and frame.get("pose") is not None:
+            pose = frame["pose"]
+            self._body(pose, st)
+            self._face(frame, st)
+            for side in sorted(("lh", "rh"), key=lambda sd: -pose[kp.L_WR if sd == "lh" else kp.R_WR, 2]):
+                if st.hand > 0:
+                    self._hand(pose, frame.get(side), side, st)
+        m = 10
+        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
+                f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="{BG}"/>'
+                f'<rect x="{m}" y="{m}" width="{self.W - 2 * m}" height="{self.H - 2 * m}" rx="18" '
+                f'fill="{CARD}" stroke="{EDGE}" stroke-width="2"/>')
+        return head + "".join(self._el) + "</svg>"
+
+    def draw(self, frame: dict | None, st: Style) -> tuple[np.ndarray, dict]:
+        svg = self.to_svg(frame, st)
+        n = self._n
+        if resvg_py is None:
+            raise RuntimeError("pip install resvg-py")
+        png = resvg_py.svg_to_bytes(svg_string=svg)
+        img = cv2.imdecode(np.frombuffer(bytes(png), np.uint8), cv2.IMREAD_COLOR)
+        card = np.array([0x26, 0x26, 0x26], np.int16)
+        inner = img[12:-12, 12:-12].astype(np.int16)
+        ink = float((np.abs(inner - card).sum(2) > 30).mean())
+        self.last_svg = svg
+        return img, {"primitives": n, "ink": ink}
+
+
+SIDES_ = N.SIDES
+
+
+def cycle(style: Style, field: str) -> Style:
+    limits = {"hand": 4, "body": 3, "face": 2}
+    return replace(style, **{field: (getattr(style, field) + 1) % limits[field]})

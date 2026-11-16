@@ -1,0 +1,10 @@
+# Intel Mac: mediapipe 0.10.21 is the last x86_64 macOS wheel and needs numpy<2
+mediapipe==0.10.21
+numpy<2
+faster-whisper==1.2.1
+sounddevice
+pillow
+kiwipiepy
+certifi
+resvg-py
+noisereduce

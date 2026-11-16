@@ -1,0 +1,392 @@
+"""VoVi HUD — laptop prototype.
+
+Camera view of the speaker with speaker-anchored captions and a minimal
+sign-language panel generated from the transcript.
+
+    python -m vovi_hud.app                 # camera + mic
+    python -m vovi_hud.app --no-mic        # camera only; SPACE injects test sentences
+    python -m vovi_hud.app --stt-model base
+
+Keys
+    q / ESC   quit
+    m         mode: HUD  <->  MIRROR (your own body through the minimal renderer)
+    SPACE     inject next test sentence (no speaking needed)
+    1-5       style preset: sketch / full / manual_only / nmm_plain / cartoon
+    h b f     cycle hand / body / face detail level
+    t d i     toggle motion arcs / depth / impact marks
+    [ ]       movement amplification - / +
+    , .       non-manual exaggeration (nmm gain) - / +
+    n         (MIRROR) calibrate your neutral face: relax and look at the camera for ~1 s
+    g         sentence-level grammatical NMM on/off (question, negation, ...)
+    v         save the current sign panel as SVG (results/svg/)
+    x         clear sign queue
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import queue
+import time
+from collections import deque
+from dataclasses import replace
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from . import textdraw as td
+from .sign import grammar as G
+from .sign.dictionary import SignDictionary
+from .sign.gloss import GlossTranslator
+from .sign.player import SignPlayer
+from .sign import nonmanual as nm
+from .sign.svgrender import PRESETS, SvgRenderer, cycle
+from .vision import FaceTracker, HolisticTracker
+
+ROOT = Path(__file__).resolve().parents[1]
+TEST_SENTENCES = [
+    "안녕하세요 오늘 회의를 시작하겠습니다",
+    "보고서 다 끝났어요?",
+    "회의 어디에서 해요?",
+    "오늘 회의는 안 해요",
+    "다음 주 월요일까지 보고서를 준비해 주세요",
+    "질문 있으면 말씀해 주세요",
+    "같이 점심 먹으러 가자",
+    "와 정말 대단하다!",
+]
+CAPTION_TTL = 7.0
+PANEL_W, PANEL_H = 360, 400
+
+
+class LatencyLog:
+    def __init__(self):
+        (ROOT / "logs").mkdir(exist_ok=True)
+        self.path = ROOT / "logs" / f"latency_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+        self.rows: dict[int, dict] = {}
+        self._f = open(self.path, "w", newline="", encoding="utf-8")
+        self._w = csv.writer(self._f)
+        self._w.writerow(["seg_id", "audio_s", "stt_s", "rtf", "speech_end_to_text_s",
+                          "speech_end_to_sign_s", "n_tokens", "text"])
+
+    def final(self, seg_id, text, info, n_tokens):
+        self.rows[seg_id] = dict(info, text=text, n=n_tokens)
+        if n_tokens == 0:
+            self._write(seg_id, None)
+
+    def sign_started(self, seg_id, t):
+        if seg_id in self.rows:
+            self._write(seg_id, t)
+
+    def _write(self, seg_id, t_sign):
+        r = self.rows.pop(seg_id)
+        if "vad_end" not in r:  # injected test sentence
+            return
+        self._w.writerow([seg_id, f"{r['audio_s']:.2f}", f"{r['stt_end'] - r['stt_start']:.3f}",
+                          f"{r['rtf']:.3f}", f"{r['stt_end'] - r['vad_end']:.3f}",
+                          "" if t_sign is None else f"{t_sign - r['vad_end']:.3f}", r["n"], r["text"]])
+        self._f.flush()
+
+    def close(self):
+        self._f.close()
+
+
+class App:
+    def __init__(self, args):
+        self.args = args
+        self.cap = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION)
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.height)
+        if not self.cap.isOpened():
+            raise SystemExit("카메라를 열 수 없습니다. 시스템 설정 > 개인정보 보호 > 카메라에서 터미널 권한을 확인하세요.")
+        self.faces = FaceTracker()
+        self.holistic: HolisticTracker | None = None
+        self.dic = SignDictionary().load()
+        self.translator = GlossTranslator(self.dic)
+        self.player = SignPlayer(max_lag=args.max_lag)
+        self.renderer = SvgRenderer(PANEL_W, PANEL_H)
+        self.style = PRESETS[args.style]
+        self.calib: list[dict] | None = None   # collecting neutral-face samples when not None
+        self.mode = "HUD"
+        self.log = LatencyLog()
+        self.player.on_start = self.log.sign_started
+
+        self.captions: dict[int | None, tuple[str, float]] = {}
+        self.history: deque[str] = deque(maxlen=3)
+        self.partial: tuple[int, str] | None = None
+        self.seg_speaker: dict[int, int | None] = {}
+        self.speaking = False
+        self.level = (-90.0, -50.0)
+        self.status = "STT 로딩 중…" if not args.no_mic else "마이크 꺼짐 (SPACE: 테스트 문장)"
+        self.test_i = 0
+        self.test_seg = 100000
+        self.last_metric = {}
+        self.fps = 0.0
+
+        self.audio = None
+        if not args.no_mic:
+            from .audio import AudioPipeline
+            prompt = "회의, 보고서, 발표, 일정, 프로젝트" if args.prompt else None
+            self.audio = AudioPipeline(args.stt_model, cpu_threads=args.stt_threads,
+                                       partials=args.partials, initial_prompt=prompt)
+            self.audio.start()
+        print(f"[sign] dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
+
+    # ------------------------------------------------------------- events
+    def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
+        tokens = self.translator.translate(text)
+        gram = G.classify(text)
+        self.captions[face_id] = (text, time.monotonic() + CAPTION_TTL)
+        self.history.append(text)
+        self.player.amplify = self.style.amplify
+        self.player.enqueue(tokens, seg_id, gram)
+        self.log.final(seg_id, text, info or {}, len(tokens))
+        seq = " ".join(f"[{t.label}]" if t.kind == "sign" else (t.label if t.kind == "fs" else f"'{t.label}'")
+                       for t in tokens)
+        print(f"[text] {text}\n[gloss] {seq}\n[grammar] {gram.label}  {' '.join(gram.cues)}")
+
+    def poll_audio(self):
+        if self.audio is None:
+            return
+        while True:
+            try:
+                ev = self.audio.events.get_nowait()
+            except queue.Empty:
+                return
+            kind = ev[0]
+            if kind == "level":
+                self.level = (ev[1], ev[2])
+                if self.status.startswith("STT"):
+                    self.status = f"듣는 중 · {self.args.stt_model}"
+            elif kind == "vad_start":
+                self.speaking = True
+                self.faces.reset_talk()
+            elif kind == "vad_end":
+                self.speaking = False
+                sp = self.faces.speaker()
+                self.seg_speaker[ev[1]] = sp.id if sp else None
+            elif kind == "partial":
+                self.partial = (ev[1], ev[2])
+            elif kind == "final":
+                _, seg_id, text, info = ev
+                if self.partial and self.partial[0] == seg_id:
+                    self.partial = None
+                if text:
+                    self.handle_text(seg_id, text, info, self.seg_speaker.get(seg_id))
+                    print(f"[latency] speech end -> text {info['stt_end'] - info['vad_end']:.2f}s "
+                          f"(audio {info['audio_s']:.1f}s, RTF {info['rtf']:.2f})")
+            elif kind == "error":
+                self.status = ev[1]
+                print("[error]", ev[1])
+
+    # ------------------------------------------------------------ drawing
+    def draw_captions(self, frame, faces):
+        now = time.monotonic()
+        H, W = frame.shape[:2]
+        by_id = {f.id: f for f in faces}
+        for fid, (text, until) in list(self.captions.items()):
+            if now > until:
+                del self.captions[fid]
+                continue
+            face = by_id.get(fid)
+            if face is None:
+                box = td.text_box(text, 30, 760, max_lines=3)
+                td.blend(frame, box, (W - box.shape[1]) // 2, H - box.shape[0] - 24)
+                continue
+            box = td.text_box(text, 28, 460, tail="left", max_lines=4)
+            x0, y0, x1, y1 = face.bbox
+            x = x1 + 12
+            if x + box.shape[1] > W - PANEL_W - 30:  # no room on the right: place above the face
+                box = td.text_box(text, 28, 460, tail="down", max_lines=4)
+                x = int(face.center[0] - box.shape[1] / 2)
+                td.blend(frame, box, max(8, x), max(8, y0 - box.shape[0] - 8))
+            else:
+                td.blend(frame, box, x, max(8, int(face.center[1] - box.shape[0] / 2)))
+        if self.partial:
+            sp = max(faces, key=lambda f: f.motion) if faces else None
+            box = td.text_box(self.partial[1] + " …", 24, 460, bg=(60, 60, 70, 170), max_lines=2)
+            if sp:
+                x0, y0, x1, y1 = sp.bbox
+                td.blend(frame, box, max(8, int(sp.center[0] - box.shape[1] / 2)), min(H - box.shape[0] - 8, y1 + 10))
+            else:
+                td.blend(frame, box, 24, H - box.shape[0] - 24)
+
+    def draw_faces(self, frame, faces):
+        for f in faces:
+            x0, y0, x1, y1 = f.bbox
+            talking = self.speaking and f.motion > 0.004
+            col = (80, 220, 120) if talking else (160, 160, 160)
+            L = int(0.18 * (x1 - x0))
+            for (cx, cy, dx, dy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+                cv2.line(frame, (cx, cy), (cx + dx * L, cy), col, 3, cv2.LINE_AA)
+                cv2.line(frame, (cx, cy), (cx, cy + dy * L), col, 3, cv2.LINE_AA)
+
+    def sign_panel(self, frame, live_kp=None):
+        if live_kp is not None or self.mode == "MIRROR":
+            kp_frame, token = live_kp, None
+        else:
+            kp_frame, token, _ = self.player.tick()
+        self.renderer.mirror = self.mode == "MIRROR" and self.args.mirror  # selfie view in MIRROR
+        img, metric = self.renderer.draw(kp_frame, self.style)
+        self.last_metric = metric
+        feat = nm.features(kp_frame) if kp_frame is not None else None
+        if self.calib is not None and feat is not None:
+            self.calib.append(feat)
+            if len(self.calib) >= 30:
+                self.renderer.neutral = nm.calibrate(self.calib)
+                self.calib = None
+                print("[nmm] neutral face calibrated:",
+                      {k: round(v, 3) for k, v in self.renderer.neutral.items()})
+        if token is not None and token.clip is None:  # no sign clip: letter / word card
+            size = 120 if token.kind == "fs" else 44
+            card = td.text_box(token.label, size, PANEL_W - 40, bg=(70, 60, 50, 230), max_lines=2)
+            td.blend(img, card, (PANEL_W - card.shape[1]) // 2, int(PANEL_H * 0.86) - card.shape[0])  # keep the face visible
+        if kp_frame is None and token is None:
+            hint = "수어 대기 중" if self.mode == "HUD" else "몸이 보이게 서 주세요"
+            td.put_text(img, hint, 12, PANEL_H // 2 - 14, 22, bg=(0, 0, 0, 0))
+        label = ""
+        if token is not None:
+            label = {"sign": f"수어 [{token.label}]", "fs": f"지문자 {token.label}",
+                     "text": f"수어 없음 · {token.label}"}[token.kind]
+        H, W = frame.shape[:2]
+        x, y = W - PANEL_W - 20, H - PANEL_H - 70
+        cv2.rectangle(frame, (x - 3, y - 3), (x + PANEL_W + 2, y + PANEL_H + 2), (90, 90, 90), 2)
+        frame[y:y + PANEL_H, x:x + PANEL_W] = img
+        lag = self.player.queued_seconds()
+        gram = self.player.current_grammar
+        gtxt = f"  · {gram.label}" if gram and self.mode == "HUD" else ""
+        if not self.player.grammar_on:
+            gtxt = "  · 문법표지 꺼짐"
+        td.put_text(frame, f"{label}{gtxt}   대기 {lag:.1f}s", x, y + PANEL_H + 8, 20)
+        td.put_text(frame, f"{self.style.label()}  ink {metric['ink'] * 100:.1f}%  prim {metric['primitives']}",
+                    x, y - 34, 16, bg=(0, 0, 0, 120))
+        if self.mode == "MIRROR":  # live non-manual measures (deviation from neutral)
+            ch = self.renderer.last_channels
+            yaw, pitch, roll = (np.degrees(x) for x in self.renderer.last_head)
+            src = "MediaPipe blendshape" if kp_frame is not None and kp_frame.get("nmm") else "geometry"
+            lines = [f"비수지 채널 ({src})", f"head yaw {yaw:+.0f}° pitch {pitch:+.0f}° roll {roll:+.0f}°"]
+            if ch:
+                top = sorted(((v, k) for k, v in ch.items() if v > 0.15), reverse=True)[:10]
+                lines += [f"{k:18s} {'█' * int(v * 10):10s} {v:.2f}" for v, k in top]
+            else:
+                lines.append("얼굴 인식 안 됨")
+            if self.calib is not None:
+                lines.insert(0, f"중립 표정 보정 중… {len(self.calib)}/30")
+            td.put_text(frame, "\n".join(lines), x - 330, y, 15, bg=(0, 0, 0, 150), max_w=320)
+
+    def draw_status(self, frame):
+        db, floor = self.level
+        mic = "●" if self.speaking else "○"
+        td.put_text(frame, f"VoVi HUD · {self.mode} · {self.status} · {mic} · {self.fps:.0f} fps", 16, 14, 20)
+        if self.audio is not None:
+            w = int(np.clip((db + 70) / 60, 0, 1) * 200)
+            cv2.rectangle(frame, (16, 50), (216, 58), (60, 60, 60), -1)
+            cv2.rectangle(frame, (16, 50), (16 + w, 58), (80, 220, 120) if self.speaking else (180, 180, 180), -1)
+            fx = int(np.clip((floor + self.audio.vad.margin_db + 70) / 60, 0, 1) * 200)
+            cv2.line(frame, (16 + fx, 46), (16 + fx, 62), (0, 200, 255), 2)
+        for i, line in enumerate(self.history):
+            td.put_text(frame, line, 16, 76 + i * 34, 18, bg=(0, 0, 0, 110), max_w=700)
+
+    # --------------------------------------------------------------- keys
+    def on_key(self, k):
+        if k in (ord("q"), 27):
+            return False
+        if k == ord("m"):
+            self.mode = "MIRROR" if self.mode == "HUD" else "HUD"
+            if self.mode == "MIRROR" and self.holistic is None:
+                self.holistic = HolisticTracker()
+            self.renderer.reset_motion()
+        elif k == ord(" "):
+            text = TEST_SENTENCES[self.test_i % len(TEST_SENTENCES)]
+            self.test_i += 1
+            self.test_seg += 1
+            sp = self.faces.speaker()
+            self.handle_text(self.test_seg, text, None, sp.id if sp else None)
+        elif ord("1") <= k <= ord("5"):
+            self.style = PRESETS[list(PRESETS)[k - ord("1")]]
+        elif k in (ord("h"), ord("b"), ord("f")):
+            self.style = cycle(self.style, {"h": "hand", "b": "body", "f": "face"}[chr(k)])
+        elif k in (ord("d"), ord("t"), ord("i")):
+            name = {"d": "depth", "t": "motion", "i": "impact"}[chr(k)]
+            self.style = replace(self.style, **{name: not getattr(self.style, name)})
+        elif k in (ord("["), ord("]")):
+            a = self.style.amplify + (0.1 if k == ord("]") else -0.1)
+            self.style = replace(self.style, amplify=float(np.clip(a, 0.5, 2.0)))
+        elif k in (ord(","), ord(".")):
+            g = self.style.nmm_gain + (0.25 if k == ord(".") else -0.25)
+            self.style = replace(self.style, nmm_gain=float(np.clip(g, 0.0, 4.0)))
+        elif k == ord("n"):
+            if self.mode != "MIRROR":
+                self.on_key(ord("m"))
+            self.calib = []
+        elif k == ord("v") and getattr(self.renderer, "last_svg", None):
+            d = ROOT / "results" / "svg"
+            d.mkdir(parents=True, exist_ok=True)
+            p = d / f"panel_{time.strftime('%Y%m%d_%H%M%S')}.svg"
+            p.write_text(self.renderer.last_svg, encoding="utf-8")
+            print(f"[svg] saved {p}")
+        elif k == ord("g"):
+            self.player.grammar_on = not self.player.grammar_on
+        elif k == ord("x"):
+            self.player.clear()
+        return True
+
+    # --------------------------------------------------------------- loop
+    def run(self):
+        cv2.namedWindow("VoVi HUD", cv2.WINDOW_NORMAL)
+        t_prev = time.monotonic()
+        try:
+            while True:
+                ok, raw = self.cap.read()
+                if not ok:
+                    print("카메라 프레임을 읽지 못했습니다.")
+                    break
+                frame = cv2.flip(raw, 1) if self.args.mirror else raw.copy()
+                self.poll_audio()
+                live_kp = None
+                if self.mode == "HUD":
+                    faces = self.faces.process(frame)
+                    if self.speaking:
+                        self.faces.accumulate_talk()
+                    self.draw_faces(frame, faces)
+                    self.draw_captions(frame, faces)
+                else:
+                    faces = []
+                    live_kp, _ = self.holistic.process(raw)  # un-flipped: true left/right
+                self.sign_panel(frame, live_kp)
+                self.draw_status(frame)
+                now = time.monotonic()
+                self.fps = 0.9 * self.fps + 0.1 / max(now - t_prev, 1e-3)
+                t_prev = now
+                cv2.imshow("VoVi HUD", frame)
+                if not self.on_key(cv2.waitKey(1) & 0xFF):
+                    break
+        finally:
+            if self.audio:
+                self.audio.stop()
+            self.cap.release()
+            self.faces.close()
+            self.log.close()
+            cv2.destroyAllWindows()
+            print(f"[log] latency log: {self.log.path}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="VoVi HUD laptop prototype")
+    ap.add_argument("--camera", type=int, default=0)
+    ap.add_argument("--width", type=int, default=1280)
+    ap.add_argument("--height", type=int, default=720)
+    ap.add_argument("--no-mirror", dest="mirror", action="store_false",
+                    help="do not flip the image (use for a rear/external camera facing others)")
+    ap.add_argument("--no-mic", action="store_true")
+    ap.add_argument("--stt-model", default="small", help="tiny/base/small/medium or a local path")
+    ap.add_argument("--stt-threads", type=int, default=3)
+    ap.add_argument("--partials", action="store_true",
+                    help="show interim captions while speaking (extra CPU; best with --stt-model base)")
+    ap.add_argument("--prompt", action="store_true", help="bias STT with meeting vocabulary")
+    ap.add_argument("--style", default="sketch", choices=list(PRESETS))
+    ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
+    App(ap.parse_args()).run()
+
+
+if __name__ == "__main__":
+    main()

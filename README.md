@@ -1,0 +1,163 @@
+# VoVi HUD — 노트북 프로토타입
+
+카메라에 비친 발화자 옆에 자막을 띄우고, 같은 내용을 **최소 시각 표현 수어**로 보여주는 프로토타입.
+(로드맵: ① 노트북 프로토타입 → ② 태블릿 앱 → ③ 안경형 웨어러블)
+
+## 설치 (Intel Mac, Python 3.12)
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install --only-binary :all: "mediapipe==0.10.21" "numpy<2" "faster-whisper==1.2.1" sounddevice pillow
+.venv/bin/pip install --only-binary kiwipiepy,numpy "numpy<2" kiwipiepy
+```
+`--only-binary`가 없으면 pip가 sentencepiece 등을 소스에서 빌드하려다 실패함. kiwipiepy의 모델 패키지는 소스 배포만 있어서 두 번째 줄을 따로 실행. (`requirements.txt`는 목록 참고용)
+
+## 실행
+
+```bash
+cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
+.venv/bin/python -m vovi_hud.app                # 카메라 + 마이크 (STT: whisper small)
+.venv/bin/python -m vovi_hud.app --no-mic       # 카메라만, SPACE로 테스트 문장 입력
+.venv/bin/python -m vovi_hud.app --stt-model base --partials   # 더 빠르게 + 말하는 중 중간 자막
+```
+처음 실행하면 macOS가 터미널의 카메라·마이크 권한을 물어봄 → 허용 후 다시 실행.
+뒷면 카메라(상대방을 향한 외장 카메라)를 쓸 때는 `--camera 1 --no-mirror`.
+
+| 키 | 기능 |
+|---|---|
+| `q` | 종료 |
+| `m` | HUD ↔ MIRROR (내 몸짓을 최소 표현 렌더러로 실시간 확인) |
+| `SPACE` | 테스트 문장 입력 |
+| `1`–`4` | 표현 프리셋: full / uniform / selective / cartoon |
+| `h` `b` `f` | 손 / 몸 / 얼굴 상세도 단계 변경 |
+| `d` `t` `s` `i` | 깊이감 / 궤적 / 속도선 / 임팩트 효과 켜고 끄기 |
+| `[` `]` | 동작 크기 과장 배율 − / + |
+| `e` | 감정 색상 (SER 연결 전 임시) |
+| `x` | 수어 대기열 비우기 |
+
+## 수어 사전 만들기 (녹화)
+
+```bash
+.venv/bin/python -m vovi_hud.record_sign 회의 --words 회의 미팅
+.venv/bin/python -m vovi_hud.record_sign 안녕하세요
+.venv/bin/python -m vovi_hud.record_sign 지문자:ㄱ
+```
+SPACE 녹화 시작(3초 카운트다운)/정지 → `p` 미리보기 → `s` 저장 / `r` 다시.
+저장 위치: `data/signs/<gloss>.json` (어깨 중심·어깨너비 기준으로 정규화된 키포인트).
+정확한 동작은 국립국어원 한국수어사전 영상을 참고. AI Hub 수어 데이터가 승인되면 같은 포맷으로 변환하는 어댑터만 추가하면 됨.
+
+## 구조
+
+```
+vovi_hud/
+  app.py            메인 HUD (카메라, 화자별 자막, 수어 패널, 지연 로그)
+  audio.py          마이크 → 에너지 VAD → faster-whisper (CPU int8)
+  vision.py         FaceMesh 얼굴 추적 + 입 움직임 기반 화자 판정 / Holistic 키포인트
+  record_sign.py    수어 클립 녹화 도구
+  textdraw.py       한글 자막 렌더링
+  sign/
+    keypoints.py    정규화 키포인트 포맷, 보간, 동작 크기 과장
+    dictionary.py   글로스 ↔ 클립 사전
+    gloss.py        한국어 → 글로스 (형태소 분석 + 사전, 고유명사는 지문자, 미등록 단어는 텍스트 카드)
+    player.py       수어 재생 대기열 (전환 보간, 최대 지연 초과 시 오래된 문장 생략)
+    render.py       최소 시각 표현 렌더러 (채널별 단순화 단계 + 카툰 효과 + 복잡도 측정)
+logs/latency_*.csv  발화 종료 → 자막 / 수어 시작까지 지연 기록
+```
+
+## 측정값 (이 맥북: Intel i7-7820HQ, GPU 없음)
+
+| 항목 | 값 |
+|---|---|
+| STT whisper base (int8) | 6.0 s 음성 → 0.95 s (RTF 0.16) |
+| STT whisper small (int8) | 6.0 s 음성 → 2.8 s (RTF 0.46) |
+| 수어 렌더링 (cartoon 프리셋) | 8.6 ms / frame |
+
+(테스트 음성: macOS TTS로 만든 한국어 문장 — 실제 회의 음성 성능은 따로 측정해야 함)
+
+## 연구 설계와의 연결 (최소 시각 표현)
+
+- **RQ1 채널별 단순화**: `Style(hand, body, face)` 단계를 하나씩 바꿔 자극을 만든다.
+- **RQ3 선택적 vs 균일 단순화**: 렌더러가 매 프레임 `primitives`(그린 도형 수)와 `ink`(잉크 비율)를 계산 → 같은 복잡도에서 두 방식을 비교할 수 있다.
+- **카툰 효과**: 깊이(가까운 손 크게 + 그림자), 궤적, 속도선, 임팩트, 동작 크기 과장.
+- 감정(SER)은 테두리 색으로만 표시하고, 얼굴의 비수지 신호는 데이터에서 그대로 가져와 **언어 정보와 감정 정보를 분리**함.
+
+## STT 평가 도구 (`vovi_eval`)
+
+심사 피드백(소음 처리, STT 엔진 비교)에 수치로 답하기 위한 공통 벤치마크.
+같은 문장 · 같은 소음 구간 · 같은 SNR을 모든 엔진/소음제거 방식에 똑같이 적용한다.
+
+```bash
+# 1) 데이터 준비 (한 번만)
+.venv/bin/python -m vovi_eval.datasets zeroth fleurs          # 한국어 테스트셋 (CC BY 4.0)
+.venv/bin/python -m vovi_eval.noise meeting office cafe traffic   # DEMAND 소음 (CC BY-SA 3.0)
+
+# 2) 벤치마크
+.venv/bin/python -m vovi_eval.run --dataset zeroth fleurs \
+    --engines whisper-small sensevoice zipformer \
+    --noise meeting cafe --snr clean 20 10 5 0 --limit 100 --name stt_v1
+
+# 3) 결과 다시 집계/그래프
+.venv/bin/python -m vovi_eval.report results/stt/stt_v1
+```
+
+| 구성 | 내용 |
+|---|---|
+| 테스트셋 | Zeroth-Korean test 457문장(1.19 h), FLEURS ko_kr test 382문장(1.34 h) |
+| 소음 | DEMAND meeting / office / cafe / traffic (각 5분, 16 kHz). 직접 녹음한 소음은 `data/eval/noise/<이름>.wav`로 넣으면 사용 가능 |
+| 섞는 방법 | 음성 활성 구간 RMS 기준 SNR, 발화 ID로 소음 구간을 고정(재현 가능) |
+| 엔진 | `whisper-<size>[:beam]`, `sensevoice`, `zipformer` (sherpa 모델은 `models/`에 자동 다운로드) |
+| 지표 | CER(띄어쓰기·문장부호 제거, 말뭉치 단위, 95% 부트스트랩 CI), 숫자 포함 문장 제외 CER, WER, RTF, 지연 p50/p95 |
+| 출력 | `results/stt/<name>/` — per_utt.csv, summary.csv, metadata.json(기기·버전·데이터 출처 해시), 그래프 PNG |
+
+- `--limit N`은 고정 seed로 같은 부분집합을 뽑는다. 중단돼도 같은 이름으로 다시 실행하면 이어서 진행.
+- 숫자 표기 차이(“2011년” vs “이천십일 년”)는 오류로 잡히므로 `cer_no_digit`도 함께 본다.
+- 소음 제거(`--denoise`)는 현재 `none`만 있고 다음 단계에서 RNNoise / DeepFilterNet을 추가한다.
+
+## 수어 렌더러 (자체 SVG) · 비수지 표현
+
+`vovi_hud/sign/svgrender.py` — MediaPipe와 무관한 파라미터식 SVG 렌더러. 같은 SVG를 HUD(resvg로 래스터화), 웹, 발표 자료, 향후 iPad 앱에서 그대로 쓴다.
+
+```
+[트래커: 웹캠 MediaPipe / iPhone ARKit / 수작업] → VoVi 프레임 {pose, lh, rh, nmm, head} → SvgRenderer → SVG
+```
+
+- **비수지 채널** (`sign/nmm.py`): ARKit 블렌드셰이프 52개 이름 + `lipBite`, `teethShow`. 각 채널의 수어 기능(의문문, 부정, 강도, 시선 참조 등)을 파일 상단에 정리.
+- **의미가 있을 때만 그린다**: 콧등 주름, 혀, 볼 표시, 아래 눈꺼풀은 해당 채널이 활성일 때만 나타남.
+- 표현 프리셋 `1`–`5`: sketch / full / manual_only(비수지 없음 — 대조군) / nmm_plain(과장 없음) / cartoon.
+- HUD에서 `,` `.`로 비수지 과장 배율, `v`로 현재 패널을 `results/svg/`에 SVG 저장.
+- 예시 SVG: `results/svg/nmm_*.svg`
+
+| 입력원 | 얻는 채널 | 한계 |
+|---|---|---|
+| 웹캠 MediaPipe FaceLandmarker (MIRROR·녹화 시 자동) | 눈썹, 눈, 시선, 코 찡그림, 볼, 입 모양, 고개 회전 | **혀 채널 없음**, 입술 깨물기·이 보임 인식 약함 |
+| iPhone Face ID (ARKit, Live Link Face 앱) | 52개 전부 (**tongueOut 포함**) + 고개 회전 | 아이폰 필요, 손/몸은 웹캠으로 따로 |
+| 수작업 | lipBite, teethShow | — |
+
+### iPhone으로 비수지 표현 녹화
+
+1. 노트북: `.venv/bin/python -m vovi_hud.record_sign 회의 --words 회의` (몸·손)
+2. 동시에 iPhone: **Live Link Face** 앱 → *Live Link (ARKit)* 모드 → 녹화. 노트북 카메라 바로 아래에 세워 얼굴 정면을 향하게. **시작할 때 눈을 세게 두 번 깜빡이기**(자동 시간 맞춤용).
+3. 테이크의 CSV를 맥으로 옮긴 뒤:
+   ```bash
+   .venv/bin/python -m vovi_hud.sign.livelink 회의 ~/Downloads/take.csv
+   ```
+   눈 깜빡임 신호의 상호상관으로 시간차를 자동 계산해 클립 프레임마다 `nmm`, `head`를 붙인다(수동: `--offset 0.4`). 고개 좌우가 반대로 나오면 `--flip-yaw`.
+
+## 문장 단위 문법 비수지 표지 (`sign/grammar.py`)
+
+사전의 수어 클립은 단어 기본형이라 문장 문법이 빠진다. STT 문장의 유형을 형태소 분석으로 판별해 문장 전체에 비수지 표지를 덧씌운다. 근거: 『한국수어 문법』(2021) 4장 문장종결·부정법, 2장 비수지요소.
+
+| 유형 | 판별 단서 | 표지 |
+|---|---|---|
+| 평서문 | 기본 | 끝에서 고개 살짝 끄덕임(머리 위 점선 호) |
+| 설명의문문 | `?`·의문형 어미 + 의문사(누구/어디/왜…), 의문사 + `-요` | 눈썹 올림 + 눈 크게 |
+| 판정의문문 | `?`·`-나요/-니/-까` 등, 의문사 없음 | 위 + 턱 당김 |
+| 명령문 | `-세요/-십시오/-어라` | 눈 치켜뜸 + 입 다묾, 손동작 1.2배 |
+| 청유문 | `-자/-ㅂ시다` | 고개 숙임 |
+| 감탄문 | `!`, `와/우와`, `-구나/-네요` | 눈 크게 + 입 동그랗게 |
+| 부정(겹침 가능) | 안/못/않/말/없/아니/모르 | 고개 흔들기(양옆 점선 호) + 눈썹 내림 + 입꼬리 내림, **손보다 0.4초 먼저 시작** |
+| 조건(겹침 가능) | 연결어미 `-면/-거든` | 조건절에 눈썹 올림, 이어서 0.35초 휴지 |
+
+- HUD: `g` 키로 켜고 끔(비교 실험용). 패널 아래에 판별 결과 표시. SPACE 테스트 문장이 유형별로 들어 있음.
+- 수어 단어가 하나도 없는 문장도 문법 표지만 1.2초 보여 준다.
+- 규칙 기반 기준선이며, 농인 모어 화자의 검토가 필요하다.
