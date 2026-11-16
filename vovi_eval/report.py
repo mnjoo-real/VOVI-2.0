@@ -131,13 +131,18 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
         files.append(p)
 
     # denoiser comparison: one chart per (dataset, engine), one line per denoiser
+    # a blend "<base>@<a>" keeps its base denoiser's colour; the weight is the line style
     DENOISE_ORDER = ["none", "spectral", "gtcrn", "dpdfnet2", "dpdfnet8"]
-    dn_color = lambda d: SERIES[DENOISE_ORDER.index(d) % len(SERIES)] if d in DENOISE_ORDER else SERIES[-1]
+    _base = lambda d: d.split("@")[0]
+    dn_color = lambda d: SERIES[DENOISE_ORDER.index(_base(d)) % len(SERIES)] if _base(d) in DENOISE_ORDER else SERIES[-1]
+    _alpha = lambda d: float(d.split("@")[1]) if "@" in d else 1.0
+    dn_dash = lambda d: "-" if _alpha(d) >= 1 else ((0, (1, 2)) if _alpha(d) < 0.5 else (0, (5, 2)))
+    _dn_key = lambda d: ((DENOISE_ORDER.index(_base(d)) if _base(d) in DENOISE_ORDER else 99), -_alpha(d))
     by2 = defaultdict(list)
     for s in summary:
         by2[(s["dataset"], s["engine"])].append(s)
     for (ds, eng), rows in by2.items():
-        dens = sorted({r["denoise"] for r in rows}, key=lambda d: DENOISE_ORDER.index(d) if d in DENOISE_ORDER else 99)
+        dens = sorted({r["denoise"] for r in rows}, key=_dn_key)
         noises = sorted({r["noise"] for r in rows if r["noise"] != "-"})
         if len(dens) < 2 or not noises:
             continue
@@ -153,8 +158,9 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
                 lo = [pts[s]["cer_ci_low"] * 100 if s in pts else np.nan for s in snrs]
                 hi = [pts[s]["cer_ci_high"] * 100 if s in pts else np.nan for s in snrs]
                 c = dn_color(dn)
-                ax.fill_between(xs, lo, hi, color=c, alpha=0.10, linewidth=0)
-                ax.plot(xs, y, color=c, linewidth=2, marker="o", markersize=6, markeredgecolor=SURFACE,
+                if "@" not in dn:   # CI bands only for the full-strength series, blends would hide them
+                    ax.fill_between(xs, lo, hi, color=c, alpha=0.10, linewidth=0)
+                ax.plot(xs, y, color=c, linewidth=2, linestyle=dn_dash(dn), marker="o", markersize=6, markeredgecolor=SURFACE,
                         markeredgewidth=1.5, label=dn)
             ax.set_xticks(xs, [("clean" if s == "clean" else f"{s} dB") for s in snrs])
             ax.set_title(f"noise: {nz}", color=TEXT, fontsize=11, loc="left")

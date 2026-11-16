@@ -1,0 +1,156 @@
+{
+  "args": {
+    "dataset": [
+      "zeroth",
+      "fleurs"
+    ],
+    "engines": [
+      "sensevoice"
+    ],
+    "denoise": [
+      "none",
+      "gtcrn",
+      "dpdfnet2",
+      "gtcrn@0.3",
+      "gtcrn@0.6",
+      "dpdfnet2@0.3",
+      "dpdfnet2@0.6"
+    ],
+    "noise": [
+      "meeting",
+      "cafe"
+    ],
+    "snr": [
+      "clean",
+      "5",
+      "0"
+    ],
+    "limit": 40,
+    "seed": 20261116,
+    "name": "blend_v1",
+    "level_dbfs": -20.0
+  },
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
+    "platform": "macOS-15.7.9-x86_64-i386-64bit",
+    "python": "3.12.0",
+    "packages": {
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.9.0",
+      "sherpa-onnx": "2.0.1",
+      "numpy": "1.26.4",
+      "jiwer": "4.0.0",
+      "soundfile": "0.14.0"
+    }
+  },
+  "started": "2026-11-16 21:26:25",
+  "datasets": {
+    "zeroth": {
+      "name": "zeroth",
+      "url": "https://huggingface.co/datasets/kresnik/zeroth_korean/resolve/main/data/test-00000-of-00001.parquet",
+      "license": "CC BY 4.0 (Zeroth-Korean, OpenSLR SLR40)",
+      "note": "read speech, test split (speakers disjoint from train)",
+      "raw_sha256": "2f6382b902622ede1bf35e5a167a9b06b0f1b8c896e1947324b8b5180fca7502",
+      "n_utterances": 457,
+      "total_hours": 1.191,
+      "n_used": 40,
+      "hours_used": 0.106
+    },
+    "fleurs": {
+      "name": "fleurs",
+      "url_tsv": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/ko_kr/test.tsv",
+      "url_audio": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/ko_kr/audio/test.tar.gz",
+      "license": "CC BY 4.0 (Google FLEURS)",
+      "note": "read Wikipedia sentences, ko_kr test split",
+      "tsv_sha256": "cf2f7c8765f6203e3c46ef620d5e936d3f331b6e8865455557777dd1347517f5",
+      "audio_sha256": "3489e529f2aad18d3357b746c5f955941d258b79dc60d8a102d5bced2a223184",
+      "n_utterances": 382,
+      "total_hours": 1.335,
+      "n_used": 40,
+      "hours_used": 0.14
+    }
+  },
+  "noise": {
+    "meeting": {
+      "name": "meeting",
+      "source": "DEMAND OMEETING (ch01)",
+      "license": "CC BY-SA 3.0",
+      "seconds": 300.0,
+      "zip_sha256": "512016cad3a42511a0fb7e3c74d6924e6efde4921a6101361f1306bf90bf2e5a"
+    },
+    "cafe": {
+      "name": "cafe",
+      "source": "DEMAND PCAFETER (ch01)",
+      "license": "CC BY-SA 3.0",
+      "seconds": 300.0,
+      "zip_sha256": "89be7194b83cd583c4b12f4bf7c19e9cf0e612b95312e9f4aedc968cd811bcd5"
+    }
+  },
+  "engines": {
+    "sensevoice": {
+      "engine": "sherpa-onnx",
+      "model": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+      "language": "ko",
+      "itn": true,
+      "load_s": 4.46
+    }
+  },
+  "denoisers": {
+    "none": {
+      "method": "none"
+    },
+    "gtcrn": {
+      "method": "gtcrn",
+      "engine": "sherpa-onnx OfflineSpeechDenoiser",
+      "model": "gtcrn_simple.onnx",
+      "model_mb": 0.54
+    },
+    "dpdfnet2": {
+      "method": "dpdfnet2",
+      "engine": "sherpa-onnx OfflineSpeechDenoiser",
+      "model": "dpdfnet2.onnx",
+      "model_mb": 10.25
+    },
+    "gtcrn@0.3": {
+      "method": "blend",
+      "base": {
+        "method": "gtcrn",
+        "engine": "sherpa-onnx OfflineSpeechDenoiser",
+        "model": "gtcrn_simple.onnx",
+        "model_mb": 0.54
+      },
+      "alpha": 0.3
+    },
+    "gtcrn@0.6": {
+      "method": "blend",
+      "base": {
+        "method": "gtcrn",
+        "engine": "sherpa-onnx OfflineSpeechDenoiser",
+        "model": "gtcrn_simple.onnx",
+        "model_mb": 0.54
+      },
+      "alpha": 0.6
+    },
+    "dpdfnet2@0.3": {
+      "method": "blend",
+      "base": {
+        "method": "dpdfnet2",
+        "engine": "sherpa-onnx OfflineSpeechDenoiser",
+        "model": "dpdfnet2.onnx",
+        "model_mb": 10.25
+      },
+      "alpha": 0.3
+    },
+    "dpdfnet2@0.6": {
+      "method": "blend",
+      "base": {
+        "method": "dpdfnet2",
+        "engine": "sherpa-onnx OfflineSpeechDenoiser",
+        "model": "dpdfnet2.onnx",
+        "model_mb": 10.25
+      },
+      "alpha": 0.6
+    }
+  },
+  "finished": "2026-11-16 23:00:41"
+}

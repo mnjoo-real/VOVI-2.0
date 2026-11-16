@@ -5,6 +5,9 @@
     gtcrn       GTCRN, ultra-lightweight neural enhancer (~48 k params, 0.5 MB ONNX) via sherpa-onnx
     dpdfnet2    DPDFNet-2 (DeepFilterNet family, 10 MB ONNX) via sherpa-onnx
     dpdfnet8    DPDFNet-8 (larger variant, 14 MB ONNX)
+    <name>@<a>  blend: a * denoised + (1 - a) * original noisy input, e.g. gtcrn@0.3
+                (keeps part of the original signal so the recogniser sees fewer enhancement
+                artefacts; denoiser outputs are time-aligned with the input, lag 0)
 
 Every denoiser maps 16 kHz float32 mono -> 16 kHz float32 mono, so the runner can
 compare them on exactly the same noisy input. Models download once into
@@ -73,7 +76,26 @@ class Sherpa(Denoiser):
         return out
 
 
+class Blend(Denoiser):
+    def __init__(self, base: Denoiser, alpha: float):
+        self.base, self.alpha = base, alpha
+        self.name = f"{base.name}@{alpha:g}"
+        self.info = {"method": "blend", "base": base.info, "alpha": alpha}
+
+    def load(self):
+        self.base.load()
+
+    def __call__(self, audio):
+        return (self.alpha * self.base(audio) + (1 - self.alpha) * audio).astype(np.float32)
+
+
 def make(spec: str) -> Denoiser:
+    if "@" in spec:
+        base, a = spec.split("@", 1)
+        alpha = float(a)
+        if not 0 <= alpha <= 1:
+            raise SystemExit(f"blend weight must be in [0, 1]: {spec}")
+        return Blend(make(base), alpha)
     if spec == "none":
         return Denoiser()
     if spec == "spectral":
