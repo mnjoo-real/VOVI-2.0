@@ -22,7 +22,7 @@ from .datasets import LANG
 # engine name, never its rank, so the same engine keeps its colour across charts.
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 ENGINE_ORDER = ["whisper-small", "sensevoice", "zipformer", "whisper-large-v3-turbo", "whisper-base",
-                "whisper-medium", "rtzr", "whisper-tiny"]
+                "whisper-medium", "whisper-small.en", "whisper-tiny"]
 TEXT, TEXT2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 
@@ -115,7 +115,7 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
                                                                      if e.split(":")[0] in ENGINE_ORDER else 99, e))
         if not noises:
             continue
-        fig, axes = plt.subplots(1, len(noises), figsize=(4.6 * len(noises), 3.8), sharey=True, squeeze=False)
+        fig, axes = plt.subplots(1, len(noises), figsize=(max(4.6 * len(noises), 8.0), 3.8), sharey=True, squeeze=False)
         fig.patch.set_facecolor(SURFACE)
         for ax, nz in zip(axes[0], noises):
             _style(ax)
@@ -160,7 +160,7 @@ def plot(summary: list[dict], out: Path) -> list[Path]:
         noises = sorted({r["noise"] for r in rows if r["noise"] != "-"})
         if len(dens) < 2 or not noises:
             continue
-        fig, axes = plt.subplots(1, len(noises), figsize=(4.6 * len(noises), 3.8), sharey=True, squeeze=False)
+        fig, axes = plt.subplots(1, len(noises), figsize=(max(4.6 * len(noises), 8.0), 3.8), sharey=True, squeeze=False)
         fig.patch.set_facecolor(SURFACE)
         for ax, nz in zip(axes[0], noises):
             _style(ax)
