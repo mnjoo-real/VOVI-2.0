@@ -42,6 +42,10 @@ SYNONYMS = {
 }
 
 
+# no text card for these when they have no sign: politeness 좀 ("좀 도와주세요"), not content
+NO_CARD = {"좀", "제발"}
+
+
 def to_jamo(text: str) -> list[str]:
     out: list[str] = []
     for ch in text:
@@ -126,8 +130,9 @@ class GlossTranslator:
                 elif tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG"):
                     self._pos = t.start
                     items.append((t.start, self._fingerspell(t.form)))
-                elif tag in ("NNG", "NR", "SN", "XR"):
-                    items.append((t.start, GlossToken("text", t.form, None, t.form, t.start)))
+                elif tag in ("NNG", "NR", "SN", "XR", "NP", "VV", "VA", "MAG", "MM") and t.form not in NO_CARD:
+                    # no sign: a text card, so the word is never silently dropped (verbs as lemma: 치우다)
+                    items.append((t.start, GlossToken("text", lemma, None, t.form, t.start)))
         else:  # fallback: longest dictionary prefix of each eojeol
             pos = 0
             for word in text.split():
