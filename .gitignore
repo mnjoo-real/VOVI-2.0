@@ -12,3 +12,5 @@ data/signs/
 data/signs_asl/
 data/aslcitizen/
 data/aihub_raw/
+data/aslc_recog/
+data/asl_recog_vocab.txt
