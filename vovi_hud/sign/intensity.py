@@ -11,8 +11,7 @@ voice   prosody of each spoken word relative to the rest of the utterance
         of the whole utterance relative to the speaker's recent utterances
 
 Final intensity = text x word prosody x utterance level, clipped to [MIN_K, MAX_K];
-the player scales movement size by it (keypoints.amplify) and the duration by
-1 + STRETCH * (k - 1) (emphasised signs are held a little longer).
+how a sign changes with it (holds, path, duration) is in timing.py, the face below.
 """
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ from .gloss import GlossToken
 
 BIG, SMALL = 1.35, 0.7
 MIN_K, MAX_K = 0.6, 1.7
-STRETCH = 0.5
 
 # "좀" is left out on purpose: usually politeness ("좀 도와주세요"), not degree
 KO_BIG = ["너무너무", "엄청나게", "굉장히", "엄청", "너무", "진짜", "정말", "매우", "아주", "완전", "몹시", "무척",
@@ -91,31 +89,46 @@ def apply(text: str, tokens: list[GlossToken], lang: str,
 
 
 # ------------------------------------------------------------------ face (ASL)
-def face(k: float, u: float, lang: str) -> dict[str, float] | None:
+def face(k: float, u: float, lang: str, onset: float = 0.15) -> dict[str, float] | None:
     """Intensity face for a sign of intensity k at position u (0..1) inside the sign.
 
-    ASL mouth morphemes for size/degree (Lifeprint, "mouth morphemes"):
-        CHA  large / very      - mouth closed, then opens sharply toward the end; tense,
-                                 slightly squinted eyes
-        OO   small / a little  - rounded, pursed lips through the sign; slight squint
-    The morpheme replaces English mouthing on that sign (keys in mouthing.MOUTH_KEYS).
-    KSL: no documented equivalent was available here, so KSL keeps movement size only.
+    Intensified (Wilbur, Malaia & Shay 2012, FAR-intense): mouth held closed during the
+    initial hold, opens *with the onset of the hand movement* and stays open to the end;
+    frown (brows down, squint) and tension over the whole sign. Head tilt and head movement
+    mirroring the hand are added by the player (head channels, see head()).
+    Reduced: OO - rounded, pursed lips through the sign (Lifeprint mouth morphemes).
+    The mouth replaces English mouthing on that sign (keys in mouthing.MOUTH_KEYS).
+    KSL: these are ASL findings; KSL keeps movement changes only.
     """
     if lang != "en" or abs(k - 1.0) < 0.15:
         return None
     a = min(1.0, abs(k - 1.0) / 0.35)                         # 0..1 strength (x1.35 / x0.65 = full)
-    env = min(1.0, u / 0.15, (1.0 - u) / 0.1) if 0 < u < 1 else 0.0   # fade in / out on the sign
-    env = max(0.0, env)
-    sq = 0.45 * a * env
-    out = {"eyeSquintLeft": sq, "eyeSquintRight": sq}
-    if k > 1.0:                                              # CHA
-        burst = max(0.0, 1.0 - abs(u - 0.78) / 0.2)            # opens at ~60-95 % of the sign
-        out.update({"jawOpen": 0.55 * a * burst, "mouthClose": 0.0, "mouthFunnel": 0.0, "mouthPucker": 0.0,
-                    "mouthPressLeft": 0.5 * a * env * (1 - burst), "mouthPressRight": 0.5 * a * env * (1 - burst),
-                    "mouthStretchLeft": 0.3 * a * burst, "mouthStretchRight": 0.3 * a * burst,
-                    "browDownLeft": 0.25 * a * env, "browDownRight": 0.25 * a * env})
-    else:                                                    # OO
-        out.update({"jawOpen": 0.05 * a * env, "mouthClose": 0.0, "mouthFunnel": 0.6 * a * env,
-                    "mouthPucker": 0.8 * a * env, "mouthPressLeft": 0.0, "mouthPressRight": 0.0,
-                    "mouthStretchLeft": 0.0, "mouthStretchRight": 0.0})
+    env = max(0.0, min(1.0, u / 0.08, (1.0 - u) / 0.08)) if 0 < u < 1 else 0.0
+    if k > 1.0:
+        opened = min(1.0, max(0.0, (u - onset) / 0.06))          # opens at movement onset
+        out = {"jawOpen": 0.45 * a * opened * env, "mouthClose": 0.0, "mouthFunnel": 0.0,
+               "mouthPucker": 0.0, "mouthPressLeft": 0.5 * a * (1 - opened) * env,
+               "mouthPressRight": 0.5 * a * (1 - opened) * env,
+               "mouthStretchLeft": 0.25 * a * opened * env, "mouthStretchRight": 0.25 * a * opened * env,
+               "browDownLeft": 0.4 * a * env, "browDownRight": 0.4 * a * env,
+               "eyeSquintLeft": 0.45 * a * env, "eyeSquintRight": 0.45 * a * env}
+    else:
+        out = {"jawOpen": 0.05 * a * env, "mouthClose": 0.0, "mouthFunnel": 0.6 * a * env,
+               "mouthPucker": 0.8 * a * env, "mouthPressLeft": 0.0, "mouthPressRight": 0.0,
+               "mouthStretchLeft": 0.0, "mouthStretchRight": 0.0,
+               "eyeSquintLeft": 0.3 * a * env, "eyeSquintRight": 0.3 * a * env}
     return out
+
+
+def head(k: float, u: float, lang: str, onset: float, move_end: float,
+         hand_off: tuple[float, float] = (0.0, 0.0)) -> tuple[float, float, float]:
+    """(yaw, pitch, roll) offsets of an intensified sign: head tilted for the whole sign
+    (Wilbur et al. 2012) and, during the movement, following the dominant hand in direction
+    (head/torso mirroring rose from 30 % to 62 % of signs under intensification, Aonuki 2019).
+    hand_off: dominant wrist offset from its mean position (shoulder-normalised x, y)."""
+    if lang != "en" or k < 1.15:
+        return 0.0, 0.0, 0.0
+    a = min(1.0, (k - 1.0) / 0.35)
+    env = max(0.0, min(1.0, u / 0.08, (1.0 - u) / 0.08)) if 0 < u < 1 else 0.0
+    mv = 1.0 if onset <= u <= move_end else 0.0
+    return (0.35 * a * hand_off[0] * mv * env, 0.35 * a * hand_off[1] * mv * env, 0.12 * a * env)

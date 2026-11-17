@@ -33,7 +33,20 @@ def main():
     k = P.word_emphasis(a, words)
     assert k[3] > 1.1 and all(x == 1.0 for i, x in enumerate(k) if i != 3), k
     # ASL face: CHA opens the mouth late in a big sign, OO purses the lips in a small one
-    assert I.face(1.35, 0.78, "en")["jawOpen"] > 0.4 and I.face(1.35, 0.3, "en")["jawOpen"] == 0
+    # mouth closed during the initial hold, open from the movement onset on (Wilbur et al. 2012)
+    assert I.face(1.35, 0.2, "en", onset=0.3)["jawOpen"] == 0
+    assert I.face(1.35, 0.6, "en", onset=0.3)["jawOpen"] > 0.4
+    assert I.head(1.35, 0.5, "en", 0.3, 0.7)[2] > 0.1                             # head tilt
+    # timing: longer holds and a larger path between them for an intensified sign
+    from vovi_hud.sign import timing as T
+    p = PROFILES["en"]()
+    clip = p.make_translator(SignDictionary(p.sign_dir).load()).translate("hot")[0].clip
+    base, big = T.shape(clip.frames, clip.fps, 1.0), T.shape(clip.frames, clip.fps, 1.35)
+    assert len(big.frames) > len(base.frames) and big.stretch > 1.0
+    seg = T.segments(clip.frames)
+    path = lambda sh, a, b: np.ptp(np.stack([f["pose"][seg.hand, :2] for f in sh.frames[a:b]]), 0).max()  # noqa: E731
+    nb = int(round(T.HOLD_S * clip.fps))
+    assert path(big, seg.h0 + nb, seg.h1 + nb) > path(base, seg.h0, seg.h1)
     assert I.face(0.7, 0.5, "en")["mouthPucker"] > 0.5
     assert I.face(1.0, 0.5, "en") is None and I.face(1.35, 0.5, "ko") is None
     assert P.word_emphasis(a, words[:3]) == [1.0] * 3                             # too short to compare

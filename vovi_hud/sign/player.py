@@ -21,6 +21,7 @@ import numpy as np
 
 from . import grammar as G
 from . import intensity
+from . import timing
 from .grammar_en import NEG as _NEG_EN
 
 NEG_WORDS = _NEG_EN | {"not"}
@@ -96,6 +97,10 @@ class _Item:
     kind_from: float = 0.0        # sentence-type marker onset inside the part (0..1)
     neg_from: float | None = 0.0  # head-shake onset inside the part (None: no negation here)
     stretch: float = 1.0          # playback time scale (intensity: >1 slower / held)
+    onset: float = 0.0            # movement onset inside the sign (0..1, after the initial hold)
+    move_end: float = 1.0         # start of the final hold (0..1)
+    hand: int = 16                # dominant wrist index (keypoints)
+    hand_mean: object = None      # its mean position over the sign (head mirroring)
 
 
 class SignPlayer:
@@ -128,16 +133,19 @@ class SignPlayer:
         g = grammar if self.grammar_on else None
         items: list[_Item] = []
         k = self.amplify * (G.AMPLIFY.get(g.kind, 1.0) if g else 1.0)
-        for tok in tokens:
+        last = max((n for n, t in enumerate(tokens) if t.clip is not None), default=-1)
+        for n, tok in enumerate(tokens):
             ki = getattr(tok, "intensity", 1.0)
-            stretch = 1.0 + intensity.STRETCH * (ki - 1.0)     # emphasised signs held longer
-            if tok.clip is not None:
-                frames = kp.amplify(tok.clip.frames, k * ki)
+            if tok.clip is not None:          # holds / path / phrase-final release: timing.py
+                sh = timing.shape(kp.amplify(tok.clip.frames, k), tok.clip.fps, ki, final=n == last)
+                frames, stretch = sh.frames, sh.stretch
                 dur = len(frames) / tok.clip.fps * stretch
+                W = np.stack([f["pose"][sh.hand, :2] for f in frames])
+                extra = dict(onset=sh.onset, move_end=sh.move_end, hand=sh.hand, hand_mean=W.mean(0))
             else:
-                frames, dur = [], (FS_HOLD_S if tok.kind == "fs" else TEXT_CARD_S)
+                frames, dur, stretch, extra = [], (FS_HOLD_S if tok.kind == "fs" else TEXT_CARD_S), 1.0, {}
             part = "cond" if (g and g.cond_end is not None and tok.pos < g.cond_end) else "main"
-            items.append(_Item(tok, frames, dur, sentence_id, g, part, stretch=stretch))
+            items.append(_Item(tok, frames, dur, sentence_id, g, part, stretch=stretch, **extra))
         if g and not items and (g.kind != "declarative" or g.negation):
             items.append(_Item(None, [], 1.2, sentence_id, g, "main"))   # no sign found: show the grammar alone
         if g and g.cond_end is not None and any(i.part == "cond" for i in items):
@@ -209,8 +217,14 @@ class SignPlayer:
         g = item.grammar
         mouth = self._mouth(item, t_in)
         tok = item.token
-        fx = (intensity.face(tok.intensity, t_in / max(item.duration, 1e-3), self.lang)
+        u_sign = t_in / max(item.duration, 1e-3)
+        fx = (intensity.face(tok.intensity, u_sign, self.lang, item.onset)
               if tok is not None and tok.kind == "sign" else None)
+        hx = (0.0, 0.0, 0.0)
+        if fx is not None and item.hand_mean is not None:
+            off = frame["pose"][item.hand, :2] - item.hand_mean
+            hx = intensity.head(tok.intensity, u_sign, self.lang, item.onset, item.move_end,
+                                (float(off[0]), float(off[1])))
         if (g is None or item.part == "pause") and mouth is None and fx is None:
             return frame
         base = frame.get("nmm")
@@ -225,8 +239,9 @@ class SignPlayer:
             for k2, v in fx.items():
                 merged[k2] = v if k2 in M.MOUTH_KEYS else max(merged.get(k2, 0.0), v)
         if g is None or item.part == "pause":
+            y, p, r = head or (0.0, 0.0, 0.0)
             out = dict(frame)
-            out["nmm"], out["head"] = merged, head
+            out["nmm"], out["head"] = merged, (y + hx[0], p + hx[1], r + hx[2])
             return out
         u = (item.offset + t_in) / max(item.part_total, 1e-3)
         ch, (dy, dp, dr), cue = G.overlay(g, u, now, item.part, item.kind_from, item.neg_from)
@@ -234,7 +249,7 @@ class SignPlayer:
             merged[k2] = max(merged.get(k2, 0.0), v)
         y, p, r = head or (0.0, 0.0, 0.0)
         out = dict(frame)
-        out["nmm"], out["head"], out["head_cue"] = merged, (y + dy, p + dp, r + dr), cue
+        out["nmm"], out["head"], out["head_cue"] = merged, (y + dy + hx[0], p + dp + hx[1], r + dr + hx[2]), cue
         return out
 
     def tick(self) -> tuple[dict | None, GlossToken | None, bool]:
