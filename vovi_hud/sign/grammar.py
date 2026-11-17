@@ -29,7 +29,7 @@ try:
 except ImportError:  # pragma: no cover
     Kiwi = None
 
-WH = {"누구", "누가", "무엇", "뭐", "무슨", "언제", "어디", "왜", "어떻게", "얼마", "몇", "어느", "어떤", "어때"}
+WH = {"누구", "누가", "무엇", "뭐", "무슨", "언제", "어디", "왜", "어떻게", "얼마", "몇", "어느", "어떤", "어때", "어떻"}   # 어떻: 어때요 = 어떻(VA-I) + 어요
 NEG_FORMS = {("안", "MAG"), ("못", "MAG"), ("않", "VX"), ("못하", "VX"), ("말", "VX"), ("없", "VA"),
              ("아니", "VCN"), ("모르", "VV"), ("싫", "VA")}
 IMPERATIVE_EF = ("세요", "십시오", "어라", "아라", "라", "거라")
@@ -71,7 +71,7 @@ def classify(text: str) -> Grammar:
     ef = [x for x in toks if x.tag == "EF"]
     last_ef = ef[-1].form if ef else (toks[-1].form if toks and toks[-1].tag.startswith("E") else "")
     qmark = t.rstrip().endswith("?")
-    has_wh = any(x.form in WH and x.tag in ("NP", "MAG", "MM", "NR", "VA", "IC") for x in toks)
+    has_wh = any(x.form in WH and x.tag.split("-")[0] in ("NP", "MAG", "MM", "NR", "VA", "IC") for x in toks)
 
     # spoken questions often arrive without '?': a wh-word + an open polite/plain ending -> wh-question
     open_end = last_ef in ("어요", "아요", "요", "어", "아", "에요", "예요") and not t.endswith(".")
