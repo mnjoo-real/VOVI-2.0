@@ -16,6 +16,9 @@ def main():
     assert "RAIN" in labels("Today is a rainy day.")
     assert "HAPPY" in labels("I'm glad to see you.")
     assert labels("What is your name?")[-1] == "WHAT"            # no ASL Citizen variant number
+    assert labels("I like it.")[-1] == "IX" and "IX" in labels("She is my friend.")   # pointing
+    assert "IX" not in labels("It is hot today.") and "IX" not in labels("It's late.")  # dummy it
+    assert labels("Look at this.")[-1] == "IX-HERE"
     pl = P.SignPlayer(speed=20)
     for k, s in enumerate(["Where is the meeting?", "We are not meeting today."]):
         pl.enqueue(tr.translate(s), k, prof.classify(s))

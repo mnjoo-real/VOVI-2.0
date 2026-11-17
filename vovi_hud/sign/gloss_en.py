@@ -40,7 +40,7 @@ IRREGULAR = {"going": "go", "went": "go", "gone": "go", "ate": "eat", "eaten": "
 # words whose -y is not an adjective suffix (every -> ever, early -> earl, ...)
 Y_KEEP = {"every", "early", "only", "very", "body", "story", "party", "carry", "worry", "hurry", "marry",
           "study", "city", "pretty", "really", "ready", "money", "country", "family", "energy", "army"}
-SYNONYMS = {"everyone": "all", "everybody": "all", "glad": "happy", "pleased": "happy", "hi": "hello", "hey": "hello", "okay": "ok",
+SYNONYMS = {"those": "these", "everyone": "all", "everybody": "all", "glad": "happy", "pleased": "happy", "hi": "hello", "hey": "hello", "okay": "ok",
             "wonderful": "great", "awesome": "great", "fantastic": "great", "excellent": "great"}
 MONTHS = {"january", "february", "march", "april", "may", "june", "july", "august", "september",
           "october", "november", "december"}
@@ -86,6 +86,15 @@ class GlossTranslatorEn:
 
     def __init__(self, dictionary: SignDictionary):
         self.dic = dictionary
+        self._point: dict[str, object] | None = None
+
+    def _pointing(self) -> dict:
+        """he / she / him / her / it -> IX, this -> IX-HERE (pointing.py), built once from YOU."""
+        if self._point is None:
+            from .pointing import build
+            you = self.dic.lookup_word("you")
+            self._point = {w: c for c in (build(you) if you is not None else []) for w in c.words}
+        return self._point
 
     def _words(self, text: str) -> list[tuple[str, int, bool]]:
         """(word, char offset, capitalised mid-sentence) after expanding contractions."""
@@ -108,11 +117,28 @@ class GlossTranslatorEn:
         return out
 
     def _sign(self, word: str):
+        if word in self._pointing():                  # ASL pronouns are pointing, not words
+            return self._point[word]
         for lem in lemmas(word):
             clip = self.dic.lookup_word(lem)
             if clip is not None:
                 return clip
         return None
+
+    @staticmethod
+    def _dummy_it(text: str, words: list[tuple[str, int, bool]]) -> set[int]:
+        """Positions of the 'dummy' it ("It is hot", "It's late", "it seems ..."): clause-initial
+        it before a be / seem verb has no referent, and ASL does not sign it."""
+        out = set()
+        for i, (w, pos, _) in enumerate(words):
+            if w != "it":
+                continue
+            first = i == 0 or text[:pos].rstrip().endswith((",", ".", "!", "?"))
+            nxt = words[i + 1][0] if i + 1 < len(words) else ""
+            contracted = text[pos:pos + 4].lower() in ("it's", "it’s")
+            if first and (contracted or nxt in ("is", "was", "will", "seems", "looks", "be")):
+                out.add(pos)
+        return out
 
     def translate(self, text: str) -> list[GlossToken]:
         text = text.strip()
@@ -121,10 +147,11 @@ class GlossTranslatorEn:
         words = self._words(text)
         is_q = text.endswith("?") or (words and words[0][0] in WH)
         commas = [m.start() for m in re.finditer(",", text)]
+        dummy = self._dummy_it(text, words)
         # reorder inside each comma-separated clause, so an 'if' clause stays in front
         clauses: dict[int, tuple[list, list, list]] = {}
         for w, pos, proper in words:
-            if w in DROP:
+            if w in DROP or (w == "it" and pos in dummy):
                 continue
             time_toks, main, wh_toks = clauses.setdefault(sum(c < pos for c in commas), ([], [], []))
             if w == "not":
