@@ -125,8 +125,9 @@ class GlossTranslator:
                 lemma = t.form + "다" if tag in ("VV", "VA") else t.form
                 clip = (self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
                         or self.dic.lookup_word(SYNONYMS.get(lemma, SYNONYMS.get(t.form, ""))))
-                if clip is not None:
-                    items.append((t.start, GlossToken("sign", clip.gloss, clip, t.form, t.start)))
+                if clip is not None:   # label with the word said when the clip lists it ([정말], not [사실])
+                    label = lemma if lemma in clip.words else t.form if t.form in clip.words else clip.gloss
+                    items.append((t.start, GlossToken("sign", label, clip, t.form, t.start)))
                 elif tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG"):
                     self._pos = t.start
                     items.append((t.start, self._fingerspell(t.form)))

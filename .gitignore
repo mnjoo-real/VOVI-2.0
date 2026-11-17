@@ -17,3 +17,7 @@ data/asl_recog_vocab.txt
 
 # reference papers (copyrighted PDFs, local only)
 참고문헌/
+
+# 공유마당 sign videos (CC BY, downloaded) and their title list
+data/gongu_raw/
+data/gongu/
