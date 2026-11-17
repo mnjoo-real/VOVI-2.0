@@ -36,6 +36,10 @@ def main():
     assert I.face(1.35, 0.78, "en")["jawOpen"] > 0.4 and I.face(1.35, 0.3, "en")["jawOpen"] == 0
     assert I.face(0.7, 0.5, "en")["mouthPucker"] > 0.5
     assert I.face(1.0, 0.5, "en") is None and I.face(1.35, 0.5, "ko") is None
+    assert P.word_emphasis(a, words[:3]) == [1.0] * 3                             # too short to compare
+    q = a.copy()
+    q[int(2.5 * 16000):] *= 0.2                                                   # quiet last word
+    assert min(P.word_emphasis(q, words)) == 1.0                                  # never shrinks
     print("ok")
 
 

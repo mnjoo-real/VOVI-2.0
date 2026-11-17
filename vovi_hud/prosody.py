@@ -6,8 +6,14 @@ or on the speaker's natural voice:
     loudness   90th percentile frame level (dB) in the word
     pitch      median F0 (semitones) of its voiced frames  - stressed words go up
     stretch    seconds per letter                           - "너~무", "sooo"
-emphasis = 0.5 z_loud + 0.3 z_pitch + 0.2 z_stretch; words with |emphasis| < 1 are left
-at 1.0 so ordinary variation does not make the avatar jittery.
+emphasis = 0.5 z_loud + 0.3 z_pitch + 0.2 z_stretch; words with emphasis < 1 are left at
+1.0 so ordinary variation does not make the avatar jittery.
+
+Voice only ever makes a sign *larger*. Making it smaller is left to words (조금, a little):
+an utterance naturally gets quieter and lower toward its end (declination), so a "weak"
+last word is not a sign of meaning "a little". For the same reason the last word's
+stretch is ignored (phrase-final lengthening), and utterances under MIN_WORDS words
+have too little to compare against.
 
 Utterance level: mean level of the utterance against the speaker's last utterances
 (raising the voice for a whole sentence -> all its signs larger).
@@ -21,6 +27,7 @@ import numpy as np
 SR = 16000
 WIN, HOP = 640, 160          # 40 ms window, 10 ms hop
 F0_MIN, F0_MAX = 70.0, 400.0
+MIN_WORDS = 4
 
 
 def frames(audio: np.ndarray) -> np.ndarray:
@@ -63,7 +70,7 @@ def _z(x: np.ndarray, floor: float) -> np.ndarray:
 
 def word_emphasis(audio: np.ndarray, words: list[tuple[float, float, str]]) -> list[float]:
     """Intensity factor per word (1.0 = neutral)."""
-    if len(words) < 3:
+    if len(words) < MIN_WORDS:
         return [1.0] * len(words)
     fr = frames(audio)
     db, f0 = level_db(fr), pitch(fr)
@@ -77,9 +84,10 @@ def word_emphasis(audio: np.ndarray, words: list[tuple[float, float, str]]) -> l
         semi.append(12 * np.log2(np.median(v) / 100.0) if len(v) >= 3 else np.nan)
         letters = sum(c.isalnum() for c in w)
         stretch.append((b - a) / letters if letters else np.nan)
+    stretch[-1] = np.nan                                     # phrase-final lengthening
     e = (0.5 * _z(np.array(loud), 3.0) + 0.3 * _z(np.array(semi), 2.0)
          + 0.2 * _z(np.array(stretch), 0.03))
-    return [float(np.clip(1 + 0.12 * x, 0.85, 1.4)) if abs(x) >= 1.0 else 1.0 for x in e]
+    return [float(np.clip(1 + 0.12 * x, 1.0, 1.4)) if x >= 1.0 else 1.0 for x in e]
 
 
 class LevelTracker:
@@ -95,6 +103,6 @@ class LevelTracker:
         k = 1.0
         if len(self.hist) >= 3:
             d = lvl - float(np.median(self.hist))
-            k = float(np.clip(1 + 0.03 * d, 0.85, 1.3)) if abs(d) >= 3 else 1.0
+            k = float(np.clip(1 + 0.03 * d, 1.0, 1.3)) if d >= 3 else 1.0   # louder only
         self.hist.append(lvl)
         return k
