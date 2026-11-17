@@ -177,7 +177,7 @@ class App:
     def draw_captions(self, frame, faces):
         now = time.monotonic()
         H, W = frame.shape[:2]
-        by_id = {f.id: f for f in faces}
+        by_id = dict(self.faces.faces)        # incl. faces lost for a moment: caption stays put
         for fid, (text, until) in list(self.captions.items()):
             if now > until:
                 del self.captions[fid]
