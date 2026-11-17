@@ -61,15 +61,62 @@ class AudioPipeline(threading.Thread):
 
     # ------------------------------------------------------------------ STT
     def _load(self):
-        from faster_whisper import WhisperModel
         t = time.time()
-        self.model = WhisperModel(self.model_size, device="cpu", compute_type="int8",
-                                  cpu_threads=self.cpu_threads)
-        print(f"[stt] loaded faster-whisper '{self.model_size}' in {time.time() - t:.1f}s")
+        if self.model_size == "sensevoice":
+            import sherpa_onnx
+            from vovi_eval.engines import SenseVoice, _sherpa_model
+            d = _sherpa_model(SenseVoice.MODEL)              # downloaded once into models/
+            self.model = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+                model=str(d / "model.int8.onnx"), tokens=str(d / "tokens.txt"),
+                num_threads=self.cpu_threads, language=self.language, use_itn=True)
+            if self.initial_prompt:
+                print("[stt] SenseVoice has no prompt biasing; --prompt is ignored")
+            if self.language == "ko":
+                from kiwipiepy import Kiwi
+                self._kiwi = Kiwi()
+            self._sensevoice(np.zeros(SR // 2, np.float32), [])     # warm-up: first call is slow
+            if self.language == "ko":
+                self._kiwi.space("회의 는 시작 합니다", reset_whitespace=True)
+        else:
+            from faster_whisper import WhisperModel
+            self.model = WhisperModel(self.model_size, device="cpu", compute_type="int8",
+                                      cpu_threads=self.cpu_threads)
+        print(f"[stt] loaded {self.model_size} in {time.time() - t:.1f}s")
+
+    def _sensevoice(self, audio: np.ndarray, words: list | None) -> str:
+        """SenseVoice-Small (sherpa-onnx). Tokens starting with a space begin a new word; a
+        word runs from its first token's time to the next word's start (token timestamps).
+        Korean output is re-spaced with Kiwi: SenseVoice splits particles and endings off
+        ("회의 는 3 시에 시작 합니다" -> "회의는 3시에 시작합니다")."""
+        s = self.model.create_stream()
+        s.accept_waveform(SR, audio)
+        self.model.decode_stream(s)
+        r = s.result
+        text = r.text.strip()
+        if words is not None and r.tokens:
+            groups: list[list] = []
+            for tok, ts in zip(r.tokens, r.timestamps):
+                if tok.startswith(" ") or not groups:
+                    groups.append([tok.strip(), ts])
+                else:
+                    groups[-1][0] += tok
+            end = len(audio) / SR
+            for i, (w, ts) in enumerate(groups):
+                nxt = groups[i + 1][1] if i + 1 < len(groups) else end
+                if w.strip(" .,!?"):          # cap: a pause after the word is not part of it
+                    words.append((ts, min(nxt, ts + 0.15 + 0.09 * len(w)), w))
+        if self.language == "ko" and text:
+            text = self._kiwi.space(text, reset_whitespace=True)
+        return text
 
     def transcribe(self, audio: np.ndarray, beam: int = 1, words: list | None = None) -> str:
         """Text of `audio`. If `words` is a list, it is filled with (start s, end s, word)
-        from Whisper's word timestamps (used for prosody / sign intensity)."""
+        from the word / token timestamps (used for prosody / sign intensity)."""
+        if self.model_size == "sensevoice":
+            text = self._sensevoice(audio, words)
+            if any(h.lower() in text.lower() for h in self.hallucinations) and len(audio) < SR * 2.5:
+                return ""
+            return "" if self._echoes_prompt(text) else text
         segs, _ = self.model.transcribe(
             audio, language=self.language, beam_size=beam, vad_filter=False,
             condition_on_previous_text=False, without_timestamps=words is None,

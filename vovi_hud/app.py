@@ -37,6 +37,9 @@ import cv2
 import numpy as np
 
 from . import lang as LANG
+
+# default STT per language (see --stt-model help and README)
+STT_DEFAULT = {"ko": "sensevoice", "en": "small.en"}
 from . import textdraw as td
 from .sign.dictionary import SignDictionary
 from .sign.player import SignPlayer
@@ -383,7 +386,10 @@ def main():
     ap.add_argument("--no-mic", action="store_true")
     ap.add_argument("--no-prosody", dest="prosody", action="store_false",
                     help="no voice emphasis (skips Whisper word timestamps, slightly faster STT)")
-    ap.add_argument("--stt-model", default="small", help="tiny/base/small/medium or a local path")
+    ap.add_argument("--stt-model", default=None,
+                    help="default per language: ko -> sensevoice (lowest CER in clean and noisy Korean, "
+                         "~5x faster, results/stt/), en -> small.en (Whisper; SenseVoice returned nothing "
+                         "on Korean-accented English). Or any faster-whisper model: tiny/base/small/medium")
     ap.add_argument("--stt-threads", type=int, default=3)
     ap.add_argument("--partials", action="store_true",
                     help="show interim captions while speaking (extra CPU; best with --stt-model base)")
@@ -392,7 +398,10 @@ def main():
     ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
-    App(ap.parse_args()).run()
+    args = ap.parse_args()
+    if args.stt_model is None:
+        args.stt_model = STT_DEFAULT.get(args.lang, "small")
+    App(args).run()
 
 
 if __name__ == "__main__":

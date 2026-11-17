@@ -16,17 +16,19 @@ python3.12 -m venv .venv
 
 ```bash
 cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
-.venv/bin/python -m vovi_hud.app                # 카메라 + 마이크 (STT: whisper small)
+.venv/bin/python -m vovi_hud.app                # 카메라 + 마이크 (STT: 한국어 SenseVoice, 영어 Whisper small.en)
 .venv/bin/python -m vovi_hud.app --no-mic       # 카메라만, SPACE로 테스트 문장 입력
-.venv/bin/python -m vovi_hud.app --stt-model base --partials   # 더 빠르게 + 말하는 중 중간 자막
+.venv/bin/python -m vovi_hud.app --partials                     # 말하는 중 중간 자막 (SenseVoice라 부담 적음)
 ```
 ### 언어 전환: 한국어→KSL / 영어→ASL (`--lang`)
 
 ```bash
 .venv/bin/python -m vovi_hud.app --lang en                 # 영어 음성 → ASL (영어 시연용)
-.venv/bin/python -m vovi_hud.app --lang en --stt-model small.en   # 영어 전용 Whisper (더 정확)
+.venv/bin/python -m vovi_hud.app --lang en --stt-model sensevoice # 원어민 영어는 더 빠름 (한국어 억양 영어는 인식 실패 - 아래)
 .venv/bin/python -m vovi_hud.app --lang ko                 # 기본값: 한국어 → KSL
 ```
+
+**STT 기본값 근거** (`results/stt/`): 한국어는 SenseVoice가 깨끗한 음성(Zeroth CER 1.9% vs Whisper small 11%)과 회의 소음 0 dB(22% vs 48%) 모두에서 가장 정확하고 약 5배 빠르다. 영어는 원어민 음성(FLEURS/LibriSpeech)에서 SenseVoice가 소음에 더 강했지만, 한국어 억양 영어(macOS Yuna 음성으로 읽은 영어)에서는 아무것도 인식하지 못했고 Whisper small.en은 거의 정확했다. 발표자가 한국어 화자이므로 영어 기본값은 Whisper small.en이다. SenseVoice 한국어 출력은 조사·어미가 띄어져 나와("회의 는 3 시에 시작 합니다") Kiwi로 띄어쓰기를 다시 한다.
 
 렌더러·플레이어·키포인트 형식은 공통이고, 언어별로 바뀌는 것은 `vovi_hud/lang.py` 한 곳에 모여 있다.
 
