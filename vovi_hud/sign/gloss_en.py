@@ -37,6 +37,11 @@ IRREGULAR = {"went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "h
              "bought": "buy", "wrote": "write", "written": "write", "read": "read", "people": "person",
              "children": "child", "men": "man", "women": "woman", "us": "we", "me": "i", "him": "he",
              "her": "she", "them": "they", "my": "my", "your": "your"}
+# words whose -y is not an adjective suffix (every -> ever, early -> earl, ...)
+Y_KEEP = {"every", "early", "only", "very", "body", "story", "party", "carry", "worry", "hurry", "marry",
+          "study", "city", "pretty", "really", "ready", "money", "country", "family", "energy", "army"}
+SYNONYMS = {"glad": "happy", "pleased": "happy", "hi": "hello", "hey": "hello", "okay": "ok",
+            "wonderful": "great", "awesome": "great", "fantastic": "great", "excellent": "great"}
 MONTHS = {"january", "february", "march", "april", "may", "june", "july", "august", "september",
           "october", "november", "december"}
 NOT_NAMES = TIME | MONTHS | {"i"}            # capitalised but not fingerspelled as names
@@ -56,7 +61,20 @@ def lemmas(word: str) -> list[str]:
             out.append(stem)
             if len(stem) > 3 and stem[-1] == stem[-2] and suf in ("ing", "ed"):   # stopped -> stop
                 out.append(stem[:-1])
+    if w.endswith("y") and w not in Y_KEEP:          # rainy -> rain, sunny -> sun (adjective -y)
+        stem = w[:-1]
+        if len(stem) > 3 and stem[-1] == stem[-2]:
+            out.append(stem[:-1])
+        elif len(stem) >= 4:
+            out.append(stem)
+    if w in SYNONYMS:                                # no ASL Citizen sign: closest sign that exists
+        out.append(SYNONYMS[w])
     return list(dict.fromkeys(out))
+
+
+def display(gloss: str) -> str:
+    """'WHAT1' -> 'WHAT': the number only tells ASL Citizen variants apart."""
+    return re.sub(r"(?<=[A-Z])\d+$", "", gloss)
 
 
 def letters(word: str) -> list[str]:
@@ -116,7 +134,7 @@ class GlossTranslatorEn:
             else:
                 clip = self._sign(w)
                 if clip is not None:
-                    toks = [GlossToken("sign", clip.gloss, clip, w, pos)]
+                    toks = [GlossToken("sign", display(clip.gloss), clip, w, pos)]
                 elif proper:
                     toks = [GlossToken("fs", c, self.dic.clips.get(self.FS_PREFIX + c), w, pos) for c in letters(w)]
                 else:

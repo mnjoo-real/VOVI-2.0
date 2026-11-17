@@ -32,16 +32,54 @@ from .gloss import GlossToken
 TRANSITION_FRAMES = 5
 FS_HOLD_S = 0.45        # fingerspelled letter without a clip: show a card this long
 TEXT_CARD_S = 0.9       # word without a sign: show a text card this long
+REST_S = 0.5            # after the last sign: ease back to the rest pose over this long
 
 
 def rest_frame() -> dict:
-    """Neutral standing pose (arms down) used when no clip has been played yet."""
+    """The one rest pose: arms down, hands at the sides, neutral face, head straight.
+    Shown at start-up and returned to after every sentence, so the idle avatar is always
+    the same (not the last frame of whichever clip happened to end the sentence)."""
     pose = np.zeros((33, 3), np.float32)
     pose[kp.L_SH], pose[kp.R_SH] = [0.5, 0, 0], [-0.5, 0, 0]
     pose[kp.L_EL], pose[kp.R_EL] = [0.78, 0.52, 0], [-0.78, 0.52, 0]
     pose[kp.L_WR], pose[kp.R_WR] = [0.82, 1.0, 0], [-0.82, 1.0, 0]
     pose[kp.NOSE] = [0, -0.95, 0]
     return {"pose": pose, "lh": None, "rh": None, "face": None, "nmm": None, "head": None}
+
+
+REST = rest_frame()
+
+
+def toward_rest(a: dict, t: float) -> dict:
+    """Frame between `a` and the rest pose (t=0 -> a, t=1 -> rest). Hands and face ride
+    along with their wrist / nose instead of snapping away half-way, the face relaxes to
+    neutral, and they are dropped only at the end."""
+    t = float(np.clip(t, 0.0, 1.0))
+    if t >= 1.0:
+        return REST
+    e = t * t * (3 - 2 * t)                                  # smoothstep
+    pose = a["pose"] + (REST["pose"] - a["pose"]) * e
+    out = {"pose": pose, "face": None}
+    for side, wr in (("lh", kp.L_WR), ("rh", kp.R_WR)):
+        h = a.get(side)
+        out[side] = None if h is None else h + (pose[wr] - a["pose"][wr])
+    if a.get("face") is not None:     # shrink/move the face onto the rest head (no size pop at the end)
+        oval = a["face"]["oval"][:, :2]
+        c0 = oval.mean(0)
+        r0 = max(0.5 * (oval[:, 1].max() - oval[:, 1].min()) * 0.92, 1e-3)
+        c1, r1 = pose[kp.NOSE, :2] + np.array([0.0, -0.05]), 0.30      # svgrender head without a face
+        c, r = c0 + (c1 - c0) * e, r0 + (r1 - r0) * e
+        def move(v):
+            v = v.copy()
+            v[:, :2] = c + (v[:, :2] - c0) * (r / r0)
+            return v
+        out["face"] = {g: move(v) for g, v in a["face"].items()}
+    base = a.get("nmm")
+    if base is None and a.get("face") is not None:
+        base, _ = N.from_geometry(geo.features(a), geo.NEUTRAL)
+    out["nmm"] = None if base is None else {k: v * (1 - e) for k, v in N.clean(base).items()}
+    out["head"] = tuple(v * (1 - e) for v in (a.get("head") or (0.0, 0.0, 0.0)))
+    return out
 
 
 @dataclass
@@ -70,8 +108,10 @@ class SignPlayer:
         self.queue: deque[_Item] = deque()
         self.cur: _Item | None = None
         self.t0 = 0.0
-        self.last_frame: dict = rest_frame()
+        self.last_frame: dict = REST
         self._trans_from: dict | None = None
+        self._rest_from: dict | None = None    # frame the return to rest started from
+        self._rest_t0 = 0.0
         self.dropped = 0
         self.on_start = None  # callback(sentence_id, wall_time) when a sentence starts
         self.current_grammar: G.Grammar | None = None
@@ -194,9 +234,16 @@ class SignPlayer:
         if self.cur is None or (now - self.t0) * self.speed >= self.cur.duration:
             self._next(now)
             new = self.cur is not None and self.cur.token is not None
-        if self.cur is None:
+        if self.cur is None:                  # idle: ease back to the rest pose, then hold it
             self.current_grammar = None
+            if self.last_frame is not REST:
+                if self._rest_from is None:
+                    self._rest_from, self._rest_t0 = self.last_frame, now
+                self.last_frame = toward_rest(self._rest_from, (now - self._rest_t0) / REST_S)
+            if self.last_frame is REST:
+                self._rest_from = None
             return self.last_frame, None, False
+        self._rest_from = None
         t_in = (now - self.t0) * self.speed
         if not self.cur.frames:  # card / grammar-only item: hold the previous pose
             return self._apply_grammar(self.last_frame, self.cur, t_in, now), self.cur.token, new
