@@ -54,6 +54,10 @@ def main():
     q = a.copy()
     q[int(2.5 * 16000):] *= 0.2                                                   # quiet last word
     assert min(P.word_emphasis(q, words)) == 1.0                                  # never shrinks
+    dec = (0.05 * np.sin(2 * np.pi * 150 * t)).astype(np.float32)                 # declination only:
+    for i in range(len(words)):                                                   # each word 2 dB quieter
+        dec[int(i * 0.5 * 16000):int((i * 0.5 + 0.5) * 16000)] *= 10 ** (-2 * i / 20)
+    assert P.word_emphasis(dec, words) == [1.0] * len(words)                      # first word not "stressed"
     print("ok")
 
 

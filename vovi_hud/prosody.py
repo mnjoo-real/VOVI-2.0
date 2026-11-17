@@ -13,7 +13,8 @@ Voice only ever makes a sign *larger*. Making it smaller is left to words (ì¡°ê¸
 an utterance naturally gets quieter and lower toward its end (declination), so a "weak"
 last word is not a sign of meaning "a little". For the same reason the last word's
 stretch is ignored (phrase-final lengthening), and utterances under MIN_WORDS words
-have too little to compare against.
+have too little to compare against. Loudness and pitch are detrended over the utterance
+first (declination), otherwise the first word always looks emphasised.
 
 Utterance level: mean level of the utterance against the speaker's last utterances
 (raising the voice for a whole sentence -> all its signs larger).
@@ -59,6 +60,23 @@ def pitch(fr: np.ndarray) -> np.ndarray:
     return f0
 
 
+def _detrend(x: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """Remove the utterance's overall slope (declination: level and pitch fall from start
+    to end), so the first words are not 'emphasised' just for being first. Theil-Sen slope
+    (median of pairwise slopes) so one truly emphasised word does not tilt the line."""
+    ok = ~np.isnan(x)
+    if ok.sum() < 4:
+        return x
+    xs, ts = x[ok], t[ok]
+    i, j = np.triu_indices(len(xs), 1)
+    dt = ts[j] - ts[i]
+    good = dt > 1e-3
+    if not good.any():
+        return x
+    slope = float(np.median((xs[j] - xs[i])[good] / dt[good]))
+    return x - slope * (t - np.median(ts))
+
+
 def _z(x: np.ndarray, floor: float) -> np.ndarray:
     ok = ~np.isnan(x)
     if ok.sum() < 3:
@@ -85,7 +103,9 @@ def word_emphasis(audio: np.ndarray, words: list[tuple[float, float, str]]) -> l
         letters = sum(c.isalnum() for c in w)
         stretch.append((b - a) / letters if letters else np.nan)
     stretch[-1] = np.nan                                     # phrase-final lengthening
-    e = (0.5 * _z(np.array(loud), 3.0) + 0.3 * _z(np.array(semi), 2.0)
+    mid = np.array([(a + b) / 2 for a, b, _ in words])
+    loud_d, semi_d = _detrend(np.array(loud), mid), _detrend(np.array(semi), mid)
+    e = (0.5 * _z(loud_d, 3.0) + 0.3 * _z(semi_d, 2.0)
          + 0.2 * _z(np.array(stretch), 0.03))
     return [float(np.clip(1 + 0.12 * x, 1.0, 1.4)) if x >= 1.0 else 1.0 for x in e]
 
