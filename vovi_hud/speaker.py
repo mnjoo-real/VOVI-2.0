@@ -44,7 +44,10 @@ def _model() -> Path:
 
 
 class SpeakerID:
-    def __init__(self, enrolled_thr: float = 0.5, session_thr: float = 0.5, threads: int = 2):
+    # CAM++ EER thresholds on 2 s utterances: 0.48 (Zeroth), 0.32 (LibriSpeech); results/speaker/spk_v1
+    # session simulation (Zeroth, 10 voices, 3 enrolled, 1.5-4 s turns): 0.55 / 0.45 gave no
+    # unknown voice labelled with an enrolled name and pure Speaker clusters (0.4 / 0.4: 61 % wrong names)
+    def __init__(self, enrolled_thr: float = 0.55, session_thr: float = 0.45, threads: int = 2):
         import sherpa_onnx
         cfg = sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(_model()), num_threads=threads)
         self.ex = sherpa_onnx.SpeakerEmbeddingExtractor(cfg)
@@ -73,7 +76,12 @@ class SpeakerID:
             i, sim = max(((i, float(e @ c[1])) for i, c in enumerate(self.session)), key=lambda x: x[1])
             if sim >= self.session_thr:
                 lab, c, n = self.session[i]
-                self.session[i] = [lab, _unit(c * n + e), n + 1]   # running centroid
+                c = _unit(c * n + e)                                # running centroid
+                if self.names and lab.startswith("Speaker "):       # a known voice that started badly
+                    name, s2 = max(((nm, float(c @ v)) for nm, v in self.names.items()), key=lambda x: x[1])
+                    if s2 >= self.enrolled_thr and n + 1 >= 3:
+                        lab = name
+                self.session[i] = [lab, c, n + 1]
                 return lab, sim
         lab = "Speaker " + _letter(len(self.session))
         self.session.append([lab, e, 1])

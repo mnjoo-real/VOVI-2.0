@@ -21,3 +21,6 @@ data/asl_recog_vocab.txt
 # 공유마당 sign videos (CC BY, downloaded) and their title list
 data/gongu_raw/
 data/gongu/
+
+# enrolled voice embeddings (biometric data, local only)
+data/speakers/

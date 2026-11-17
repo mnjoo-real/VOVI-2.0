@@ -41,7 +41,7 @@ class AudioPipeline(threading.Thread):
     def __init__(self, model_size: str = "small", device_index=None, cpu_threads: int = 3,
                  partials: bool = True, vad: VadConfig | None = None, initial_prompt: str | None = None,
                  language: str = "ko", hallucinations: tuple[str, ...] = HALLUCINATIONS,
-                 prosody: bool = True):
+                 prosody: bool = True, speaker_id: bool = True):
         super().__init__(daemon=True)
         self.events: queue.Queue = queue.Queue()
         self.model_size = model_size
@@ -53,6 +53,8 @@ class AudioPipeline(threading.Thread):
         self.language = language
         self.hallucinations = hallucinations
         self.prosody = prosody          # word timestamps + voice emphasis for sign intensity
+        self.speaker_id = speaker_id    # voice -> enrolled name / Speaker A, B ... (speaker.py)
+        self.spk = None
         self._raw: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self.model = None
@@ -173,6 +175,15 @@ class AudioPipeline(threading.Thread):
         self._stop.set()
 
     def run(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self._pool = ThreadPoolExecutor(1)
+        if self.speaker_id:
+            try:
+                from .speaker import SpeakerID
+                self.spk = SpeakerID()
+                print(f"[speaker] voices enrolled: {sorted(self.spk.names) or 'none'}")
+            except Exception as e:  # noqa: BLE001  model missing / offline: captions still work
+                print(f"[speaker] off ({e})")
         try:
             self._load()
         except Exception as e:  # model download / load failure
@@ -244,14 +255,17 @@ class AudioPipeline(threading.Thread):
                     if dur >= cfg.min_seg_s:
                         audio = np.concatenate(buf)
                         t0 = time.monotonic()
+                        spk_job = self._pool.submit(self.spk.identify, audio) if self.spk else None   # alongside STT
                         words: list | None = [] if self.prosody else None
                         text = self.transcribe(audio, beam=2, words=words)
                         t1 = time.monotonic()
+                        speaker, spk_sim = spk_job.result() if spk_job else (None, 0.0)
                         pro = self.emphasis(audio, text, words) if text and words is not None else None
                         self.events.put(("final", seg_id, text, {
                             "seg_start": seg_start, "vad_end": t_end, "stt_start": t0, "stt_end": t1,
                             "audio_s": dur, "rtf": (t1 - t0) / max(dur, 1e-3),
-                            "prosody_s": time.monotonic() - t1, "prosody": pro}))
+                            "prosody_s": time.monotonic() - t1, "prosody": pro,
+                            "speaker": speaker, "speaker_sim": spk_sim}))
                     buf = []
                     pre.clear()
                 elif self.partials and now - last_partial >= cfg.partial_every_s and dur > 1.0:
