@@ -29,7 +29,7 @@ DROP = {"a", "an", "the", "is", "am", "are", "was", "were", "be", "been", "being
 TIME = {"today", "tomorrow", "yesterday", "now", "later", "tonight", "morning", "afternoon", "evening",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "next", "last",
         "week", "month", "year"}
-IRREGULAR = {"went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "have", "has": "have",
+IRREGULAR = {"going": "go", "went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "have", "has": "have",
              "saw": "see", "seen": "see", "said": "say", "made": "make", "took": "take", "taken": "take",
              "came": "come", "began": "begin", "begun": "begin", "got": "get", "gotten": "get", "gave": "give",
              "given": "give", "knew": "know", "known": "know", "thought": "think", "told": "tell",
@@ -40,7 +40,7 @@ IRREGULAR = {"went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "h
 # words whose -y is not an adjective suffix (every -> ever, early -> earl, ...)
 Y_KEEP = {"every", "early", "only", "very", "body", "story", "party", "carry", "worry", "hurry", "marry",
           "study", "city", "pretty", "really", "ready", "money", "country", "family", "energy", "army"}
-SYNONYMS = {"glad": "happy", "pleased": "happy", "hi": "hello", "hey": "hello", "okay": "ok",
+SYNONYMS = {"everyone": "all", "everybody": "all", "glad": "happy", "pleased": "happy", "hi": "hello", "hey": "hello", "okay": "ok",
             "wonderful": "great", "awesome": "great", "fantastic": "great", "excellent": "great"}
 MONTHS = {"january", "february", "march", "april", "may", "june", "july", "august", "september",
           "october", "november", "december"}

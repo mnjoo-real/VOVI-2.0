@@ -11,6 +11,7 @@ Runs in a background thread and emits events on `events` (a queue.Queue):
 from __future__ import annotations
 
 import queue
+import re
 import threading
 import time
 from collections import deque
@@ -76,7 +77,18 @@ class AudioPipeline(threading.Thread):
         text = " ".join(p for p in parts if p)
         if any(h.lower() in text.lower() for h in self.hallucinations) and len(audio) < SR * 2.5:
             return ""
+        if self._echoes_prompt(text):
+            return ""
         return text
+
+    def _echoes_prompt(self, text: str) -> bool:
+        """Whisper sometimes 'hears' the bias prompt itself in noise or a short sound
+        ("meeting, report, presentation, schedule, ..."): drop text that is mostly prompt words."""
+        if not self.initial_prompt:
+            return False
+        vocab = {w.strip().lower() for w in self.initial_prompt.split(",") if w.strip()}
+        words = [w for w in re.split(r"[\s,.!?]+", text.lower()) if w]
+        return len(words) >= 2 and sum(w in vocab for w in words) / len(words) >= 0.7
 
     # ------------------------------------------------------------- audio io
     def _callback(self, indata, frames, t, status):

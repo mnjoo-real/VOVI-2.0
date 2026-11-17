@@ -43,7 +43,7 @@ def rest_frame() -> dict:
     pose[kp.L_SH], pose[kp.R_SH] = [0.5, 0, 0], [-0.5, 0, 0]
     pose[kp.L_EL], pose[kp.R_EL] = [0.78, 0.52, 0], [-0.78, 0.52, 0]
     pose[kp.L_WR], pose[kp.R_WR] = [0.82, 1.0, 0], [-0.82, 1.0, 0]
-    pose[kp.NOSE] = [0, -0.95, 0]
+    pose[kp.NOSE] = [0, kp.REST_NOSE_Y, 0]
     return {"pose": pose, "lh": None, "rh": None, "face": None, "nmm": None, "head": None}
 
 
@@ -67,7 +67,7 @@ def toward_rest(a: dict, t: float) -> dict:
         oval = a["face"]["oval"][:, :2]
         c0 = oval.mean(0)
         r0 = max(0.5 * (oval[:, 1].max() - oval[:, 1].min()) * 0.92, 1e-3)
-        c1, r1 = pose[kp.NOSE, :2] + np.array([0.0, -0.05]), 0.30      # svgrender head without a face
+        c1, r1 = pose[kp.NOSE, :2] + np.array([0.0, kp.HEAD_DY]), kp.HEAD_R   # svgrender head without a face
         c, r = c0 + (c1 - c0) * e, r0 + (r1 - r0) * e
         def move(v):
             v = v.copy()

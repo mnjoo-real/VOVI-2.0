@@ -144,8 +144,8 @@ class SvgRenderer:
             c = oval.mean(0)
             r = 0.5 * max(oval[:, 1].max() - oval[:, 1].min(), 1.0) * 0.92
         else:
-            c = self._px(pose[kp.NOSE]) + np.array([0, -0.05 * self.scale])
-            r = 0.30 * self.scale
+            c = self._px(pose[kp.NOSE]) + np.array([0, kp.HEAD_DY * self.scale])
+            r = kp.HEAD_R * self.scale
         chin = c + np.array([0, r])
         r *= HEAD_SCALE
         return chin - np.array([0, r]), r
