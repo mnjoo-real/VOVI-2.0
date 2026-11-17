@@ -113,16 +113,22 @@ def word_emphasis(audio: np.ndarray, words: list[tuple[float, float, str]]) -> l
 class LevelTracker:
     """Utterance loudness against the speaker's recent utterances."""
 
+    MIN_S = 1.0          # shorter utterances ("The.", a cough) neither get nor set the baseline
+    MIN_HIST = 5
+    THRESH_DB = 6.0      # ordinary turn-to-turn variation is a few dB; raising the voice is more
+
     def __init__(self, n: int = 10):
         self.hist: deque[float] = deque(maxlen=n)
 
     def __call__(self, audio: np.ndarray) -> float:
+        if len(audio) < self.MIN_S * SR:
+            return 1.0
         db = level_db(frames(audio))
-        db = db[db > np.percentile(db, 30)] if len(db) else db       # speech frames, not pauses
+        db = db[db >= np.percentile(db, 30)] if len(db) else db       # speech frames, not pauses
         lvl = float(db.mean()) if len(db) else -90.0
         k = 1.0
-        if len(self.hist) >= 3:
+        if len(self.hist) >= self.MIN_HIST:
             d = lvl - float(np.median(self.hist))
-            k = float(np.clip(1 + 0.03 * d, 1.0, 1.3)) if d >= 3 else 1.0   # louder only
+            k = float(np.clip(1 + 0.03 * (d - self.THRESH_DB) + 0.1, 1.0, 1.3)) if d >= self.THRESH_DB else 1.0
         self.hist.append(lvl)
         return k

@@ -37,7 +37,8 @@ def classify(text: str) -> Grammar:
     t = text.strip()
     if not t:
         return g
-    words = [(m.group(0).lower(), m.start()) for m in WORD.finditer(t)]
+    # "how's" / "what's" / "where're" -> how / what / where (contracted be / have / would)
+    words = [(re.sub(r"['’](s|re|d|ll|ve)$", "", m.group(0).lower()), m.start()) for m in WORD.finditer(t)]
     if not words:
         return g
     first = words[0][0]

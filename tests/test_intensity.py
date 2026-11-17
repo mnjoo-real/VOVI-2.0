@@ -58,6 +58,13 @@ def main():
     for i in range(len(words)):                                                   # each word 2 dB quieter
         dec[int(i * 0.5 * 16000):int((i * 0.5 + 0.5) * 16000)] *= 10 ** (-2 * i / 20)
     assert P.word_emphasis(dec, words) == [1.0] * len(words)                      # first word not "stressed"
+    lt = P.LevelTracker()                                 # utterance level vs the speaker's recent ones
+    base = (0.03 * np.sin(2 * np.pi * 150 * t)).astype(np.float32)
+    assert lt(base[:8000]) == 1.0 and not lt.hist         # < 1 s ("The.") does not set the baseline
+    for _ in range(5):
+        lt(base)
+    assert lt(base * 1.4) == 1.0                          # +3 dB: ordinary variation
+    assert lt(base * 3.0) > 1.1                           # +9.5 dB: raised voice
     print("ok")
 
 

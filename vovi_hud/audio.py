@@ -116,7 +116,7 @@ class AudioPipeline(threading.Thread):
             text = self._sensevoice(audio, words)
             if any(h.lower() in text.lower() for h in self.hallucinations) and len(audio) < SR * 2.5:
                 return ""
-            return "" if self._echoes_prompt(text) else text
+            return "" if self._echoes_prompt(text) or self._filler_only(text) else text
         segs, _ = self.model.transcribe(
             audio, language=self.language, beam_size=beam, vad_filter=False,
             condition_on_previous_text=False, without_timestamps=words is None,
@@ -132,7 +132,7 @@ class AudioPipeline(threading.Thread):
         text = " ".join(p for p in parts if p)
         if any(h.lower() in text.lower() for h in self.hallucinations) and len(audio) < SR * 2.5:
             return ""
-        if self._echoes_prompt(text):
+        if self._echoes_prompt(text) or self._filler_only(text):
             return ""
         return text
 
@@ -148,6 +148,13 @@ class AudioPipeline(threading.Thread):
             spans.append((i, i + len(w), k))
             pos = i + len(w)
         return {"words": spans, "level": self._level(audio)}
+
+    FILLERS = {"the", "a", "an", "uh", "um", "oh", "and", "so", "yeah", "hmm", "mm", "음", "어", "아", "그"}
+
+    def _filler_only(self, text: str) -> bool:
+        """'The.' / 'Um.' from a cough or a breath: nothing to caption or sign."""
+        words = [w for w in re.split(r"[\s,.!?]+", text.lower()) if w]
+        return bool(words) and all(w in self.FILLERS for w in words)
 
     def _echoes_prompt(self, text: str) -> bool:
         """Whisper sometimes 'hears' the bias prompt itself in noise or a short sound
