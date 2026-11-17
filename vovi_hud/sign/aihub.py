@@ -400,7 +400,8 @@ def lemma(name: str) -> str:
 
 
 def convert(root: Path, view="F", signer=None, words=None, include_sentences=False, limit=None,
-            dry_run=False, out_dir: Path | None = None, labels: Path | None = None) -> list[Path]:
+            dry_run=False, out_dir: Path | None = None, labels: Path | None = None,
+            new_only=False) -> list[Path]:
     src = Source(root)
     print(f"[aihub] indexing {root} (view {view}) ...")
     frames_idx, morph_idx = index(src, view)
@@ -428,8 +429,15 @@ def convert(root: Path, view="F", signer=None, words=None, include_sentences=Fal
             if want and g not in want and lemma(g) not in want:
                 continue
             cands[g].append([0 if kind == "WORD" else 1, None, vid, s, e])
-    print(f"[aihub] {len(cands)} glosses match")
     dic = SignDictionary(out_dir) if out_dir else SignDictionary()
+    if new_only:   # keep every existing clip; only add words the dictionary cannot sign yet
+        have = set()
+        idx = dic.root / "_index.json"
+        if idx.exists():
+            for g, e in json.loads(idx.read_text(encoding="utf-8")).items():
+                have |= {g, lemma(g), *e.get("words", [])}
+        cands = {g: v for g, v in cands.items() if g not in have and lemma(g) not in have}
+    print(f"[aihub] {len(cands)} glosses match")
     written = []
     for k, (g, lst) in enumerate(sorted(cands.items())):
         if limit and k >= limit:
@@ -490,11 +498,13 @@ def main():
     ap.add_argument("--labels", type=Path, default=Path(__file__).resolve().parents[2] / "data" / "aihub_labels.csv",
                     help="CSV 'WORD1501,gloss' used when a video has no morpheme file")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--new-only", action="store_true", help="skip glosses the dictionary already has")
     a = ap.parse_args()
     words = list(a.words or [])
     if a.words_file:
         words += [w.strip() for w in a.words_file.read_text(encoding="utf-8").splitlines() if w.strip()]
-    convert(a.root, a.view, a.signer, words or None, a.include_sentences, a.limit, a.dry_run, a.out, a.labels)
+    convert(a.root, a.view, a.signer, words or None, a.include_sentences, a.limit, a.dry_run, a.out, a.labels,
+            a.new_only)
 
 
 if __name__ == "__main__":
