@@ -20,6 +20,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import grammar as G
+from .grammar_en import NEG as _NEG_EN
+
+NEG_WORDS = _NEG_EN | {"not"}
 from . import keypoints as kp
 from . import mouthing as M
 from . import nmm as N
@@ -51,6 +54,8 @@ class _Item:
     part: str = "main"            # lead | cond | pause | main
     offset: float = 0.0           # start of this item inside its part
     part_total: float = 1.0       # duration of the whole part
+    kind_from: float = 0.0        # sentence-type marker onset inside the part (0..1)
+    neg_from: float | None = 0.0  # head-shake onset inside the part (None: no negation here)
 
 
 class SignPlayer:
@@ -94,7 +99,8 @@ class SignPlayer:
         if g and g.cond_end is not None and any(i.part == "cond" for i in items):
             last = max(n for n, i in enumerate(items) if i.part == "cond")
             items.insert(last + 1, _Item(None, [], G.COND_PAUSE_S, sentence_id, g, "pause"))
-        if g and g.negation:
+        asl = g is not None and g.lang == "en"
+        if g and g.negation and not asl:     # KSL: negative face/head starts before the hands
             items.insert(0, _Item(None, [], G.NEG_LEAD_S, sentence_id, g, "lead"))
         for part in ("lead", "cond", "pause", "main"):  # offsets for the per-part envelope
             sel = [i for i in items if i.part == part]
@@ -103,6 +109,8 @@ class SignPlayer:
             for i in sel:
                 i.offset, i.part_total = acc, total
                 acc += i.duration
+            if asl and sel:
+                self._asl_scope(g, part, sel, total)
         self.queue.extend(items)
         while self.queued_seconds() > self.max_lag and self.queue:   # latency control
             oldest, newest = self.queue[0].sentence_id, self.queue[-1].sentence_id
@@ -111,6 +119,26 @@ class SignPlayer:
             while self.queue and self.queue[0].sentence_id == oldest:
                 self.queue.popleft()
                 self.dropped += 1
+
+    @staticmethod
+    def _asl_scope(g: G.Grammar, part: str, sel: list[_Item], total: float) -> None:
+        """ASL marker scope: head shake from the negator to the end of its clause; wh-furrow
+        on the last two signs of a question longer than three signs (see grammar.py)."""
+        neg_i = next((n for n, i in enumerate(sel) if i.token is not None
+                      and (i.token.source or "").lower() in NEG_WORDS), None)
+        if g.negation:
+            if neg_i is not None:
+                neg_from = sel[neg_i].offset / total
+            else:   # negation detected but no negator token in this part
+                neg_from = 0.0 if part == "main" and not any(
+                    i.part == "cond" for i in sel) and g.cond_end is None else None
+        else:
+            neg_from = None
+        kind_from = 0.0
+        if part == "main" and g.kind == "wh_question" and len(sel) > 3:
+            kind_from = sel[-2].offset / total
+        for i in sel:
+            i.neg_from, i.kind_from = neg_from, kind_from
 
     def clear(self) -> None:
         self.queue.clear()
@@ -151,7 +179,7 @@ class SignPlayer:
             out["nmm"], out["head"] = merged, head
             return out
         u = (item.offset + t_in) / max(item.part_total, 1e-3)
-        ch, (dy, dp, dr), cue = G.overlay(g, u, now, item.part)
+        ch, (dy, dp, dr), cue = G.overlay(g, u, now, item.part, item.kind_from, item.neg_from)
         for k2, v in ch.items():
             merged[k2] = max(merged.get(k2, 0.0), v)
         y, p, r = head or (0.0, 0.0, 0.0)
