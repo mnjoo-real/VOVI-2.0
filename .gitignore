@@ -14,3 +14,6 @@ data/aslcitizen/
 data/aihub_raw/
 data/aslc_recog/
 data/asl_recog_vocab.txt
+
+# reference papers (copyrighted PDFs, local only)
+참고문헌/
