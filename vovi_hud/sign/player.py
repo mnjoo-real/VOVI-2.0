@@ -208,7 +208,10 @@ class SignPlayer:
         """clip face -> mouthing replaces the mouth -> sentence grammar markers on top."""
         g = item.grammar
         mouth = self._mouth(item, t_in)
-        if (g is None or item.part == "pause") and mouth is None:
+        tok = item.token
+        fx = (intensity.face(tok.intensity, t_in / max(item.duration, 1e-3), self.lang)
+              if tok is not None and tok.kind == "sign" else None)
+        if (g is None or item.part == "pause") and mouth is None and fx is None:
             return frame
         base = frame.get("nmm")
         head = frame.get("head")
@@ -218,6 +221,9 @@ class SignPlayer:
         if mouth is not None:
             for k2 in M.MOUTH_KEYS:
                 merged[k2] = mouth.get(k2, 0.0)
+        if fx is not None:          # degree mouth morpheme replaces mouthing; eyes/brows add on
+            for k2, v in fx.items():
+                merged[k2] = v if k2 in M.MOUTH_KEYS else max(merged.get(k2, 0.0), v)
         if g is None or item.part == "pause":
             out = dict(frame)
             out["nmm"], out["head"] = merged, head

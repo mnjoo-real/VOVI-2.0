@@ -32,6 +32,10 @@ def main():
     a[int(1.5 * 16000):int(1.9 * 16000)] *= 4
     k = P.word_emphasis(a, words)
     assert k[3] > 1.1 and all(x == 1.0 for i, x in enumerate(k) if i != 3), k
+    # ASL face: CHA opens the mouth late in a big sign, OO purses the lips in a small one
+    assert I.face(1.35, 0.78, "en")["jawOpen"] > 0.4 and I.face(1.35, 0.3, "en")["jawOpen"] == 0
+    assert I.face(0.7, 0.5, "en")["mouthPucker"] > 0.5
+    assert I.face(1.0, 0.5, "en") is None and I.face(1.35, 0.5, "ko") is None
     print("ok")
 
 

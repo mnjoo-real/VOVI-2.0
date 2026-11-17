@@ -88,3 +88,34 @@ def apply(text: str, tokens: list[GlossToken], lang: str,
             t.intensity *= k
         t.intensity = min(MAX_K, max(MIN_K, t.intensity * level_k))
     return toks
+
+
+# ------------------------------------------------------------------ face (ASL)
+def face(k: float, u: float, lang: str) -> dict[str, float] | None:
+    """Intensity face for a sign of intensity k at position u (0..1) inside the sign.
+
+    ASL mouth morphemes for size/degree (Lifeprint, "mouth morphemes"):
+        CHA  large / very      - mouth closed, then opens sharply toward the end; tense,
+                                 slightly squinted eyes
+        OO   small / a little  - rounded, pursed lips through the sign; slight squint
+    The morpheme replaces English mouthing on that sign (keys in mouthing.MOUTH_KEYS).
+    KSL: no documented equivalent was available here, so KSL keeps movement size only.
+    """
+    if lang != "en" or abs(k - 1.0) < 0.15:
+        return None
+    a = min(1.0, abs(k - 1.0) / 0.35)                         # 0..1 strength (x1.35 / x0.65 = full)
+    env = min(1.0, u / 0.15, (1.0 - u) / 0.1) if 0 < u < 1 else 0.0   # fade in / out on the sign
+    env = max(0.0, env)
+    sq = 0.45 * a * env
+    out = {"eyeSquintLeft": sq, "eyeSquintRight": sq}
+    if k > 1.0:                                              # CHA
+        burst = max(0.0, 1.0 - abs(u - 0.78) / 0.2)            # opens at ~60-95 % of the sign
+        out.update({"jawOpen": 0.55 * a * burst, "mouthClose": 0.0, "mouthFunnel": 0.0, "mouthPucker": 0.0,
+                    "mouthPressLeft": 0.5 * a * env * (1 - burst), "mouthPressRight": 0.5 * a * env * (1 - burst),
+                    "mouthStretchLeft": 0.3 * a * burst, "mouthStretchRight": 0.3 * a * burst,
+                    "browDownLeft": 0.25 * a * env, "browDownRight": 0.25 * a * env})
+    else:                                                    # OO
+        out.update({"jawOpen": 0.05 * a * env, "mouthClose": 0.0, "mouthFunnel": 0.6 * a * env,
+                    "mouthPucker": 0.8 * a * env, "mouthPressLeft": 0.0, "mouthPressRight": 0.0,
+                    "mouthStretchLeft": 0.0, "mouthStretchRight": 0.0})
+    return out
