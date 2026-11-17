@@ -31,6 +31,15 @@ VOWEL_SPLIT = {"ㅘ": "ㅗㅏ", "ㅙ": "ㅗㅐ", "ㅝ": "ㅜㅓ", "ㅞ": "ㅜㅔ
 
 CONTENT_TAGS = {"NNG", "NNP", "NP", "NR", "VV", "VA", "MAG", "IC", "XR", "SL", "SN", "MM"}
 FINGERSPELL_TAGS = {"NNP", "SL"}
+# Words with no clip of their own that KSL signs with another dictionary sign (same hand
+# movement, the Korean mouthing tells them apart). Only tried when the word itself is missing,
+# so a recorded clip always wins. Keep this to real shared signs, not loose synonyms.
+SYNONYMS = {
+    "끝나다": "끝", "끝내다": "끝", "마치다": "끝",
+    "질문": "묻다", "질문하다": "묻다", "물어보다": "묻다",
+    "말씀": "말하다", "말씀하다": "말하다", "이야기하다": "말하다",
+    "식사": "밥",
+}
 
 
 def to_jamo(text: str) -> list[str]:
@@ -108,7 +117,8 @@ class GlossTranslator:
                 if covered(t.start) or t.tag not in CONTENT_TAGS:
                     continue
                 lemma = t.form + "다" if t.tag in ("VV", "VA") else t.form
-                clip = self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
+                clip = (self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
+                        or self.dic.lookup_word(SYNONYMS.get(lemma, SYNONYMS.get(t.form, ""))))
                 if clip is not None:
                     items.append((t.start, GlossToken("sign", clip.gloss, clip, t.form, t.start)))
                 elif t.tag in FINGERSPELL_TAGS or (self.fs_unknown and t.tag == "NNG"):

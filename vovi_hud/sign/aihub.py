@@ -395,8 +395,8 @@ def read_labels(path: Path | None) -> dict[str, str]:
 # ------------------------------------------------------------------ main
 def lemma(name: str) -> str:
     """'가다1' -> '가다', '회의(모임)' -> '회의'"""
-    name = re.sub(r"\(.*?\)", "", name)
-    return re.sub(r"\d+$", "", name).strip()
+    name = re.sub(r"\(.*?\)", "", name).strip()
+    return re.sub(r"\d+$", "", name).strip() or name      # a number gloss ("1", "119") stays itself
 
 
 def convert(root: Path, view="F", signer=None, words=None, include_sentences=False, limit=None,

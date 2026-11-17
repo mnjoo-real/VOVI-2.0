@@ -146,7 +146,7 @@ class SignDictionary:
         return path
 
     def lookup_word(self, lemma: str) -> SignClip | None:
-        g = self.word_index.get(lemma)
+        g = self.word_index.get(lemma) if lemma else None
         return self.clips.get(g) if g else None
 
 
