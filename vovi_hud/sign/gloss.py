@@ -66,6 +66,7 @@ class GlossToken:
     clip: SignClip | None = None
     source: str = ""   # surface text this token came from
     pos: int = 0       # character offset in the sentence (for clause-level grammar)
+    intensity: float = 1.0   # movement size / hold (intensity.py: degree words + voice emphasis)
 
 
 class GlossTranslator:
@@ -114,17 +115,18 @@ class GlossTranslator:
 
         if self.kiwi is not None:
             for t in self.kiwi.tokenize(text):
-                if covered(t.start) or t.tag not in CONTENT_TAGS:
+                tag = t.tag.split("-")[0]          # VA-I / VV-R: irregular 덥다, 돕다, 묻다 -> VA / VV
+                if covered(t.start) or tag not in CONTENT_TAGS:
                     continue
-                lemma = t.form + "다" if t.tag in ("VV", "VA") else t.form
+                lemma = t.form + "다" if tag in ("VV", "VA") else t.form
                 clip = (self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
                         or self.dic.lookup_word(SYNONYMS.get(lemma, SYNONYMS.get(t.form, ""))))
                 if clip is not None:
                     items.append((t.start, GlossToken("sign", clip.gloss, clip, t.form, t.start)))
-                elif t.tag in FINGERSPELL_TAGS or (self.fs_unknown and t.tag == "NNG"):
+                elif tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG"):
                     self._pos = t.start
                     items.append((t.start, self._fingerspell(t.form)))
-                elif t.tag in ("NNG", "NR", "SN", "XR"):
+                elif tag in ("NNG", "NR", "SN", "XR"):
                     items.append((t.start, GlossToken("text", t.form, None, t.form, t.start)))
         else:  # fallback: longest dictionary prefix of each eojeol
             pos = 0

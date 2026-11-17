@@ -40,6 +40,7 @@ from . import lang as LANG
 from . import textdraw as td
 from .sign.dictionary import SignDictionary
 from .sign.player import SignPlayer
+from .sign import intensity
 from .sign import nonmanual as nm
 from .sign.svgrender import PRESETS, SvgRenderer, cycle
 from .vision import FaceTracker, HolisticTracker
@@ -122,21 +123,24 @@ class App:
             prompt = self.L.stt_prompt if args.prompt else None
             self.audio = AudioPipeline(args.stt_model, cpu_threads=args.stt_threads,
                                        partials=args.partials, initial_prompt=prompt,
-                                       language=self.L.code, hallucinations=self.L.hallucinations)
+                                       language=self.L.code, hallucinations=self.L.hallucinations,
+                                       prosody=args.prosody)
             self.audio.start()
         print(f"[sign] {self.L.sign_language} dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
         tokens = self.translator.translate(text)
+        pro = (info or {}).get("prosody") or {}
+        tokens = intensity.apply(text, tokens, self.L.code, pro.get("words"), pro.get("level", 1.0))
         gram = self.L.classify(text)
         self.captions[face_id] = (text, time.monotonic() + CAPTION_TTL)
         self.history.append(text)
         self.player.amplify = self.style.amplify
         self.player.enqueue(tokens, seg_id, gram)
         self.log.final(seg_id, text, info or {}, len(tokens))
-        seq = " ".join(f"[{t.label}]" if t.kind == "sign" else (t.label if t.kind == "fs" else f"'{t.label}'")
-                       for t in tokens)
+        seq = " ".join((f"[{t.label}]" if t.kind == "sign" else (t.label if t.kind == "fs" else f"'{t.label}'"))
+                       + (f"x{t.intensity:.2f}" if abs(t.intensity - 1) > 0.01 else "") for t in tokens)
         print(f"[text] {text}\n[gloss] {seq}\n[grammar] {gram.label}  {' '.join(gram.cues)}")
 
     def poll_audio(self):
@@ -377,6 +381,8 @@ def main():
     ap.add_argument("--no-mirror", dest="mirror", action="store_false",
                     help="do not flip the image (use for a rear/external camera facing others)")
     ap.add_argument("--no-mic", action="store_true")
+    ap.add_argument("--no-prosody", dest="prosody", action="store_false",
+                    help="no voice emphasis (skips Whisper word timestamps, slightly faster STT)")
     ap.add_argument("--stt-model", default="small", help="tiny/base/small/medium or a local path")
     ap.add_argument("--stt-threads", type=int, default=3)
     ap.add_argument("--partials", action="store_true",

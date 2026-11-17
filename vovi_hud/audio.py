@@ -40,7 +40,8 @@ class VadConfig:
 class AudioPipeline(threading.Thread):
     def __init__(self, model_size: str = "small", device_index=None, cpu_threads: int = 3,
                  partials: bool = True, vad: VadConfig | None = None, initial_prompt: str | None = None,
-                 language: str = "ko", hallucinations: tuple[str, ...] = HALLUCINATIONS):
+                 language: str = "ko", hallucinations: tuple[str, ...] = HALLUCINATIONS,
+                 prosody: bool = True):
         super().__init__(daemon=True)
         self.events: queue.Queue = queue.Queue()
         self.model_size = model_size
@@ -51,9 +52,12 @@ class AudioPipeline(threading.Thread):
         self.initial_prompt = initial_prompt
         self.language = language
         self.hallucinations = hallucinations
+        self.prosody = prosody          # word timestamps + voice emphasis for sign intensity
         self._raw: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self.model = None
+        from .prosody import LevelTracker
+        self._level = LevelTracker()
 
     # ------------------------------------------------------------------ STT
     def _load(self):
@@ -63,23 +67,40 @@ class AudioPipeline(threading.Thread):
                                   cpu_threads=self.cpu_threads)
         print(f"[stt] loaded faster-whisper '{self.model_size}' in {time.time() - t:.1f}s")
 
-    def transcribe(self, audio: np.ndarray, beam: int = 1) -> str:
+    def transcribe(self, audio: np.ndarray, beam: int = 1, words: list | None = None) -> str:
+        """Text of `audio`. If `words` is a list, it is filled with (start s, end s, word)
+        from Whisper's word timestamps (used for prosody / sign intensity)."""
         segs, _ = self.model.transcribe(
             audio, language=self.language, beam_size=beam, vad_filter=False,
-            condition_on_previous_text=False, without_timestamps=True,
-            initial_prompt=self.initial_prompt,
+            condition_on_previous_text=False, without_timestamps=words is None,
+            word_timestamps=words is not None, initial_prompt=self.initial_prompt,
         )
         parts = []
         for s in segs:
             if s.no_speech_prob > 0.6 and s.avg_logprob < -0.8:
                 continue
             parts.append(s.text.strip())
+            if words is not None:
+                words += [(w.start, w.end, w.word.strip()) for w in (s.words or []) if w.word.strip()]
         text = " ".join(p for p in parts if p)
         if any(h.lower() in text.lower() for h in self.hallucinations) and len(audio) < SR * 2.5:
             return ""
         if self._echoes_prompt(text):
             return ""
         return text
+
+    def emphasis(self, audio: np.ndarray, text: str, words: list) -> dict:
+        """Prosody for sign intensity: per-word factors as char spans of `text` + utterance level."""
+        from . import prosody
+        ks = prosody.word_emphasis(audio, words)
+        spans, pos = [], 0
+        for (a, b, w), k in zip(words, ks):
+            i = text.find(w, pos)
+            if i < 0:
+                continue
+            spans.append((i, i + len(w), k))
+            pos = i + len(w)
+        return {"words": spans, "level": self._level(audio)}
 
     def _echoes_prompt(self, text: str) -> bool:
         """Whisper sometimes 'hears' the bias prompt itself in noise or a short sound
@@ -169,11 +190,14 @@ class AudioPipeline(threading.Thread):
                     if dur >= cfg.min_seg_s:
                         audio = np.concatenate(buf)
                         t0 = time.monotonic()
-                        text = self.transcribe(audio, beam=2)
+                        words: list | None = [] if self.prosody else None
+                        text = self.transcribe(audio, beam=2, words=words)
                         t1 = time.monotonic()
+                        pro = self.emphasis(audio, text, words) if text and words is not None else None
                         self.events.put(("final", seg_id, text, {
                             "seg_start": seg_start, "vad_end": t_end, "stt_start": t0, "stt_end": t1,
-                            "audio_s": dur, "rtf": (t1 - t0) / max(dur, 1e-3)}))
+                            "audio_s": dur, "rtf": (t1 - t0) / max(dur, 1e-3),
+                            "prosody_s": time.monotonic() - t1, "prosody": pro}))
                     buf = []
                     pre.clear()
                 elif self.partials and now - last_partial >= cfg.partial_every_s and dur > 1.0:

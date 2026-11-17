@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import grammar as G
+from . import intensity
 from .grammar_en import NEG as _NEG_EN
 
 NEG_WORDS = _NEG_EN | {"not"}
@@ -94,6 +95,7 @@ class _Item:
     part_total: float = 1.0       # duration of the whole part
     kind_from: float = 0.0        # sentence-type marker onset inside the part (0..1)
     neg_from: float | None = 0.0  # head-shake onset inside the part (None: no negation here)
+    stretch: float = 1.0          # playback time scale (intensity: >1 slower / held)
 
 
 class SignPlayer:
@@ -127,13 +129,15 @@ class SignPlayer:
         items: list[_Item] = []
         k = self.amplify * (G.AMPLIFY.get(g.kind, 1.0) if g else 1.0)
         for tok in tokens:
+            ki = getattr(tok, "intensity", 1.0)
+            stretch = 1.0 + intensity.STRETCH * (ki - 1.0)     # emphasised signs held longer
             if tok.clip is not None:
-                frames = kp.amplify(tok.clip.frames, k)
-                dur = len(frames) / tok.clip.fps
+                frames = kp.amplify(tok.clip.frames, k * ki)
+                dur = len(frames) / tok.clip.fps * stretch
             else:
                 frames, dur = [], (FS_HOLD_S if tok.kind == "fs" else TEXT_CARD_S)
             part = "cond" if (g and g.cond_end is not None and tok.pos < g.cond_end) else "main"
-            items.append(_Item(tok, frames, dur, sentence_id, g, part))
+            items.append(_Item(tok, frames, dur, sentence_id, g, part, stretch=stretch))
         if g and not items and (g.kind != "declarative" or g.negation):
             items.append(_Item(None, [], 1.2, sentence_id, g, "main"))   # no sign found: show the grammar alone
         if g and g.cond_end is not None and any(i.part == "cond" for i in items):
@@ -247,7 +251,7 @@ class SignPlayer:
         t_in = (now - self.t0) * self.speed
         if not self.cur.frames:  # card / grammar-only item: hold the previous pose
             return self._apply_grammar(self.last_frame, self.cur, t_in, now), self.cur.token, new
-        fps = self.cur.token.clip.fps if self.cur.token and self.cur.token.clip else self.fps
+        fps = (self.cur.token.clip.fps if self.cur.token and self.cur.token.clip else self.fps) / self.cur.stretch
         i = min(int(t_in * fps), len(self.cur.frames) - 1)
         frame = self.cur.frames[i]
         if self._trans_from is not None and i < TRANSITION_FRAMES:
