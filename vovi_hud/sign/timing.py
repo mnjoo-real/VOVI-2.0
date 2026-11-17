@@ -18,6 +18,10 @@ What is changed, and the evidence:
                                                    rate (Visible Amplitude) n.s.
     - repetitions kept (frames are not dropped)    Aonuki 2019
   reduced (k < 1): smaller path, no extra holds, slightly shorter.
+  KSL (국립국어원 『한국수어 문법』 2021, p.55 표 2-19, p.211): speed, stress and repetition
+    of the movement add adverbial meaning, and "without a separate adverb, changes in the
+    size and speed of the movement with non-manual markers" express it -> larger path and
+    duration as above; the ASL hold findings are not applied to KSL (holds=False).
   phrase-final sign: longer final hold, the release slowed
                                                    Tyrone et al. 2010 (release ~+40 %)
 The papers give significance, not effect sizes, so the hold lengths below are our own
@@ -112,15 +116,17 @@ class Shaped:
     hand: int
 
 
-def shape(frames: list[dict], fps: float, k: float = 1.0, final: bool = False) -> Shaped:
-    """Frames of one sign with intensity k and (optionally) phrase-final lengthening."""
+def shape(frames: list[dict], fps: float, k: float = 1.0, final: bool = False, holds: bool = True) -> Shaped:
+    """Frames of one sign with intensity k and (optionally) phrase-final lengthening.
+    holds=False (KSL): no extra intensity holds - the KSL grammar (NIKL 2021) describes
+    size / speed / stress / repetition of the movement, not holds."""
     if len(frames) < 6:
         return Shaped(frames, 1.0, 0.0, 1.0, kp.R_WR)
     seg = segments(frames)
     h0, h1 = seg.h0, seg.h1
     out = _enlarge(frames, h0, h1, k)
     a = min(1.0, max(0.0, k - 1.0) / 0.35)           # 0..1 strength of intensification
-    n_hold = int(round(HOLD_S * a * fps))
+    n_hold = int(round(HOLD_S * a * fps)) if holds else 0
     n_final = int(round(FINAL_HOLD_S * fps)) if final else 0
     out = _hold(out, h1, n_hold + n_final)           # final hold first (indices before it stay)
     out = _hold(out, h0, n_hold)

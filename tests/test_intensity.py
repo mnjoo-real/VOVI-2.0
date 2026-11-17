@@ -48,7 +48,8 @@ def main():
     nb = int(round(T.HOLD_S * clip.fps))
     assert path(big, seg.h0 + nb, seg.h1 + nb) > path(base, seg.h0, seg.h1)
     assert I.face(0.7, 0.5, "en")["mouthPucker"] > 0.5
-    assert I.face(1.0, 0.5, "en") is None and I.face(1.35, 0.5, "ko") is None
+    assert I.face(1.0, 0.5, "en") is None and I.face(0.7, 0.5, "ko") is None
+    assert I.face(1.35, 0.5, "ko")["cheekPuff"] > 0.5                             # 양쪽볼부풀림
     assert P.word_emphasis(a, words[:3]) == [1.0] * 3                             # too short to compare
     q = a.copy()
     q[int(2.5 * 16000):] *= 0.2                                                   # quiet last word

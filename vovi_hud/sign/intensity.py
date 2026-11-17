@@ -98,12 +98,20 @@ def face(k: float, u: float, lang: str, onset: float = 0.15) -> dict[str, float]
     mirroring the hand are added by the player (head channels, see head()).
     Reduced: OO - rounded, pursed lips through the sign (Lifeprint mouth morphemes).
     The mouth replaces English mouthing on that sign (keys in mouthing.MOUTH_KEYS).
-    KSL: these are ASL findings; KSL keeps movement changes only.
+    KSL, intensified: {양쪽볼부풀림} puffed cheeks over the sign - 국립국어원 『한국수어 문법』
+    (2021) shows it with 'very' big (p.207, [돌] [크다]) and 'for a long time' (p.124);
+    reduced KSL signs: no documented face, movement only.
     """
-    if lang != "en" or abs(k - 1.0) < 0.15:
+    if abs(k - 1.0) < 0.15:
         return None
     a = min(1.0, abs(k - 1.0) / 0.35)                         # 0..1 strength (x1.35 / x0.65 = full)
     env = max(0.0, min(1.0, u / 0.08, (1.0 - u) / 0.08)) if 0 < u < 1 else 0.0
+    if lang != "en":
+        if k < 1.0:
+            return None
+        return {"cheekPuff": 0.75 * a * env, "jawOpen": 0.0, "mouthClose": 0.0, "mouthFunnel": 0.0,
+                "mouthPucker": 0.0, "mouthPressLeft": 0.3 * a * env, "mouthPressRight": 0.3 * a * env,
+                "mouthStretchLeft": 0.0, "mouthStretchRight": 0.0}
     if k > 1.0:
         opened = min(1.0, max(0.0, (u - onset) / 0.06))          # opens at movement onset
         out = {"jawOpen": 0.45 * a * opened * env, "mouthClose": 0.0, "mouthFunnel": 0.0,

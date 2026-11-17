@@ -137,7 +137,8 @@ class SignPlayer:
         for n, tok in enumerate(tokens):
             ki = getattr(tok, "intensity", 1.0)
             if tok.clip is not None:          # holds / path / phrase-final release: timing.py
-                sh = timing.shape(kp.amplify(tok.clip.frames, k), tok.clip.fps, ki, final=n == last)
+                sh = timing.shape(kp.amplify(tok.clip.frames, k), tok.clip.fps, ki, final=n == last,
+                                  holds=self.lang == "en")
                 frames, stretch = sh.frames, sh.stretch
                 dur = len(frames) / tok.clip.fps * stretch
                 W = np.stack([f["pose"][sh.hand, :2] for f in frames])
