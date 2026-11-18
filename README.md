@@ -26,6 +26,8 @@ cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
 .venv/bin/python -m vovi_hud.app --lang en                 # 영어 음성 → ASL (영어 시연용)
 .venv/bin/python -m vovi_hud.app --lang en --stt-model sensevoice # 원어민 영어는 더 빠름 (한국어 억양 영어는 인식 실패 - 아래)
 .venv/bin/python -m vovi_hud.app --lang ko                 # 기본값: 한국어 → KSL
+.venv/bin/python -m vovi_hud.app --lang en --recog         # + 사용자의 ASL 수어 인식 → 텍스트 (500단어, models/recog/)
+.venv/bin/python -m vovi_hud.app --recog --recog-camera 1  # 수어 인식은 사용자 쪽 두 번째 카메라로
 ```
 
 **STT 기본값 근거** (`results/stt/`): 한국어는 SenseVoice가 깨끗한 음성(Zeroth CER 1.9% vs Whisper small 11%)과 회의 소음 0 dB(22% vs 48%) 모두에서 가장 정확하고 약 5배 빠르다. 영어는 원어민 음성(FLEURS/LibriSpeech)에서 SenseVoice가 소음에 더 강했지만, 한국어 억양 영어(macOS Yuna 음성으로 읽은 영어)에서는 아무것도 인식하지 못했고 Whisper small.en은 거의 정확했다. 발표자가 한국어 화자이므로 영어 기본값은 Whisper small.en이다. SenseVoice 한국어 출력은 조사·어미가 띄어져 나와("회의 는 3 시에 시작 합니다") Kiwi로 띄어쓰기를 다시 한다.

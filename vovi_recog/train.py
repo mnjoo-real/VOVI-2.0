@@ -23,7 +23,8 @@ resample), hand drop-out. Split: ASL Citizen's own signer-independent train / va
 the checkpoint with the best val top-1 is evaluated once on test.
 
 Outputs in --out: metrics.json (top-1 / top-5 on val and test, per epoch log),
-model.pt (weights + normalisation + glosses), model.onnx, confusion.npy (test).
+model.pt (weights + normalisation + glosses), model.onnx + model_meta.npz (used by the HUD,
+vovi_recog/live.py), confusion.npy (test).
 ASL Citizen licence: research only - keep the packs and models private.
 """
 from __future__ import annotations
@@ -231,6 +232,8 @@ def export_checkpoint(ckpt: Path) -> Path:
     model = Model(ck["f_in"], len(ck["glosses"]))
     model.load_state_dict(ck["model"])
     out = export_onnx(model, ck["f_in"], Path(ckpt).with_suffix(".onnx"))
+    np.savez(Path(ckpt).with_name("model_meta.npz"), mean=ck["mean"], std=ck["std"],   # for the HUD (no torch)
+             glosses=np.array(ck["glosses"]), face=np.bool_(ck["face"]))
     try:
         import onnxruntime as ort
         x = torch.randn(3, L, ck["f_in"])
@@ -352,6 +355,7 @@ def main():
            "minutes": round((time.time() - t0) / 60, 1), "log": log}
     (out / "metrics.json").write_text(json.dumps(res, indent=1))
     np.save(out / "confusion.npy", conf)
+    np.savez(out / "model_meta.npz", mean=mean, std=std, glosses=np.array(glosses), face=np.bool_(face))
     try:
         export_onnx(model, X.shape[1], out / "model.onnx")
     except Exception as e:  # noqa: BLE001

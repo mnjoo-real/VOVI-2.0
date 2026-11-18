@@ -131,6 +131,22 @@ class App:
             self.audio.start()
         print(f"[sign] {self.L.sign_language} dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
 
+        # sign recognition (ASL, the user's own signing -> text): --recog
+        self.recog = None
+        self.recog_cap = None
+        self.recog_shown: tuple[str, float] | None = None      # (text, until)
+        self._recog_t = 0.0
+        if args.recog:
+            from vovi_recog.live import SignRecognizer
+            self.recog = SignRecognizer(args.recog_model)
+            self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
+            if args.recog_camera is not None and args.recog_camera != args.camera:
+                self.recog_cap = cv2.VideoCapture(args.recog_camera, cv2.CAP_AVFOUNDATION)
+                if not self.recog_cap.isOpened():
+                    raise SystemExit(f"recognition camera {args.recog_camera} not found")
+            print(f"[recog] ASL sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
+                  f"camera {args.recog_camera if self.recog_cap else args.camera}")
+
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
         tokens = self.translator.translate(text)
@@ -278,6 +294,38 @@ class App:
                 lines.insert(0, f"{self.ui['calib']} {len(self.calib)}/30")
             td.put_text(frame, "\n".join(lines), x - 330, y, 15, bg=(0, 0, 0, 150), max_w=320)
 
+    def step_recog(self, raw):
+        """Run the recogniser on ~15 fps of the signer camera (unmirrored image)."""
+        if self.recog is None:
+            return
+        now = time.monotonic()
+        if now - self._recog_t < 1 / 15 - 0.005:
+            return
+        self._recog_t = now
+        img = raw
+        if self.recog_cap is not None:
+            ok, img = self.recog_cap.read()
+            if not ok:
+                return
+        _, res = self.recog_holistic.process(img)
+        r = self.recog.feed_holistic(res, now)
+        if r is not None:
+            text = r.gloss if r.prob >= 0.5 else f"{r.gloss}?"
+            self.recog_shown = (f"ASL ▶ {text}  ({r.prob * 100:.0f}%)", now + 4.0)
+            self.history.append(f"[ASL] {text}")
+            alts = ", ".join(f"{g} {p * 100:.0f}%" for g, p in r.top[1:])
+            print(f"[recog] {r.gloss} {r.prob:.2f} ({r.frames} frames, {1000 * (r.t_done - r.t_end):.0f} ms) | {alts}")
+
+    def draw_recog(self, frame):
+        if self.recog is None:
+            return
+        H = frame.shape[0]
+        now = time.monotonic()
+        if self.recog.active:
+            td.put_text(frame, "ASL ▶ …", 16, H - 64, 26, bg=(40, 40, 40, 170))
+        elif self.recog_shown and now < self.recog_shown[1]:
+            td.put_text(frame, self.recog_shown[0], 16, H - 64, 30, bg=(120, 70, 20, 210))
+
     def draw_status(self, frame):
         db, floor = self.level
         mic = "●" if self.speaking else "○"
@@ -359,8 +407,10 @@ class App:
                 else:
                     faces = []
                     live_kp, _ = self.holistic.process(raw)  # un-flipped: true left/right
+                self.step_recog(raw)
                 self.sign_panel(frame, live_kp)
                 self.draw_status(frame)
+                self.draw_recog(frame)
                 now = time.monotonic()
                 self.fps = 0.9 * self.fps + 0.1 / max(now - t_prev, 1e-3)
                 t_prev = now
@@ -371,6 +421,10 @@ class App:
             if self.audio:
                 self.audio.stop()
             self.cap.release()
+            if self.recog_cap is not None:
+                self.recog_cap.release()
+            if self.recog is not None:
+                self.recog_holistic.close()
             self.faces.close()
             self.log.close()
             cv2.destroyAllWindows()
@@ -401,6 +455,13 @@ def main():
     ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
+    ap.add_argument("--recog", action="store_true",
+                    help="recognise the user's ASL signs (isolated signs, 500-sign ASL Citizen model) and "
+                         "show them as text")
+    ap.add_argument("--recog-model", default=str(ROOT / "models" / "recog" / "t500_noface"),
+                    help="model folder from vovi_recog.train (model.onnx + model_meta.npz)")
+    ap.add_argument("--recog-camera", type=int, default=None,
+                    help="camera facing the signer (default: the main camera)")
     args = ap.parse_args()
     if args.stt_model is None:
         args.stt_model = STT_DEFAULT.get(args.lang, "small")
