@@ -31,6 +31,7 @@ cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
 .venv/bin/python -m vovi_hud.app --display transparent --no-mirror --fullscreen   # 투명 디스플레이용 (검은 배경 = 투명, hardware/hud/HUD Design.jpg 배치, w 키로 전환)
 .venv/bin/python -m vovi_hud.app --display transparent --no-mirror --flip v      # 빔 스플리터(45° 하프 미러): 반사되는 방향에 맞춰 h / v / hv
 .venv/bin/python -m vovi_hud.app --display passthrough --camera 1 --front-camera 0 --cam-hfov 78 --fullscreen   # 노트북이 투명해 보이게: 뒷면 카메라(1) 영상을 화면 각도만큼 잘라 배경으로, 내장 카메라(0)로 머리 위치 추적 (c: 정면 보정)
+.venv/bin/python -m vovi_hud.app --display glasses --glasses-res 240 --flip h   # 안경 디스플레이 화면 미리보기 (HUD Design front view를 안경 해상도로, 실제 픽셀 확대)
 ```
 
 **STT 기본값 근거** (`results/stt/`): 한국어는 SenseVoice가 깨끗한 음성(Zeroth CER 1.9% vs Whisper small 11%)과 회의 소음 0 dB(22% vs 48%) 모두에서 가장 정확하고 약 5배 빠르다. 영어는 원어민 음성(FLEURS/LibriSpeech)에서 SenseVoice가 소음에 더 강했지만, 한국어 억양 영어(macOS Yuna 음성으로 읽은 영어)에서는 아무것도 인식하지 못했고 Whisper small.en은 거의 정확했다. 발표자가 한국어 화자이므로 영어 기본값은 Whisper small.en이다. SenseVoice 한국어 출력은 조사·어미가 띄어져 나와("회의 는 3 시에 시작 합니다") Kiwi로 띄어쓰기를 다시 한다.

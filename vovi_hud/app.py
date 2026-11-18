@@ -111,8 +111,9 @@ class App:
         self.captions: dict[int | None, tuple[str, float]] = {}
         self.last_who: tuple[str | None, int | None, float] | None = None   # (speaker label, face id, until)
         self.display = args.display
-        self.renderer.bare = self.display == "transparent"
+        self.renderer.bare = self.display in ("transparent", "glasses")
         self._head_t = 0.0
+        self.glasses_img = None                  # last S x S frame for the glasses (flipped as sent)
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -330,6 +331,79 @@ class App:
         # dim status (reads as a faint line on the glass)
         mic = "●" if self.speaking else "○"
         td.put_text(out, f"VoVi {mic} {self.fps:.0f} fps", 8, 6, 14, fg=(90, 90, 90, 255), bg=clear)
+        return out
+
+    # ------------------------------------------------------- glasses
+    def render_glasses(self, S: int, frame_w: int | None = None) -> np.ndarray:
+        """The front view of hardware/hud/HUD Design.jpg as seen through the glasses display
+        (one small OLED behind a beam splitter, black = see-through): S x S pixels, laid out
+        like the design - speaker-direction arrows in the top corners, the speaker's name on
+        the left, the sign avatar on the right, the caption across the bottom. Sizes scale with S
+        (128: 2 caption lines of ~10 Korean characters; 240: 3 lines)."""
+        k = S / 128
+        out = np.zeros((S, S, 3), np.uint8)
+        now = time.monotonic()
+        clear = (0, 0, 0, 0)
+        # caption (bottom, full width)
+        live = [(u, t) for t, u in self.captions.values() if u > now]
+        text = max(live)[1] if live else None
+        who = self.last_who[0] if self.last_who and now < self.last_who[2] else None
+        if text and who and text.startswith(f"{who}: "):
+            text = text[len(who) + 2:]
+        if self.partial:
+            text = self.partial[1] + " …"
+        cap_top = S
+        if text:
+            box = td.text_box(text, int(round(15 * k)), S, bg=clear, pad=1, max_lines=2 if S < 200 else 3)
+            cap_top = S - box.shape[0]
+            td.blend(out, box, (S - box.shape[1]) // 2, cap_top)
+        # direction arrows (top corners): filled = the speaker is on that side
+        side = self.speaker_side(frame_w) if frame_w else None
+        a = int(round(12 * k))
+        for d, x0 in ((-1, 1), (1, S - 2 - a)):
+            tip = (x0, a // 2 + 1) if d < 0 else (x0 + a, a // 2 + 1)
+            base = x0 + a if d < 0 else x0
+            pts = np.array([tip, (base, 1), (base, a + 1)], np.int32)
+            if side == d:
+                cv2.fillPoly(out, [pts], (245, 245, 245), cv2.LINE_AA)
+            else:
+                cv2.polylines(out, [pts], True, (60, 60, 60), 1, cv2.LINE_AA)
+        top = a + int(3 * k)
+        # sign avatar (right half of the middle band)
+        kp_frame, token, _ = self.player.tick()
+        img, self.last_metric = self.renderer.draw(kp_frame, self.style)
+        img = img[30:PANEL_H - 10]                                   # drop empty margins above the head
+        img = cv2.dilate(img, np.ones((3, 3), np.uint8), iterations=max(0, int(round(3 / k)) - 1))  # keep lines visible
+        mh = max(8, cap_top - top - 2)
+        aw = int(S * 0.55)
+        sc = min(aw / img.shape[1], mh / img.shape[0])
+        av = cv2.resize(img, (max(1, int(img.shape[1] * sc)), max(1, int(img.shape[0] * sc))), interpolation=cv2.INTER_AREA)
+        ax0 = S - av.shape[1] - 1
+        out[top:top + av.shape[0], ax0:ax0 + av.shape[1]] = np.maximum(out[top:top + av.shape[0], ax0:ax0 + av.shape[1]], av)
+        if token is not None and token.clip is None:                 # no sign: the word as a card
+            card = td.text_box(token.label, int(round(14 * k)), aw, bg=(60, 60, 60, 255), pad=2, radius=3, max_lines=1)
+            td.blend(out, card, ax0 + max(0, (av.shape[1] - card.shape[1]) // 2), top + max(0, (av.shape[0] - card.shape[0]) // 2))
+        # speaker (left of the avatar)
+        if who:
+            box = td.text_box(who, int(round(12 * k)), ax0 - 4, bg=clear, pad=2, max_lines=2)
+            y = top + max(0, (mh - box.shape[0]) // 2)
+            td.blend(out, box, 2, y)
+            cv2.rectangle(out, (1, y), (2 + box.shape[1], y + box.shape[0]), (200, 200, 200), 1)
+        return out
+
+    def show_glasses(self, frame) -> np.ndarray:
+        """Laptop preview of the glasses display: the S x S image scaled up with visible pixels."""
+        S = self.args.glasses_res
+        g = self.render_glasses(S, frame.shape[1])
+        self.glasses_img = cv2.flip(g, {"h": 1, "v": 0, "hv": -1}[self.args.flip]) if self.args.flip != "none" else g
+        H, W = frame.shape[:2]
+        z = max(1, (min(H, W) - 60) // S)
+        big = cv2.resize(g, (S * z, S * z), interpolation=cv2.INTER_NEAREST)
+        out = np.zeros_like(frame)
+        y0, x0 = (H - S * z) // 2, (W - S * z) // 2
+        out[y0:y0 + S * z, x0:x0 + S * z] = big
+        cv2.rectangle(out, (x0 - 1, y0 - 1), (x0 + S * z, y0 + S * z), (70, 70, 70), 1)
+        td.put_text(out, f"glasses {S}x{S} (x{z}) · black = see-through", 8, 6, 14, fg=(150, 150, 150, 255), bg=(0, 0, 0, 0))
         return out
 
     # ------------------------------------------------------- passthrough
@@ -589,9 +663,9 @@ class App:
         elif k == ord("x"):
             self.player.clear()
         elif k == ord("w"):                              # camera HUD -> transparent -> passthrough
-            order = ["camera", "transparent", "passthrough"]
-            self.display = order[(order.index(self.display) + 1) % 3]
-            self.renderer.bare = self.display == "transparent"
+            order = ["camera", "transparent", "passthrough", "glasses"]
+            self.display = order[(order.index(self.display) + 1) % len(order)]
+            self.renderer.bare = self.display in ("transparent", "glasses")
         elif k == ord("c"):                              # passthrough: head is now centred
             self.view.calibrate()
         return True
@@ -629,12 +703,14 @@ class App:
                     show = self.render_transparent(frame, faces)
                 elif self.display == "passthrough" and self.mode == "HUD":
                     show = self.render_passthrough(frame, faces)
+                elif self.display == "glasses" and self.mode == "HUD":
+                    show = self.show_glasses(frame)
                 else:
                     self.sign_panel(frame, live_kp)
                     self.draw_status(frame)
                     self.draw_recog(frame)
                     show = frame
-                if self.args.flip != "none":             # beam splitter: the glass mirrors the screen
+                if self.args.flip != "none" and self.display != "glasses":   # beam splitter: the glass mirrors the screen
                     show = cv2.flip(show, {"h": 1, "v": 0, "hv": -1}[self.args.flip])
                 now = time.monotonic()
                 self.fps = 0.9 * self.fps + 0.1 / max(now - t_prev, 1e-3)
@@ -680,10 +756,12 @@ def main():
     ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
-    ap.add_argument("--display", default="camera", choices=["camera", "transparent", "passthrough"],
+    ap.add_argument("--display", default="camera", choices=["camera", "transparent", "passthrough", "glasses"],
                     help="transparent: black background, no camera image, layout of hardware/hud/HUD Design.jpg "
                          "(transparent OLED / beam-splitter HUD). passthrough: the screen looks transparent - "
                          "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
+    ap.add_argument("--glasses-res", type=int, default=128, choices=[128, 240],
+                    help="glasses display: 128 (1.5-inch RGB OLED) or 240 (240x240 LCD); --display glasses previews it")
     ap.add_argument("--front-camera", type=int, default=None,
                     help="camera facing the user (built-in webcam): sign recognition + head tracking")
     ap.add_argument("--screen-cm", type=float, default=31.0, help="passthrough: screen width (14-inch: 31)")
