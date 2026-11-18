@@ -212,16 +212,20 @@ class _Resume(io.RawIOBase):
 
 def fetch(signer: str) -> Path:
     """Download one signer's WORD keypoint zip parts into data/aihub_raw/parts/<signer>/."""
+    return _fetch_tar(WORD_KEY[signer], PARTS / signer, f"REAL{signer}")
+
+
+def _fetch_tar(file_key: int, out: Path, label: str) -> Path:
     import tarfile
     key = os.environ.get("AIHUB_APIKEY")
     if not key:
         raise SystemExit("set AIHUB_APIKEY (AI-Hub > 마이페이지 > API 키)")
-    out = PARTS / signer
     done = out / ".done"
     if done.exists():
         return out
     out.mkdir(parents=True, exist_ok=True)
-    src = _Resume(f"{API}?fileSn={WORD_KEY[signer]}", {"apikey": key})
+    src = _Resume(f"{API}?fileSn={file_key}", {"apikey": key})
+    signer = label
     t0 = time.time()
     with tarfile.open(fileobj=io.BufferedReader(src, 1 << 20), mode="r|") as tf:
         for m in tf:
@@ -230,7 +234,7 @@ def fetch(signer: str) -> Path:
             dst = out / Path(m.name).name
             with tf.extractfile(m) as f, open(dst, "wb") as g:
                 shutil.copyfileobj(f, g, 1 << 20)
-            print(f"[ksl] REAL{signer}: {dst.name} ({src.pos / 1e9:.1f} GB, "
+            print(f"[ksl] {signer}: {dst.name} ({src.pos / 1e9:.1f} GB, "
                   f"{src.pos / 1e6 / max(1, time.time() - t0):.1f} MB/s)", flush=True)
     done.touch()
     return out
@@ -357,8 +361,45 @@ def _aihub_signer(signer: str, glosses: list[str], ids: dict, morph: dict):
     print(f"[ksl] AI-Hub REAL{signer}: {done} new clips, {skipped} without a raised hand", flush=True)
 
 
+MORPH_KEY = 39601                                   # 01_real_word_morpheme.zip (all REAL signers' word labels)
+
+
+def morph_zip() -> Path:
+    """The word label zip; downloaded with the API key on a PC that does not have it."""
+    zp = AIHUB / "01_real_word_morpheme.zip"
+    if zp.exists():
+        return zp
+    tmp = _fetch_tar(MORPH_KEY, PARTS / "morpheme", "word labels")
+    parts = sorted(tmp.glob("01_real_word_morpheme.zip*"),
+                   key=lambda p: int(re.search(r"part(\d+)$", p.name).group(1)) if "part" in p.name else 0)
+    AIHUB.mkdir(parents=True, exist_ok=True)
+    with open(zp, "wb") as g:
+        for p in parts:
+            with open(p, "rb") as f:
+                shutil.copyfileobj(f, g, 1 << 20)
+    shutil.rmtree(tmp)
+    return zp
+
+
+def word_ids() -> dict:
+    """Gloss -> AI-Hub WORD ids from the labels (same glosses as build_index, no 공유마당 list needed)."""
+    z = zipfile.ZipFile(morph_zip())
+    words = {}
+    for n in z.namelist():
+        m = re.search(r"NIA_SL_WORD(\d+)_REAL01_F_morpheme\.json$", n)
+        if m:
+            d = json.loads(z.read(n))
+            a = [x["attributes"][0]["name"] for x in d["data"] if x.get("attributes")]
+            if len(a) == 1:
+                words[int(m.group(1))] = a[0].strip()
+    out = defaultdict(list)
+    for i, g in sorted(words.items()):
+        out[g].append(i)
+    return dict(out)
+
+
 def _morph() -> dict:
-    z = zipfile.ZipFile(AIHUB / "01_real_word_morpheme.zip")
+    z = zipfile.ZipFile(morph_zip())
     morph = {}
     for name in z.namelist():
         m = re.search(r"NIA_SL_WORD(\d+)_REAL(\d+)_F_morpheme\.json$", name)
@@ -375,9 +416,15 @@ def aihub(signers: list[str], n: int | None):
         _aihub_signer(s, gl, idx["aihub"], morph)
 
 
-def fetch_convert(signers: list[str], n: int | None, keep: bool = False):
-    """Per signer: download -> clips -> delete the parts (one signer on disk at a time)."""
-    idx, gl, morph = index(), vocab(n), _morph()
+def fetch_convert(signers: list[str], n: int | None, keep: bool = False, all_words: bool = False):
+    """Per signer: download -> clips -> delete the parts (one signer on disk at a time).
+    all_words: every AI-Hub word straight from the labels (a second PC without the 공유마당 list / index)."""
+    if all_words:
+        ids = word_ids()
+        idx, gl = {"aihub": ids}, sorted(ids)
+    else:
+        idx, gl = index(), vocab(n)
+    morph = _morph()
     for s in signers:
         mark = CLIPS / "aihub" / f".REAL{s}.{len(gl)}.done"
         if mark.exists():
@@ -485,6 +532,9 @@ def main():
     ap.add_argument("--signers", nargs="*", default=["01"])
     ap.add_argument("--fetch", nargs="*", metavar="SIGNER", help="download + convert + delete, e.g. 02 03")
     ap.add_argument("--keep-parts", action="store_true")
+    ap.add_argument("--labels", action="store_true", help="only download the AI-Hub word labels (once, before parallel --fetch runs)")
+    ap.add_argument("--all-words", action="store_true",
+                    help="with --fetch: every AI-Hub word from the labels, no index / 공유마당 list (second PC)")
     ap.add_argument("--gongu", action="store_true")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--vocab", type=int, default=None, help="first N glosses only (default: all)")
@@ -496,8 +546,10 @@ def main():
         build_index()
     if a.aihub:
         aihub(a.signers, a.vocab)
+    if a.labels:
+        print(f"[ksl] word labels: {morph_zip()}")
     if a.fetch:
-        fetch_convert(a.fetch, a.vocab, a.keep_parts)
+        fetch_convert(a.fetch, a.vocab, a.keep_parts, a.all_words)
     if a.gongu:
         gongu(a.vocab, a.workers)
     for n in a.pack or []:
