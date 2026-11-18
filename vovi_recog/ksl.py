@@ -1,0 +1,333 @@
+"""KSL (Korean Sign Language) isolated-sign recognition data: AI-Hub 수어 영상 + 공유마당 videos.
+
+    python -m vovi_recog.ksl --index                 # vocabulary: AI-Hub words that 공유마당 also has
+    python -m vovi_recog.ksl --aihub --signers 01    # AI-Hub keypoints (OpenPose json in the zip) -> clips
+    python -m vovi_recog.ksl --gongu --workers 3     # 공유마당 videos -> MediaPipe -> clips (other signers)
+    python -m vovi_recog.ksl --pack 100 300 880      # -> data/ksl_recog/ksl_kp_<N>.npz (train.py input)
+    python -m vovi_recog.train --data data/ksl_recog/ksl_kp_300.npz --no-face --stabilize --jitter-aug \
+        --out models/recog/ksl300
+
+Sources
+  AI-Hub 「수어 영상」 WORD (REAL signers, 3,000 words, 5 camera views F/U/D/L/R, OpenPose
+  BODY_25 + hands + face keypoints per frame, 1920x1080). On disk: signer REAL01 only
+  (01_real_word_keypoint.zip); every other signer is one more zip (REALxx) - put it next to
+  the first one and run --aihub --signers xx. Licence: AI-Hub terms, no redistribution - the
+  clips, packs and models stay local (git-ignored).
+  공유마당 「일상생활 수어」 (한국저작권위원회 2022, CC BY): front view, a different signer, tracked
+  with the same MediaPipe Holistic as the live camera -> the cross-signer, cross-tracker test.
+
+Format: the same raw arrays as the ASL Citizen packs (vovi_recog.extract), ~15 fps:
+  pose (T,33,4) MediaPipe pose indices, image-normalised x, y, z=0, visibility
+  lh / rh (T,21,3) hands (OpenPose and MediaPipe use the same 21-point hand), z = 0 everywhere
+       (OpenPose is 2-D; the live recogniser zeroes z too, meta flag "zero_z")
+  bs (T,52), head (T,3) NaN (no face channel: train with --no-face)
+OpenPose -> MediaPipe pose: nose, eyes, ears, mouth corners (face 48 / 54), shoulders, elbows,
+wrists; the pose's pinky / index / thumb points come from the hand (17 / 5 / 3).
+Clips are trimmed like the live recogniser segments signs: frames with a raised hand + 3.
+
+Split: AI-Hub (every view) = train. 공유마당 clips = val / test (half of the words each, by a fixed
+hash): accuracy is measured on a signer and a tracker the model never saw.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import re
+import tempfile
+import zipfile
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+AIHUB = ROOT / "data" / "aihub_raw" / "004.수어영상" / "1.Training" / "라벨링데이터" / "REAL" / "WORD"
+OUT = ROOT / "data" / "ksl_recog"
+INDEX = OUT / "index.json"
+CLIPS = OUT / "clips"
+DEMO = ROOT / "data" / "aihub_vocab_demo.txt"
+VIEWS = "FUDLR"
+W, H = 1920.0, 1080.0          # AI-Hub frame size: keypoints in pixels -> image-normalised like MediaPipe
+STEP = 2                       # 30 fps -> ~15 fps
+PAD = 3
+REST_Y = 1.3
+MIN_CONF = 0.1
+
+# MediaPipe pose index -> OpenPose BODY_25 index
+BODY = {0: 0, 2: 16, 5: 15, 7: 18, 8: 17, 11: 5, 12: 2, 13: 6, 14: 3, 15: 7, 16: 4}
+FACE = {9: 54, 10: 48}                          # mouth left / right (signer's) <- OpenPose face 70
+HAND = {17: ("l", 17), 18: ("r", 17), 19: ("l", 5), 20: ("r", 5), 21: ("l", 3), 22: ("r", 3)}
+
+
+# ---------------------------------------------------------------- vocabulary
+def build_index() -> dict:
+    """AI-Hub WORD id -> gloss (REAL01 morpheme labels) + 공유마당 videos of the same words."""
+    from vovi_hud.sign.gongu import entries
+    z = zipfile.ZipFile(AIHUB / "01_real_word_morpheme.zip")
+    words = {}
+    for n in z.namelist():
+        m = re.search(r"NIA_SL_WORD(\d+)_REAL01_F_morpheme\.json$", n)
+        if m:
+            d = json.loads(z.read(n))
+            a = [x["attributes"][0]["name"] for x in d["data"] if x.get("attributes")]
+            if len(a) == 1:
+                words[int(m.group(1))] = a[0].strip()
+    gongu = defaultdict(list)
+    for e in entries():
+        if e["kind"] != "일상생활":
+            continue
+        for w in e["words"]:
+            gongu[w].append({"sn": e["sn"], "file": e["file"]})
+    names = sorted(set(words.values()))
+    both = [g for g in names if g in gongu]
+    demo = [l.strip() for l in DEMO.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    demo = [g for g in dict.fromkeys(demo) if g in both]
+    rest = [g for g in both if g not in demo]
+    random.Random(0).shuffle(rest)
+    order = demo + rest                                   # nested tiers: 100 within 300 within all
+    idx = {"glosses": order,
+           "aihub": {g: sorted(i for i, w in words.items() if w == g) for g in order},
+           "gongu": {g: gongu[g][0] for g in order}}       # first video of the word
+    OUT.mkdir(parents=True, exist_ok=True)
+    INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=0), encoding="utf-8")
+    print(f"[ksl] {len(words)} AI-Hub words ({len(names)} glosses), {len(gongu)} 공유마당 words, "
+          f"{len(order)} in both (demo {len(demo)}) -> {INDEX}")
+    return idx
+
+
+def index() -> dict:
+    return json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else build_index()
+
+
+def vocab(n: int | None) -> list[str]:
+    g = index()["glosses"]
+    return g if not n else g[:n]
+
+
+# ---------------------------------------------------------------- shared helpers
+def raised(pose, lh, rh) -> np.ndarray:
+    """Per frame: a wrist above the resting line (same rule as live.SignRecognizer)."""
+    sh = pose[:, [11, 12], :2]
+    w = np.linalg.norm(sh[:, 0] - sh[:, 1], axis=1)
+    y0 = sh[:, :, 1].mean(1)
+    up = np.zeros(len(pose), bool)
+    for h in (lh, rh):
+        with np.errstate(invalid="ignore"):
+            up |= np.isfinite(h[:, 0, 1]) & ((h[:, 0, 1] - y0) / np.where(w > 1e-3, w, np.nan) < REST_Y)
+    return up
+
+
+def trim(d: dict, fallback: tuple[int, int] | None = None) -> dict:
+    up = np.flatnonzero(raised(d["pose"], d["lh"], d["rh"]))
+    if len(up):
+        a, b = max(0, up[0] - PAD), min(len(d["pose"]), up[-1] + 1 + PAD)
+    elif fallback:
+        a, b = fallback
+    else:
+        return {k: v[:0] for k, v in d.items()}
+    return {k: v[a:b] for k, v in d.items()}
+
+
+def save(path: Path, d: dict, **meta):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.npz")
+    np.savez_compressed(tmp, **{k: v.astype(np.float16) for k, v in d.items()}, **meta)
+    tmp.replace(path)
+
+
+# ---------------------------------------------------------------- AI-Hub (OpenPose json)
+def _pts(a, n):
+    a = np.asarray(a or [np.nan] * (3 * n), np.float32).reshape(n, 3)
+    a[:, 0] /= W
+    a[:, 1] /= H
+    return a
+
+
+def openpose_frame(js: dict):
+    """One OpenPose frame -> (pose (33,4), lh (21,3), rh (21,3)) in MediaPipe layout."""
+    p = js.get("people") or {}
+    if isinstance(p, list):
+        p = p[0] if p else {}
+    body, face = _pts(p.get("pose_keypoints_2d"), 25), _pts(p.get("face_keypoints_2d"), 70)
+    hands = {}
+    for s, k in (("l", "hand_left_keypoints_2d"), ("r", "hand_right_keypoints_2d")):
+        h = _pts(p.get(k), 21)
+        ok = np.isfinite(h[:, 2]) & (h[:, 2] >= MIN_CONF)
+        if ok.sum() < 11 or h[ok, 2].mean() < 0.3:            # hand not found: whole hand missing (as MediaPipe)
+            h[:] = np.nan
+        else:
+            h[~ok, :2] = np.nan
+        hands[s] = h
+    pose = np.full((33, 4), np.nan, np.float32)
+    for mp_i, op_i in BODY.items():
+        x, y, c = body[op_i]
+        pose[mp_i] = (x, y, 0, c) if c > 0 else (np.nan, np.nan, 0, 0)
+    for mp_i, op_i in FACE.items():
+        x, y, c = face[op_i]
+        pose[mp_i] = (x, y, 0, c) if c > 0 else (np.nan, np.nan, 0, 0)
+    for mp_i, (s, hi) in HAND.items():
+        x, y, _ = hands[s][hi]
+        pose[mp_i] = (x, y, 0, 1.0 if np.isfinite(x) else 0.0)
+    lh, rh = hands["l"].copy(), hands["r"].copy()
+    lh[:, 2], rh[:, 2] = 0, 0
+    lh[~np.isfinite(lh[:, 0])] = np.nan
+    rh[~np.isfinite(rh[:, 0])] = np.nan
+    return pose, lh, rh
+
+
+def _aihub_signer(signer: str, glosses: list[str], ids: dict, morph: dict):
+    zp = AIHUB / f"{signer}_real_word_keypoint.zip"
+    if not zp.exists():
+        raise SystemExit(f"[ksl] missing {zp} (AI-Hub 수어 영상 > REAL > WORD keypoint, signer {signer})")
+    z = zipfile.ZipFile(zp)
+    frames = defaultdict(list)
+    for n in z.namelist():
+        m = re.search(r"NIA_SL_WORD(\d+)_REAL(\d+)_([A-Z])_(\d+)_keypoints\.json$", n)
+        if m:
+            frames[(int(m.group(1)), m.group(3))].append((int(m.group(4)), n))
+    want = {i: g for g in glosses for i in ids[g]}
+    done = skipped = 0
+    for (wid, view), fl in sorted(frames.items()):
+        if wid not in want:
+            continue
+        out = CLIPS / "aihub" / f"{wid:04d}_REAL{signer}_{view}.npz"
+        if out.exists():
+            continue
+        fl.sort()
+        P, Lh, Rh = [], [], []
+        for _, n in fl[::STEP]:
+            p, l, r = openpose_frame(json.loads(z.read(n)))
+            P.append(p), Lh.append(l), Rh.append(r)
+        d = {"pose": np.stack(P), "lh": np.stack(Lh), "rh": np.stack(Rh)}
+        st, en = morph.get((wid, signer), (None, None))
+        fb = (int(st * 30 / STEP) - PAD, int(en * 30 / STEP) + PAD) if st is not None else None
+        d = trim(d, (max(0, fb[0]), fb[1]) if fb else None)
+        if len(d["pose"]) < 5:
+            skipped += 1
+            continue
+        save(out, d, gloss=want[wid], word=wid, signer=f"REAL{signer}", view=view, source="aihub")
+        done += 1
+        if done % 200 == 0:
+            print(f"[ksl] AI-Hub REAL{signer}: {done} clips", flush=True)
+    print(f"[ksl] AI-Hub REAL{signer}: {done} new clips, {skipped} without a raised hand", flush=True)
+
+
+def aihub(signers: list[str], n: int | None):
+    idx = index()
+    gl = vocab(n)
+    z = zipfile.ZipFile(AIHUB / "01_real_word_morpheme.zip")
+    morph = {}
+    for name in z.namelist():
+        m = re.search(r"NIA_SL_WORD(\d+)_REAL(\d+)_F_morpheme\.json$", name)
+        if m:
+            d = json.loads(z.read(name))
+            if d["data"]:
+                morph[(int(m.group(1)), m.group(2))] = (d["data"][0]["start"], d["data"][-1]["end"])
+    for s in signers:
+        _aihub_signer(s, gl, idx["aihub"], morph)
+
+
+# ---------------------------------------------------------------- 공유마당 (video -> MediaPipe)
+def _gongu_job(args):
+    g, e = args
+    out = CLIPS / "gongu" / f"{e['sn']}.npz"
+    if out.exists():
+        return "skip", g
+    from vovi_hud.sign.gongu import SITE, _get
+    from .extract import track_video
+    try:
+        b = _get(f"{SITE}/gongu/wrt/cmmn/wrtFileDownload.do?wrtSn={e['sn']}&fileSn=1")
+        with tempfile.NamedTemporaryFile(suffix=Path(e["file"]).suffix) as tf:
+            tf.write(b)
+            tf.flush()
+            d = track_video(Path(tf.name))
+    except Exception as ex:  # noqa: BLE001
+        return f"failed ({ex})", g
+    d = {k: d[k].astype(np.float32) for k in ("pose", "lh", "rh")}
+    for k in ("lh", "rh"):
+        d[k][..., 2] = np.where(np.isfinite(d[k][..., 0]), 0, np.nan)
+    d["pose"][..., 2] = 0
+    d = trim(d)
+    if len(d["pose"]) < 5:
+        return "no raised hand", g
+    save(out, d, gloss=g, word=-1, signer="GONGU", view="F", source="gongu", sn=e["sn"])
+    return "ok", g
+
+
+def gongu(n: int | None, workers: int):
+    idx = index()
+    todo = [(g, idx["gongu"][g]) for g in vocab(n) if not (CLIPS / "gongu" / f"{idx['gongu'][g]['sn']}.npz").exists()]
+    print(f"[ksl] 공유마당: {len(todo)} videos to track", flush=True)
+    with ProcessPoolExecutor(workers) as ex:
+        for k, (st, g) in enumerate(ex.map(_gongu_job, todo), 1):
+            if st != "ok":
+                print(f"[ksl] {g}: {st}", flush=True)
+            if k % 25 == 0 or k == len(todo):
+                print(f"[ksl] 공유마당 {k}/{len(todo)}", flush=True)
+
+
+# ---------------------------------------------------------------- pack
+def _half(g: str) -> str:
+    return "val" if hashlib.md5(g.encode("utf-8")).digest()[0] % 2 == 0 else "test"
+
+
+def pack(n: int) -> Path:
+    gl = vocab(n)
+    lab = {g: i for i, g in enumerate(gl)}
+    cat, meta, off = defaultdict(list), defaultdict(list), 0
+    for p in sorted(CLIPS.glob("*/*.npz")):
+        d = np.load(p)
+        g = str(d["gloss"])
+        if g not in lab or len(d["pose"]) == 0:
+            continue
+        T = len(d["pose"])
+        cat["pose"].append(d["pose"])
+        cat["lh"].append(d["lh"])
+        cat["rh"].append(d["rh"])
+        cat["bs"].append(np.full((T, 52), np.nan, np.float16))
+        cat["head"].append(np.full((T, 3), np.nan, np.float16))
+        src = str(d["source"])
+        meta["label"].append(lab[g])
+        meta["signer"].append(str(d["signer"]))
+        meta["view"].append(str(d["view"]))
+        meta["split"].append("train" if src == "aihub" else _half(g))
+        meta["start"].append(off)
+        meta["length"].append(T)
+        off += T
+    out = OUT / f"ksl_kp_{n}.npz"
+    np.savez_compressed(out, glosses=np.array(gl), fps=np.float32(30 / STEP), zero_z=True,
+                        **{k: np.concatenate(v) for k, v in cat.items()},
+                        label=np.array(meta["label"], np.int16), signer=np.array(meta["signer"]),
+                        view=np.array(meta["view"]), split=np.array(meta["split"]),
+                        start=np.array(meta["start"], np.int64), length=np.array(meta["length"], np.int32))
+    sp = np.array(meta["split"])
+    print(f"[ksl] {out}: {len(sp)} clips (train {np.sum(sp == 'train')}, val {np.sum(sp == 'val')}, "
+          f"test {np.sum(sp == 'test')}), {off} frames, {out.stat().st_size / 1e6:.0f} MB")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--index", action="store_true")
+    ap.add_argument("--aihub", action="store_true")
+    ap.add_argument("--signers", nargs="*", default=["01"])
+    ap.add_argument("--gongu", action="store_true")
+    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--vocab", type=int, default=None, help="first N glosses only (default: all)")
+    ap.add_argument("--pack", type=int, nargs="*")
+    a = ap.parse_args()
+    if a.index:
+        build_index()
+    if a.aihub:
+        aihub(a.signers, a.vocab)
+    if a.gongu:
+        gongu(a.vocab, a.workers)
+    for n in a.pack or []:
+        pack(n)
+
+
+if __name__ == "__main__":
+    main()

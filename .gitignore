@@ -33,3 +33,6 @@ hardware/glasses/face/
 
 # print package for sending (rebuilt from cad/, large)
 hardware/glasses/print_package/
+
+# KSL recognition clips / packs (AI-Hub licence: local only)
+data/ksl_recog/

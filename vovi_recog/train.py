@@ -55,6 +55,7 @@ def load(path: str | Path, stabilize: bool = False):
         vids.append(normalise(d["pose"][sl].astype(np.float32), d["lh"][sl].astype(np.float32),
                               d["rh"][sl].astype(np.float32), d["bs"][sl].astype(np.float32),
                               d["head"][sl].astype(np.float32), stabilize))
+    load.zero_z = bool(d["zero_z"]) if "zero_z" in d else False      # KSL packs: 2-D keypoints (hand z = 0)
     return vids, d["label"].astype(np.int64), d["split"], d["signer"], [str(g) for g in d["glosses"]]
 
 
@@ -182,20 +183,26 @@ def frame_jitter(v, rng):
     return out
 
 
-def augment(v, rng, jitter: bool = False):
+def augment(v, rng, jitter: bool = False, noise: float = 0.0, yaw: bool = False):
     ang = math.radians(rng.uniform(-15, 15))
     s = rng.uniform(0.85, 1.15)
     R = s * np.array([[math.cos(ang), -math.sin(ang)], [math.sin(ang), math.cos(ang)]], np.float32)
     t = rng.uniform(-0.1, 0.1, 2).astype(np.float32)
+    if yaw:                                 # signer turned (or camera beside them): squeeze x
+        R = R @ np.diag([rng.uniform(0.75, 1.0), 1.0]).astype(np.float32)
     out = dict(v)
     out["body"] = v["body"] @ R.T + t
     for k in ("dom", "non"):
         h = v[k].copy()
         h[..., :2] = h[..., :2] @ R.T + t
         h[..., 2] *= s
+        if noise:                           # another tracker's keypoints (OpenPose <-> MediaPipe)
+            h[..., :2] += rng.normal(0, noise, h[..., :2].shape).astype(np.float32)
         drop = rng.random(len(h)) < 0.08
         h[drop] = np.nan
         out[k] = h
+    if noise:
+        out["body"] = out["body"] + rng.normal(0, noise, out["body"].shape).astype(np.float32)
     return frame_jitter(out, rng) if jitter else out
 
 
@@ -234,16 +241,16 @@ def resample(x: np.ndarray, rng=None) -> tuple[np.ndarray, int]:
 
 
 class Data(torch.utils.data.Dataset):
-    def __init__(self, vids, labels, mean, std, face, train, jitter=False):
+    def __init__(self, vids, labels, mean, std, face, train, jitter=False, noise=0.0, yaw=False):
         self.v, self.y, self.mean, self.std, self.face, self.train = vids, labels, mean, std, face, train
-        self.jitter = jitter
+        self.jitter, self.noise, self.yaw = jitter, noise, yaw
         self.rng = np.random.default_rng()
 
     def __len__(self):
         return len(self.v)
 
     def __getitem__(self, i):
-        v = augment(self.v[i], self.rng, self.jitter) if self.train else self.v[i]
+        v = augment(self.v[i], self.rng, self.jitter, self.noise, self.yaw) if self.train else self.v[i]
         x = (features(v, self.face) - self.mean) / self.std
         x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0).clip(-8, 8)
         x, n = resample(x, self.rng if self.train else None)
@@ -298,7 +305,8 @@ def export_checkpoint(ckpt: Path) -> Path:
     model.load_state_dict(ck["model"])
     out = export_onnx(model, ck["f_in"], Path(ckpt).with_suffix(".onnx"))
     np.savez(Path(ckpt).with_name("model_meta.npz"), mean=ck["mean"], std=ck["std"],   # for the HUD (no torch)
-             glosses=np.array(ck["glosses"]), face=np.bool_(ck["face"]), stabilize=np.bool_(ck.get("stabilize", False)))
+             glosses=np.array(ck["glosses"]), face=np.bool_(ck["face"]), stabilize=np.bool_(ck.get("stabilize", False)),
+             zero_z=np.bool_(ck.get("zero_z", False)), lang=ck.get("lang", "ASL"))
     try:
         import onnxruntime as ort
         x = torch.randn(3, L, ck["f_in"])
@@ -344,6 +352,11 @@ def main():
     ap.add_argument("--stabilize", action="store_true",
                     help="per-frame shoulder tracking (steady input from a moving, head-worn camera)")
     ap.add_argument("--jitter-aug", action="store_true", help="augment with per-frame camera shake")
+    ap.add_argument("--kp-noise", type=float, default=0.0,
+                    help="augment: keypoint noise, shoulder widths (other tracker / signer), e.g. 0.02")
+    ap.add_argument("--yaw-aug", action="store_true", help="augment: horizontal squeeze (turned signer)")
+    ap.add_argument("--lang", default=None, help="sign language label stored with the model (default: KSL for "
+                    "KSL packs, else ASL)")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, help="smoke test: only this many videos")
@@ -365,6 +378,8 @@ def main():
         keep = np.random.default_rng(0).permutation(len(y))[: a.limit]
         vids, y, split, signer = [vids[i] for i in keep], y[keep], split[keep], signer[keep]
     face = not a.no_face
+    zero_z = getattr(load, "zero_z", False)
+    lang = a.lang or ("KSL" if zero_z else "ASL")
     tr = [i for i in range(len(y)) if split[i] == "train"]
     va = [i for i in range(len(y)) if split[i] == "val"]
     te = [i for i in range(len(y)) if split[i] == "test"]
@@ -376,7 +391,7 @@ def main():
           f"face={face}, {dev}, loaded in {time.time() - t0:.0f} s", flush=True)
 
     def loader(idx, train):
-        ds = Data([vids[i] for i in idx], y[idx], mean, std, face, train, a.jitter_aug)
+        ds = Data([vids[i] for i in idx], y[idx], mean, std, face, train, a.jitter_aug, a.kp_noise, a.yaw_aug)
         return torch.utils.data.DataLoader(ds, a.batch, shuffle=train, num_workers=a.workers,
                                            worker_init_fn=ds.worker_init, drop_last=train and len(idx) > a.batch,
                                            persistent_workers=a.workers > 0)
@@ -411,7 +426,7 @@ def main():
         if v1 > best:
             best = v1
             torch.save({"model": model.state_dict(), "mean": mean, "std": std, "glosses": glosses,
-                        "stabilize": a.stabilize, "jitter_aug": a.jitter_aug,
+                        "stabilize": a.stabilize, "jitter_aug": a.jitter_aug, "zero_z": zero_z, "lang": lang,
                         "face": face, "f_in": X.shape[1], "epoch": ep + 1}, out / "model.pt")
     ck = torch.load(out / "model.pt", weights_only=False)
     model.load_state_dict(ck["model"])
@@ -425,7 +440,7 @@ def main():
     (out / "metrics.json").write_text(json.dumps(res, indent=1))
     np.save(out / "confusion.npy", conf)
     np.savez(out / "model_meta.npz", mean=mean, std=std, glosses=np.array(glosses), face=np.bool_(face),
-             stabilize=np.bool_(a.stabilize))
+             stabilize=np.bool_(a.stabilize), zero_z=np.bool_(zero_z), lang=lang)
     try:
         export_onnx(model, X.shape[1], out / "model.onnx")
     except Exception as e:  # noqa: BLE001

@@ -146,7 +146,7 @@ class App:
             self.audio.start()
         print(f"[sign] {self.L.sign_language} dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
 
-        # sign recognition (ASL, the user's own signing -> text): --recog
+        # sign recognition (ASL or KSL by the model, the user's own signing -> text): --recog
         self.recog = None
         # front camera (cam 1, facing the user: sign recognition + head tracking for passthrough)
         self.front_cap = None
@@ -165,7 +165,7 @@ class App:
             from vovi_recog.live import SignRecognizer
             self.recog = SignRecognizer(args.recog_model)
             self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
-            print(f"[recog] ASL sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
+            print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
                   f"camera {args.front_camera if self.front_cap else args.camera}")
 
     # ------------------------------------------------------------- events
@@ -323,7 +323,7 @@ class App:
         # recognised sign of the user (text for the user to check)
         if self.recog is not None:
             if self.recog.active:
-                rt = "ASL ▶ …"
+                rt = f"{self.recog.lang} ▶ …"
             elif self.recog_shown and now < self.recog_shown[1]:
                 rt = self.recog_shown[0]
             else:
@@ -563,7 +563,7 @@ class App:
             y_cap = H - box.shape[0] - 18
             td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap)
         if self.recog is not None:
-            rt = "ASL ▶ …" if self.recog.active else (
+            rt = f"{self.recog.lang} ▶ …" if self.recog.active else (
                 self.recog_shown[0] if self.recog_shown and now < self.recog_shown[1] else None)
             if rt:
                 box = td.text_box(rt, 24, area - 20, fg=(255, 200, 120, 255), bg=(0, 0, 0, 170), max_lines=1)
@@ -671,8 +671,8 @@ class App:
         r = self.recog.feed_holistic(res, now)
         if r is not None:
             text = r.gloss if r.prob >= 0.5 else f"{r.gloss}?"
-            self.recog_shown = (f"ASL ▶ {text}  ({r.prob * 100:.0f}%)", now + 4.0)
-            self.history.append(f"[ASL] {text}")
+            self.recog_shown = (f"{self.recog.lang} ▶ {text}  ({r.prob * 100:.0f}%)", now + 4.0)
+            self.history.append(f"[{self.recog.lang}] {text}")
             alts = ", ".join(f"{g} {p * 100:.0f}%" for g, p in r.top[1:])
             print(f"[recog] {r.gloss} {r.prob:.2f} ({r.frames} frames, {1000 * (r.t_done - r.t_end):.0f} ms) | {alts}")
 
@@ -682,7 +682,7 @@ class App:
         H = frame.shape[0]
         now = time.monotonic()
         if self.recog.active:
-            td.put_text(frame, "ASL ▶ …", 16, H - 64, 26, bg=(40, 40, 40, 170))
+            td.put_text(frame, f"{self.recog.lang} ▶ …", 16, H - 64, 26, bg=(40, 40, 40, 170))
         elif self.recog_shown and now < self.recog_shown[1]:
             td.put_text(frame, self.recog_shown[0], 16, H - 64, 30, bg=(120, 70, 20, 210))
 
@@ -877,8 +877,8 @@ def main():
                     help="flip the output for a beam splitter (the 45-degree glass mirrors the screen)")
     ap.add_argument("--fullscreen", action="store_true")
     ap.add_argument("--recog", action="store_true",
-                    help="recognise the user's ASL signs (isolated signs, 500-sign ASL Citizen model) and "
-                         "show them as text")
+                    help="recognise the user's signs (isolated signs) and show them as text: ASL "
+                         "(500-sign ASL Citizen model, default) or KSL (--recog-model models/recog/ksl...)")
     ap.add_argument("--recog-model", default=str(ROOT / "models" / "recog" / "t500_noface"),
                     help="model folder from vovi_recog.train (model.onnx + model_meta.npz)")
     ap.add_argument("--recog-camera", type=int, default=None, help="same as --front-camera")
