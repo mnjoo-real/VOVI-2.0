@@ -8,6 +8,19 @@ Mac에서 2,731단어 학습 파일을 만든다.
 
 ---
 
+## 0. 윈도우의 Claude Code에게 맡기는 경우
+`VOVI-2.0` 폴더에서 Claude Code를 열고 이렇게 요청하면 된다:
+
+> `vovi_recog/WINDOWS_EXTRACT.md` 를 읽고 그대로 진행해 줘. Python 3.12 가상환경을 만들고 패키지를 설치한 뒤,
+> CPU 코어 수에 맞춰 `--workers` 를 정해서 801~2,731번째 단어 추출을 백그라운드로 실행해 줘.
+> 진행 상황(videos/min, ETA)을 알려 주고, 끊기면 같은 명령으로 다시 이어서 실행해 줘.
+> `data/asl_recog_vocab.txt` 와 Mac 쪽 범위(1~800)는 바꾸지 말 것.
+
+Claude가 지켜야 할 것:
+- **추출 범위는 `--tier 2731 --skip-first 800` 고정** (Mac이 1~800을 하고 있음).
+- 결과 `.npz` 파일(`data/aslc_recog/`)은 **git에 올리지 않는다** (ASL Citizen 라이선스, `.gitignore`에 이미 제외).
+- 추출이 끝나면 3장의 방법으로 결과 폴더를 압축해 Mac으로 옮기도록 안내한다.
+
 ## 1. 준비 (처음 한 번)
 
 1. **Python 3.12** 설치: <https://www.python.org/downloads/> 에서 3.12.x Windows installer (64-bit).
@@ -23,11 +36,9 @@ Mac에서 2,731단어 학습 파일을 만든다.
    .venv\Scripts\pip install "mediapipe==0.10.21" "numpy<2" opencv-python certifi
    ```
    비공개 저장소라 `git clone` 때 GitHub 로그인 창이 뜨면 로그인한다.
-4. **단어 순서 파일 복사** (git에 없는 파일): Mac의
-   `~/Desktop/ISEF/VOVI-2.0/data/asl_recog_vocab.txt` 를 윈도우의
-   `%USERPROFILE%\Desktop\VOVI-2.0\data\asl_recog_vocab.txt` 로 복사한다 (Google Drive, USB, 카카오톡 나에게 보내기 등).
+4. **단어 순서 파일 확인**: `data\asl_recog_vocab.txt` 는 저장소에 들어 있다 (git clone으로 함께 받아짐).
    **이 파일이 Mac과 똑같아야** 두 컴퓨터가 같은 단어를 겹치지 않게 나눈다 (Mac: 1~800, 윈도우: 801~).
-   - 확인: 파일을 메모장으로 열어 `# 501..800: conversation words` 줄이 있고, 단어 줄이 2,731개면 맞다.
+   - 확인: `# 501..800: conversation words` 줄이 있고, 주석을 뺀 단어 줄이 2,731개면 맞다. 이 파일은 고치지 말 것.
 5. 절전 끄기: *설정 → 시스템 → 전원* 에서 전원 연결 시 **화면 끄기·절전 = 안 함**. 노트북은 충전기에 꽂아 둔다.
 
 ## 2. 실행

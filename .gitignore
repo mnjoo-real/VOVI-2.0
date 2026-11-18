@@ -13,7 +13,7 @@ data/signs_asl/
 data/aslcitizen/
 data/aihub_raw/
 data/aslc_recog/
-data/asl_recog_vocab.txt
+# data/asl_recog_vocab.txt is tracked: gloss order only (no video / keypoint data), shared by the Mac and the Windows PC
 
 # reference papers (copyrighted PDFs, local only)
 참고문헌/
