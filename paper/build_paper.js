@@ -107,25 +107,49 @@ function runs(text, o = {}) {
 }
 
 const children = [];
-const P = (text, o = {}) => children.push(new Paragraph({
+// ------------------------------------------------------------ markdown copy (paper/VoVi_KSEF_논문.md)
+const md = [];
+let mdTitle = null;                       // consecutive title lines (size 28) -> one heading
+function mdInline(text) {
+  text = text.replace(/\{(fig|tab):(\w+)\}/g, (_, k, key) => String(ref(k, key)));
+  text = text.replace(/\[@([\w,@ ]+)\]/g, (_, ks) =>
+    "[" + ks.split(",").map(k => cite(k.trim().replace(/^@/, ""))).join(", ") + "]");
+  return text.replace(/==([^=]+)==/g, "<mark>$1</mark>").replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>");
+}
+function mdFlushTitle() {
+  if (mdTitle) { md.push(mdTitle.level + " " + mdTitle.lines.join(" "), ""); mdTitle = null; }
+}
+function mdPush(...lines) { mdFlushTitle(); md.push(...lines); }
+let mdTitleCount = 0;
+function mdP(text, o) {
+  const t = mdInline(text);
+  if (o.size === 28) {                      // title lines: Korean title = #, English title = ### (subtitle)
+    if (!mdTitle) { mdTitleCount += 1; mdTitle = { level: mdTitleCount === 1 ? "#" : "##", lines: [] }; }
+    mdTitle.lines.push(t);
+    return;
+  }
+  if (o.align === AlignmentType.CENTER) { mdPush("<p align=\"center\">" + t + "</p>", ""); return; }
+  mdPush(t, "");
+}
+const P = (text, o = {}) => (mdP(text, o), children.push(new Paragraph({
   children: runs(text, o), alignment: o.align || AlignmentType.JUSTIFIED,
   spacing: { before: o.before || 0, after: o.after ?? 60, line: o.line || 300 },
   indent: o.noIndent ? undefined : { firstLine: o.firstLine ?? 200 },
   keepNext: o.keepNext,
-}));
-const H1 = t => children.push(new Paragraph({
+})));
+const H1 = t => (mdPush("## " + mdInline(t), ""), children.push(new Paragraph({
   children: runs(t, { size: 22, bold: true, font: BT }), spacing: { before: 240, after: 100 }, keepNext: true,
-}));
-const H2 = t => children.push(new Paragraph({
+})));
+const H2 = t => (mdPush("### " + mdInline(t), ""), children.push(new Paragraph({
   children: runs(t, { size: 20, bold: true, font: BT }), spacing: { before: 140, after: 60 }, keepNext: true,
-}));
-const H3 = t => children.push(new Paragraph({
+})));
+const H3 = t => (mdPush("#### " + mdInline(t), ""), children.push(new Paragraph({
   children: runs(t, { size: 19, bold: true, font: BT }), spacing: { before: 100, after: 40 }, keepNext: true,
-}));
-const Bul = t => children.push(new Paragraph({
+})));
+const Bul = t => (mdPush("- " + mdInline(t), ""), children.push(new Paragraph({
   children: runs(t), alignment: AlignmentType.JUSTIFIED, spacing: { after: 30, line: 290 },
   indent: { left: 360, hanging: 200 },
-}));
+})));
 
 function pngSize(file) {
   const b = fs.readFileSync(file);
@@ -139,6 +163,7 @@ function Fig(file, caption, widthCm = 16) {
   const [w, h] = pngSize(f);
   const W = Math.round(widthCm / 2.54 * 96);
   figN += 1;
+  mdPush(`![그림 ${figN}](figures/${file})`, "", `**그림 ${figN}.** ` + mdInline(caption), "");
   children.push(new Paragraph({
     alignment: AlignmentType.CENTER, spacing: { before: 120, after: 40 }, keepNext: true,
     children: [new ImageRun({ type: "png", data: fs.readFileSync(f), transformation: { width: W, height: Math.round(W * h / w) } })],
@@ -154,6 +179,12 @@ const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
 function Tab(key, caption, header, rows, widthsCm, note) {
   if (TAB_ORDER[tabN] !== key) throw new Error(`table order: expected ${TAB_ORDER[tabN]}, got ${key}`);
   tabN += 1;
+  {
+    const c = t => mdInline(String(t)).replace(/\|/g, "\\|") || " ";
+    mdPush(`**표 ${tabN}.** ` + mdInline(caption), "", "| " + header.map(c).join(" | ") + " |",
+           "|" + header.map(() => "---").join("|") + "|", ...rows.map(r => "| " + r.map(c).join(" | ") + " |"), "");
+    if (note) mdPush(mdInline(note), "");
+  }
   children.push(new Paragraph({
     alignment: AlignmentType.CENTER, spacing: { before: 140, after: 60 }, keepNext: true,
     children: [...runs(`표 ${tabN}. `, { size: 17, bold: true }), ...runs(caption, { size: 17 })],
@@ -195,9 +226,9 @@ P("^{1}Korean Minjok Leadership Academy, ^{2}The Walker School", { size: 20, fon
 // ============================================================ 요약 / Abstract
 const YOYAK = "농인과 청인의 대화는 한쪽으로 기울어 있다. 자막 앱은 농인이 청인의 말을 읽도록 돕지만, 청인은 농인의 수어를 이해하지 못한다. 본 연구는 농인과 청인이 서로 다른 기능의 안경을 쓰고 대화하는 양방향 시스템을 개발하였다. 농인용 안경은 청인의 말을 화자별 자막과 한국수어·미국수어 아바타로 보여 주고, 청인용 안경은 카메라로 농인의 수어를 인식해 글자로 보여 준다. GPU 없는 노트북 한 대가 두 안경을 Wi-Fi로 함께 다룬다. 회의 소음 0 dB에서 한국어 음성 인식 오류율은 22.4%(Whisper small 47.9%)였고, 자막은 발화 종료 후 0.39 s, 수어는 0.55 s(중앙값)에 시작되었다. 수어 인식은 처음 보는 수어자의 500단어에서 80.8%였고, 안경 카메라 시점 시뮬레이션에서는 해상도·거리보다 옆 각도와 머리 흔들림이 정확도를 크게 낮추었다.";
 const ABS = "Conversation between deaf and hearing people is one-sided: caption apps help a deaf person read speech, but the hearing person still cannot understand signing. We developed a two-way system in which the deaf and the hearing person wear glasses with different functions. The deaf person's glasses show the hearing person's speech as speaker-attributed captions and a Korean (KSL) or American Sign Language (ASL) avatar; the hearing person's glasses carry a camera, and the deaf person's signs are recognized and shown as text. One laptop without a GPU serves both glasses over Wi-Fi. In 0 dB meeting noise, the Korean character error rate of speech recognition was 22.4% (Whisper small: 47.9%), and captions and signing started a median of 0.39 s and 0.55 s after the end of speech. Isolated sign recognition reached 80.8% top-1 over 500 ASL signs for unseen signers. In a simulation of the glasses camera's viewpoint, a side view and head motion lowered accuracy far more than low resolution or distance.";
-const absPara = (label, text, after) => children.push(new Paragraph({
+const absPara = (label, text, after) => (mdPush(`**${label}** ` + mdInline(text), ""), children.push(new Paragraph({
   alignment: AlignmentType.JUSTIFIED, spacing: { after, line: 240 },
-  children: [...runs(label + " ", { size: 18, bold: true, font: MJ }), ...runs(text, { size: 18, font: MJ })] }));
+  children: [...runs(label + " ", { size: 18, bold: true, font: MJ }), ...runs(text, { size: 18, font: MJ })] })));
 absPara("요 약", YOYAK, 200);
 absPara("Abstract", ABS, 200);
 absPara("Key Words :", "Deaf and Hard of Hearing, Head-mounted Display, Sign Language Avatar, Sign Language Recognition, Two-way Communication", 300);
@@ -357,6 +388,7 @@ P("향후에는 다음을 진행할 계획이다. 첫째, 두 안경을 출력·
 
 // ============================================================ 참고문헌
 H1("참고문헌");
+order.forEach((k, i) => mdPush(`[${i + 1}] ` + mdInline(REFS[k]), ""));
 order.forEach((k, i) => children.push(new Paragraph({
   alignment: AlignmentType.JUSTIFIED, spacing: { after: 40, line: 250 }, indent: { left: 400, hanging: 400 },
   children: runs(`[${i + 1}] ${REFS[k]}`, { size: 16 }),
@@ -376,6 +408,11 @@ const doc = new Document({
     children,
   }],
 });
+mdFlushTitle();
+const mdOut = path.join(ROOT, "paper", "VoVi_KSEF_논문.md");
+fs.writeFileSync(mdOut, ["<!-- paper/build_paper.js가 docx와 함께 생성하는 파일입니다. 직접 고치지 말고 build_paper.js를 고친 뒤 다시 실행하세요. -->",
+  "<!-- 노란 형광(<mark>)은 저자 확인이 필요한 부분입니다. -->", "", "*KSEF National(국내분야)*", "", ...md].join("\n").replace(/\n{3,}/g, "\n\n"));
+console.log("wrote", mdOut);
 const out = path.join(ROOT, "paper", "VoVi_KSEF_논문.docx");
 Packer.toBuffer(doc).then(b => {
   fs.writeFileSync(out, b);

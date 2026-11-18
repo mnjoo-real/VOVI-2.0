@@ -1,0 +1,393 @@
+<!-- paper/build_paper.js가 docx와 함께 생성하는 파일입니다. 직접 고치지 말고 build_paper.js를 고친 뒤 다시 실행하세요. -->
+<!-- 노란 형광(<mark>)은 저자 확인이 필요한 부분입니다. -->
+
+*KSEF National(국내분야)*
+
+# 농인과 청인이 서로 다른 안경을 쓰고 대화하는 양방향 소통 시스템: 음성→자막·수어 아바타, 수어→텍스트
+
+<p align="center">이민주<sup>1*</sup>, 이재원<sup>2</sup></p>
+
+<p align="center"><sup>1</sup>민족사관고등학교, <sup>2</sup>The Walker School</p>
+
+## A Two-Way Glasses System for Conversation Between Deaf and Hearing People: Speech to Captions and a Sign Avatar, Signs to Text
+
+<p align="center">Minjoo Lee<sup>1*</sup>, Jaewon Lee<sup>2</sup></p>
+
+<p align="center"><sup>1</sup>Korean Minjok Leadership Academy, <sup>2</sup>The Walker School</p>
+
+**요 약** 농인과 청인의 대화는 한쪽으로 기울어 있다. 자막 앱은 농인이 청인의 말을 읽도록 돕지만, 청인은 농인의 수어를 이해하지 못한다. 본 연구는 농인과 청인이 서로 다른 기능의 안경을 쓰고 대화하는 양방향 시스템을 개발하였다. 농인용 안경은 청인의 말을 화자별 자막과 한국수어·미국수어 아바타로 보여 주고, 청인용 안경은 카메라로 농인의 수어를 인식해 글자로 보여 준다. GPU 없는 노트북 한 대가 두 안경을 Wi-Fi로 함께 다룬다. 회의 소음 0 dB에서 한국어 음성 인식 오류율은 22.4%(Whisper small 47.9%)였고, 자막은 발화 종료 후 0.39 s, 수어는 0.55 s(중앙값)에 시작되었다. 수어 인식은 처음 보는 수어자의 500단어에서 80.8%였고, 안경 카메라 시점 시뮬레이션에서는 해상도·거리보다 옆 각도와 머리 흔들림이 정확도를 크게 낮추었다.
+
+**Abstract** Conversation between deaf and hearing people is one-sided: caption apps help a deaf person read speech, but the hearing person still cannot understand signing. We developed a two-way system in which the deaf and the hearing person wear glasses with different functions. The deaf person's glasses show the hearing person's speech as speaker-attributed captions and a Korean (KSL) or American Sign Language (ASL) avatar; the hearing person's glasses carry a camera, and the deaf person's signs are recognized and shown as text. One laptop without a GPU serves both glasses over Wi-Fi. In 0 dB meeting noise, the Korean character error rate of speech recognition was 22.4% (Whisper small: 47.9%), and captions and signing started a median of 0.39 s and 0.55 s after the end of speech. Isolated sign recognition reached 80.8% top-1 over 500 ASL signs for unseen signers. In a simulation of the glasses camera's viewpoint, a side view and head motion lowered accuracy far more than low resolution or distance.
+
+**Key Words :** Deaf and Hard of Hearing, Head-mounted Display, Sign Language Avatar, Sign Language Recognition, Two-way Communication
+
+## 1. 서론
+
+농인과 청인이 대화할 때 정보는 한쪽 방향으로만 잘 흐른다. 실시간 자막 앱은 청인의 말을 글자로 바꾸어 농인이 읽게 해 주지만, 농인이 수어로 답하면 대부분의 청인은 이해하지 못한다. 그래서 농인은 휴대폰에 글을 써서 보여 주거나 수어 통역을 기다려야 하고, 대화는 농인 쪽이 더 많은 수고를 들이는 구조가 된다. 전문 수어 통역은 비용이 높고, 즉석에서 이루어지는 대화에서는 구하기 어렵다[1]. 국내에서도 2022년 말 각 시·도 수어통역센터에는 평균 3~4명의 청인 통역사와 1명의 농인 통역사가 근무했으며, 같은 해 중증 청각장애인은 8만 8,668명이었다[2]. 이 문제는 적지 않은 사람에게 해당한다. 2024년 말 국내 등록장애인 263만 1천 명 중 청각장애는 16.8%로 지체장애 다음으로 많은 유형이고, 그해 새로 등록된 장애인 중에서는 청각장애가 31.7%로 가장 많았다[3]. 의사소통의 어려움은 일자리와도 이어진다. 2024년 10월 기준 15세 이상 장애인의 고용률은 34.5%로[4], 같은 달 전체 인구의 고용률 63.3%[5]의 절반 수준이다(장애 유형 전체 기준). 또한 자막은 한 줄의 글자일 뿐, 누가 말했는지와 어떤 어조로 말했는지는 전달하지 못한다.
+
+본 연구는 이 문제의 실제 모습을 확인하기 위해 DHH 직장인 3명에게 업무상 의사소통 경험을 서면으로 물었다. 3명 모두 여러 사람이 동시에 말할 때 자막이 실패한다고 답했고, 2명은 누가 말했는지 표시되기를 원했다. 수어가 주 소통 수단인 응답자는 회의의 결정 사항을 놓치지 않는 것이 가장 중요하다고 했다. 한국수화언어법은 한국수어를 '국어와 동등한 자격을 가진 농인의 고유한 언어'로 규정한다[6]. 수어를 제1언어로 쓰는 사람에게 한국어 자막은 제2언어이므로, 자막과 함께 수어를 제공하는 것에는 별도의 의미가 있다. <mark>(이 응답은 연구 동기로만 사용하였다. 사람 대상 조사에 대한 IRB 승인 여부를 대회 규정에 맞게 확인할 것.)</mark>
+
+수어는 손의 움직임만으로 이루어지지 않는다. 눈썹, 고개, 입 모양 같은 비수지 표현이 의문, 부정, 조건과 같은 문법 정보를 나른다. 수어 아바타 연구에서는 얼굴 표정을 넣으면 이해도가 유의하게 오른다는 결과가 보고되었고[7, 8], 강조(강도)가 수어 동작의 멈춤과 경로 크기로 표현된다는 것도 측정되었다[9, 10]. 그러나 이러한 근거를 실시간 음성-수어 변환에 적용한 시스템, 특히 한국수어(KSL)를 대상으로 한 시스템은 찾지 못하였다.
+
+본 연구는 농인과 청인이 **서로 다른 기능의 안경**을 쓰고 대화하는 양방향 시스템을 제안한다(그림 1, 표 1). 농인이 쓰는 안경은 청인의 말을 화자별 자막과 수어 아바타로 보여 주고, 청인이 쓰는 안경은 카메라로 농인의 수어를 읽어 글자로 보여 준다. 두 안경은 화면을 표시하고 영상을 보내기만 하며, 계산은 GPU 없는 노트북 한 대가 맡는다. 본 연구의 기여는 다음과 같다. 첫째, 두 안경의 역할 분담, 노트북과 안경 사이의 무선 화면·영상 전송, 하프 미러 광학과 3D 프린팅 부품으로 이루어진 **양방향 안경 시스템**을 설계하고 구현하였다. 둘째, 농인용 안경을 위해 음성 인식 엔진, 소음 제거, 겹친 발화 분리, 목소리 화자 인식을 **같은 조건에서 비교하는 벤치마크**로 설계를 결정하였다. 셋째, 공개 데이터로 수어 사전을 구축하고, 한국수어·미국수어 문법 근거에 맞춘 **문장 비수지 표지**와 정도 부사·목소리 운율에서 추정한 **강도 표현**을 아바타에 구현하였다. 넷째, 청인용 안경을 위해 **수어 인식기**를 만들어 처음 보는 수어자 기준으로 평가하고, 청인이 쓴 안경의 카메라 시점에서 정확도가 어떻게 변하는지 시뮬레이션하여 카메라 설계의 근거를 얻었다.
+
+## 2. 관련 연구
+
+### 2.1 수어 인지와 아바타의 얼굴 표현
+
+농인은 수어를 볼 때 시선의 대부분을 상대의 얼굴에 둔다[11, 12]. 손은 주변시로 읽고, 얼굴에서는 문법과 감정 정보를 읽는다는 뜻이다. 아바타 연구에서도 얼굴 표현의 중요성이 반복해서 확인되었다. 문법적 얼굴 표현을 넣은 아바타는 넣지 않은 아바타보다 이해도가 높았지만[7], 의문 표정이 화난 얼굴처럼 보이면 오히려 이해도가 떨어졌다[8]. 농인 사용자 평가에서는 입 모양이 없거나 어긋날 때 가장 거슬린다는 응답이 나왔다[13]. 한편 손과 얼굴의 점 27개만으로도 수어 소통이 가능하다는 결과[14]는, 사실적인 3D 아바타가 아니어도 핵심 정보만 정확히 그리면 수어가 전달될 수 있음을 시사한다. 본 연구의 선화(line-art) 렌더러는 이 근거에 따라 설계되었다.
+
+### 2.2 수어의 강도 표현
+
+미국수어(ASL)에서 형용사를 강조하면 수어의 시작 멈춤과 끝 멈춤이 길어지고, 두 멈춤 사이의 경로가 커지지만 이동 속도는 빨라지지 않는다[9]. 강조된 수어는 늦게 출발하고, 미간을 찌푸리거나 고개를 기울이며, 입은 손의 이동이 시작될 때 열린다. 또한 ASL에서 VERY는 강조 표현으로 쓰이지 않는다[10]. 한국수어 문법서는 수동의 속도, 강세, 반복이 부사적 의미를 만들고, 별도의 부사 없이 동작의 크기와 빠르기 변화 및 비수지 표현(예: 양쪽 볼 부풀림)으로 정도를 나타낸다고 기술한다[15, 16]. 규칙 기반 아바타가 이러한 문장 내부의 강도 변화를 실시간으로 반영한 사례는 찾지 못하였다.
+
+### 2.3 음성 인식과 겹친 발화
+
+Whisper[17]는 대규모 약지도 학습으로 소음에 강한 다국어 음성 인식을 보여 주었고, SenseVoice[18]는 비자기회귀 구조로 빠른 추론을 내세운다. 그러나 두 모델을 한국어 회의 소음 조건에서, 그리고 저전력 CPU에서 같은 조건으로 비교한 자료는 부족하다. 또한 실제 회의에서는 두 사람이 겹쳐 말하는 일이 잦지만, 일반 자막 앱은 이를 한 줄로 합쳐 버린다.
+
+### 2.4 착용형 자막과 수어 인식
+
+안경형 디스플레이에 자막을 띄우는 연구는 꾸준히 이루어졌다. SpeechBubbles[19]는 AR 헤드마운트 디스플레이에서 말하는 사람 옆에 말풍선 형태로 자막을 띄웠고, DHH 참가자들은 여러 사람이 대화하는 상황에서 이를 기존 자막보다 선호하였다. Wearable Subtitles[20]는 무게 54 g의 3D 프린팅 안경형 디스플레이로 소리를 최대 15시간 동안 자막으로 보여 주었다. 제품으로는 스마트폰과 연결된 AR 안경에 대화 자막을 띄우고 말하는 사람을 구분하는 XRAI Glass[21]와, 국내에서 공연 자막과 번역을 제공하는 엑스퍼트아이엔씨의 자막 안경[22]이 있다. 그러나 이들은 모두 청인의 말을 농인에게 전달하는 한 방향만 다룬다.
+
+반대 방향인 수어 인식을 안경과 결합한 연구도 최근 등장하였다. Sign-to-911[23]은 농인이 쓴 AR 안경과 스마트폰으로 911 상담원과의 통화를 ASL↔영어로 양방향 통역하며, 상담원의 말은 안경 속 3D 아바타의 수어로 보여 준다. SignGlass[1]는 농인이 쓴 안경에 카메라 3개를 달아 자기 손과 얼굴을 1인칭 시점으로 찍고, 머리 흔들림에 강한 인식 모델로 처음 보는 사용자에게 단어 오류율 16.98%를 얻었다. 두 연구 모두 안경은 수어를 하는 농인 한 사람만 쓴다. 본 연구는 농인과 청인이 **모두** 안경을 쓰되 역할을 나눈다는 점에서 다르다. 농인용 안경은 표시만 하고, 청인용 안경은 상대(농인)를 찍는 카메라와 표시를 맡는다. 이 구조에서 수어는 대화 상대가 머리에 쓴 카메라의 시점에서 인식된다. 수어 인식 데이터로는 수어자가 자기 웹캠으로 녹화한 ASL Citizen[24] 같은 고립 단어 벤치마크가 있지만, 대화 상대의 머리에 달린 카메라 시점, 즉 옆 각도와 머리 흔들림이 있는 조건에서 인식 성능을 측정한 연구는 찾지 못하였다.
+
+## 3. 양방향 안경 시스템
+
+### 3.1 시스템 개요
+
+그림 1은 시스템의 전체 구성이고, 표 1는 두 안경의 역할이다. 청인의 말은 노트북 마이크로 들어와 음성 인식(STT)을 거쳐 텍스트가 되고, 문장 유형 판별, 글로스(수어 단어열) 변환, 강도 추정을 거쳐 수어 아바타로 그려진다. 동시에 카메라 영상과 목소리로 말하는 사람을 찾는다. 이 결과는 하나의 화면(화자 방향 화살표, 화자 이름, 수어 아바타, 자막)으로 합쳐져 농인용 안경에 전송된다. 반대 방향으로는 청인용 안경의 카메라가 농인을 찍어 보내면, 노트북이 수어를 인식해 그 글자를 청인용 안경에 보낸다. 같은 인식 결과는 농인용 안경에도 작게 표시되어, 농인이 자기 수어가 제대로 전달되었는지 확인할 수 있다. 모든 처리는 Intel Core i7-7820HQ(4코어, GPU 없음), macOS, Python 3.12 환경에서 이루어졌다. 주요 소프트웨어는 faster-whisper 1.2.1[25], sherpa-onnx 2.0.1[26], MediaPipe 0.10.21[27], kiwipiepy[28]이다.
+
+![그림 1](figures/fig1_pipeline.png)
+
+**그림 1.** 양방향 안경 시스템의 처리 흐름. 청인의 말은 음성 경로(파랑), 텍스트→수어 경로(주황), 화자 경로(초록)를 거쳐 농인용 안경에 표시되고, 농인의 수어는 수어 인식 경로(보라)를 거쳐 청인용 안경에 표시된다.
+
+**표 1.** 두 안경의 역할
+
+|   | 농인용 안경 | 청인용 안경 |
+|---|---|---|
+| 착용자 | 농인 | 청인 |
+| 입력 | — (청인의 말은 노트북 마이크로) | 카메라: 상대(농인)의 수어 |
+| 표시 | 화자별 자막, 화자 방향 화살표, 화자 이름, 수어 아바타, 내 수어의 인식 결과 | 농인이 한 수어를 글자로 (최신 단어 크게, 이전 2개 작게) |
+| 노트북 처리 | STT, 화자 인식, 글로스 변환, 비수지·강도, 아바타 렌더링 | 키포인트 추적, 수어 분할, 단어 인식 |
+| 하드웨어 | XIAO ESP32S3 + 1.69" LCD (한쪽 또는 양쪽 눈) | XIAO ESP32S3 Sense (카메라) + 1.69" LCD |
+
+### 3.2 안경 하드웨어와 무선 전송
+
+두 안경은 같은 디스플레이 모듈을 쓴다(그림 2). 광학은 접은 돋보기와 하프 미러 구조이다. LCD의 빛은 45° 거울에서 꺾여 볼록렌즈(f 약 110 mm, 지름 50 mm)를 지나고, 눈 앞 30 mm의 50:50 하프 미러에서 반사되어 눈에 들어간다. 바깥 풍경은 하프 미러를 그대로 통과하므로 착용자는 대화 상대의 얼굴을 보면서 화면을 읽는다. 상이 1.5 m 앞, 즉 대화 상대가 있는 거리에 떠 보이도록 LCD–렌즈 거리를 102.5 mm로 계산하였고, 시야각은 15.4°이다. 계산 과정에서 LCD가 1 mm만 움직여도 상의 거리가 1.3~1.8 m로 바뀐다는 것을 확인해, LCD 받침이 미끄러지며 초점을 맞추도록 설계하였다. 또 하우징이 얼굴 옆면과 부딪히지 않게 하면 광축이 눈에서 멀어져 더 큰 렌즈가 필요해진다. 부품은 OpenSCAD로 파라메트릭하게 설계해 지지대 없이 출력되도록 하였다. 화면은 1.69인치 240×280 LCD이다. 128×128 화면에서는 수어 아바타의 손가락이 뭉개지고 240×240에서는 보였기 때문에(그림 2(d)) 240급 화면을 골랐다.
+
+안경의 ESP32-S3(XIAO ESP32S3)는 계산하지 않는다. 노트북이 농인용 안경의 화면을 그려 JPEG로 보내면 안경은 표시만 하고, 청인용 안경(XIAO ESP32S3 Sense)은 카메라 영상을 JPEG로 노트북에 보낸다. 두 방향 모두 받는 쪽이 응답을 보낸 뒤에야 다음 프레임을 보내고, 보내는 쪽은 항상 가장 최신 프레임을 고른다. 그래서 무선 링크가 느려도 지연이 쌓이지 않고 프레임 수만 줄어든다. 노트북 한 대가 두 안경과 동시에 연결된다. 하드웨어 없이도 전체 흐름을 시험할 수 있도록 안경 에뮬레이터(노트북 창에 안경 화면을 띄우고, 웹캠이나 동영상을 안경 카메라 대신 보냄)를 만들었고, 안경 펌웨어는 컴파일까지 확인하였다. 부품의 출력·조립과 착용 시험은 진행 중이다.
+
+![그림 2](figures/fig11_glasses.png)
+
+**그림 2.** 안경 디스플레이 모듈 설계(OpenSCAD 렌더링). (a) LCD → 45° 거울 → 렌즈 → 하프 미러 → 눈으로 가는 광로, (b) 한쪽 눈 모듈 내부, (c) 양쪽 눈 안경 조립, (d) 같은 순간의 농인용 안경 화면을 128×128과 240×240으로 그린 결과.
+
+### 3.3 농인용 안경 ① 음성 인식과 화자 표시
+
+VAD는 30 ms 프레임의 에너지를 계산하고 소음 바닥값을 추적하여, 바닥값보다 10 dB 이상 크면 음성으로 본다. 700 ms 동안 침묵이 이어지면 구간을 끝내고, 한 구간은 최대 15 s이다. STT 엔진은 5장의 실험 결과에 따라 언어별로 정하였다. 한국어는 SenseVoice-Small(int8, sherpa-onnx), 영어는 Whisper small.en(int8, faster-whisper)을 기본값으로 쓴다. SenseVoice의 한국어 출력은 조사와 어미가 띄어지는 문제(예: "회의 는 시작 합니다")가 있어 Kiwi 형태소 분석기로 띄어쓰기를 다시 교정한다. 또한 짧은 소음에서 자주 생기는 환각 문구, 회의 단어 목록(바이어스 프롬프트)을 그대로 되풀이한 출력(70% 이상이 프롬프트 단어), 군말만 있는 출력(예: "The.", "Um.")은 버린다.
+
+화자는 카메라 영상에서 MediaPipe FaceMesh로 최대 4명의 얼굴을 추적하고, 발화 구간 동안 입 열림의 표준편차가 가장 큰 얼굴로 정한다. 머리를 빠르게 움직이면 같은 사람에게 상자가 두 개 생기던 문제는, 같은 프레임에 사라진 얼굴과 새로 나타난 얼굴을 같은 사람으로 이어 붙여 해결하였다. 목소리로도 화자를 구분한다. STT와 동시에 CAM++[29] 화자 임베딩을 계산해, 미리 등록한 사람과의 코사인 유사도가 0.55 이상이면 이름을, 아니면 대화 중 생긴 미등록 화자 묶음(유사도 0.45 이상)에 따라 Speaker A, B로 표시한다. 두 기준값은 5.1.4절의 실험으로 정하였다. 농인용 안경 화면에는 화자의 방향(왼쪽·오른쪽 화살표)과 이름이 자막과 함께 표시된다.
+
+### 3.4 농인용 안경 ② 수어 사전
+
+수어 사전은 세 가지 공개 데이터로 만들었다(표 2). 모든 클립은 어깨 중심과 어깨너비를 기준으로 정규화한 키포인트(몸 33점, 양손 각 21점)와 얼굴 표정 채널로 저장된다. 미국수어는 ASL Citizen[24]에서 단어마다 후보 영상 최대 3개를 MediaPipe Holistic으로 추적하고, 어깨·손·얼굴이 모두 잡힌 프레임의 비율이 가장 높은 영상을 골랐다. 이 점수가 0.3 미만인 21개는 제외하였다. 표정은 FaceLandmarker의 블렌드셰이프 52개로 추출하였다. 한국수어는 AI-Hub 수어 영상[30]의 OpenPose 키포인트와 형태소 라벨을 변환하였고, 문장 영상에서는 형태소 구간을 잘라 단어 영상에 없는 수어를 보충하였다. 공유마당의 수어 영상[31]은 사전에 없는 단어만 골라 1080p 정면 영상을 Holistic과 FaceLandmarker로 추적해 변환하였다.
+
+**표 2.** 수어 사전 구성
+
+| 언어 | 출처 | 원 데이터 | 사용 클립 수 |
+|---|---|---|---|
+| ASL | ASL Citizen | 영상 83,399개, 2,731단어, 수어자 52명 | 2,710 |
+| KSL | AI-Hub 수어 영상 | 단어 3,000개, 문장 2,000개 | 3,022 (단어 2,771 + 문장 251) |
+| KSL | 공유마당 (CC BY) | 일상생활 3,701개, 전문용어 2,162개 | 3,152 (AI-Hub에 없는 단어) |
+
+한국수어 사전은 합계 6,174개이다.
+
+사전에 없는 단어는 다음과 같이 처리한다. 고유명사는 지문자로, 그 밖의 단어는 글자 카드로 보여 준다. 동의어 표(예: 질문 → 묻다, glad → HAPPY)로 사전 단어를 찾는다. ASL의 대명사 he, she, him, her는 옆을 가리키는 동작(IX)으로, this는 앞 아래를 가리키는 동작으로 표현하며[32], "It is hot"의 형식상 주어 it은 수어로 하지 않는다.
+
+### 3.5 농인용 안경 ③ 문장 비수지 표지
+
+문장 유형은 한국어의 경우 형태소 분석 결과(종결어미, 의문사, 부정어, 연결어미)로, 영어의 경우 규칙으로 판별한다. 판별 결과에 따라 표 3의 비수지 표지를 아바타 얼굴과 고개에 덧입힌다. 한국수어 표지는 국립국어원 『한국수어 문법』[15]을 따랐다. 미국수어는 Lifeprint 문법 자료[33]에 따라 시간어를 문장 앞으로, 의문사를 문장 끝으로 옮기고 관사와 be동사를 생략한다.
+
+**표 3.** 문장 유형별 비수지 표지
+
+| 문장 유형 | 한국수어 (KSL) | 미국수어 (ASL) |
+|---|---|---|
+| 평서 | 고개 끄덕임 | — |
+| 설명의문 (wh) | 눈썹 올림, 눈 크게 | 미간 찌푸림 + 고개 앞으로 (4수어 이상이면 마지막 두 수어에만) |
+| 판정의문 (예/아니오) | 눈썹 올림 + 턱 당김 | 눈썹 올림 + 고개 앞으로 |
+| 부정 | 고개 젓기, 손보다 0.4 s 먼저 시작 | 고개 젓기, 부정어부터 그 절 끝까지만 |
+| 조건 | 눈썹 올림 + 0.35 s 휴지 | 눈썹 올림 + 고개 뒤로 + 휴지 |
+| 명령 / 청유 / 감탄 | 동작 1.2배 / 고개 숙임 / 눈 크게·입 둥글게 | — |
+
+표지의 적용 범위도 규칙으로 정하였다. 예를 들어 "We are not meeting today"는 TODAY WE NOT MEETING으로 바뀌고, 고개 젓기는 부정어 NOT부터 절 끝까지인 NOT MEETING에만 얹힌다(그림 4(b)). 의문 표정이 화난 얼굴로 보이는 문제[8]를 피하기 위해 ASL 의문사 미간 찌푸림은 약하게 하고, 수어가 4개 이상인 긴 의문문에서는 마지막 두 수어에만 적용한다. 그림 3는 렌더러가 그리는 주요 비수지 채널이고, 그림 4은 실제 문장이 수어로 재생되는 모습이다.
+
+![그림 3](figures/fig2_nmm_channels.png)
+
+**그림 3.** SVG 렌더러의 비수지 채널 예시. 각 채널은 얼굴의 한 부분만 움직이며, 의미가 있을 때만 나타난다.
+
+![그림 4](figures/fig3_sentences.png)
+
+**그림 4.** 문장 유형에 따른 수어 재생 예시(각 수어 구간의 가운데 프레임). (a) 의문사 미간 찌푸림, (b) 부정어 NOT부터 고개 젓기(머리 옆 파란 호), (c) 한국수어 설명의문의 눈썹 올림.
+
+### 3.6 농인용 안경 ④ 강도(강조) 표현과 렌더러
+
+강도 k는 두 가지 단서에서 추정한다. 첫째, 텍스트의 정도 부사이다. '엄청, 너무, 진짜, very, really' 등은 바로 다음 수어에 k=1.35를, '조금, 약간, a little' 등은 k=0.7을 적용하며, 겹쳐 쓰면 곱한다(범위 0.6~1.7). ASL에서 VERY가 강조 표현이 아니라는 근거[10]에 따라 정도 부사 자체는 수어로 하지 않는다. 둘째, 목소리 운율이다. 단어별 소리 크기(90번째 백분위수), 음높이(F0 중앙값, 반음), 늘여 말한 정도(글자당 초)를 같은 문장 안에서 중앙값과 MAD로 표준화해 비교한다. 이때 문장이 끝으로 갈수록 소리가 작아지는 추세 때문에 첫 단어가 늘 강조로 잡히는 문제가 있어, Theil–Sen 기울기[34]로 이 추세를 먼저 뺀다. 문장 끝 단어의 길어짐은 제외하고, 단어가 4개 이상일 때만 계산하며, 수어를 키우는 방향으로만 쓴다.
+
+수어 동작은 Move-Hold 모델[35]에 따라 '시작 멈춤 → 이동 → 끝 멈춤'으로 나누어 바꾼다. 손목 속도와 높이로 손을 든 구간을 찾고, 그 앞 40%와 뒤 40%에서 가장 느린 프레임을 각각 시작 멈춤과 끝 멈춤으로 정한다. ASL에서 강조할 때는 Aonuki[9]의 측정에 따라 두 멈춤을 최대 0.22 s씩 늘이고, 두 멈춤 사이의 경로를 키우며, 이동 구간은 30% 길게(빨라지지 않게) 한다. 얼굴은 손이 출발할 때 입을 열고 미간을 찌푸리며 고개를 기울인다[10]. 약화할 때는 경로를 줄이고 OO 입 모양을 쓴다. 한국수어는 문법서[15]에 따라 동작 크기와 길이를 키우고 양쪽 볼을 부풀리며, ASL의 멈춤 결과는 적용하지 않는다. 문장 마지막 수어는 끝 멈춤을 0.30 s 늘이고 손을 내리는 동작을 1.4배 느리게 한다[36]. 그림 5는 ASL 수어 HOT에 세 강도를 적용한 결과이다.
+
+![그림 5](figures/fig4_intensity.png)
+
+**그림 5.** 강도에 따른 ASL 수어 HOT의 변화. (a) 강조할수록 시작·끝 멈춤(평평한 구간)이 길어지고 전체 길이가 1.27 s → 1.49 s → 2.12 s로 늘어난다. (b) 약화는 OO 입 모양, 강조는 이동 시작과 함께 입이 열린다.
+
+아바타는 자체 SVG 선화 렌더러로 그리며, 농인의 시선이 얼굴에 머문다는 근거[11]에 따라 얼굴을 1.45배 확대하였다. 렌더링 시간은 프레임당 8.6 ms이다.
+
+### 3.7 청인용 안경: 수어 인식
+
+청인용 안경은 농인이 한 수어를 글자로 보여 준다. 이를 위해 고립 수어(단어 하나씩) 인식기를 만들었다. 현재 인식기는 대규모 공개 데이터가 있는 미국수어로 학습하였고, 한국수어 인식기는 AI-Hub 데이터로 학습 중이다(7장). ASL Citizen[24]에서 단어 100, 300, 500개(작은 세트가 큰 세트에 포함)의 영상 3,082개, 9,169개, 15,289개를 MediaPipe Holistic으로 추적하였다. 공식 분할을 그대로 써서 test 수어자 11명은 학습에 나오지 않는다. 입력은 15 fps의 프레임마다 어깨 중점과 어깨너비로 정규화한 상체 점 19개, 두 손의 위치와 모양(손목 기준, 손 크기로 나눔), 움직임(프레임 간 변화)이며, 비교 실험에서는 얼굴 블렌드셰이프 52개와 고개 각도를 더하였다. 왼손잡이 수어자는 좌우를 뒤집어 주로 쓰는 손이 항상 같은 채널에 오게 하였다. 모델은 64프레임으로 다시 샘플링한 입력을 4층 Transformer 인코더[37](d=256)와 평균 풀링으로 분류하며, 회전·크기·이동·속도 변화와 손 지우기로 증강하였다. 검증 정확도가 가장 높은 체크포인트를 test에서 한 번만 평가하였다.
+
+대화 중에는 수어의 시작과 끝을 스스로 찾아야 한다. ASL Citizen 영상의 98%는 첫 프레임과 마지막 프레임에 손이 보이지 않았으므로, 손이 보이고 손목이 어깨선에서 어깨너비 1.3배보다 위에 있으면 수어가 시작된 것으로, 그런 손이 0.5 s 동안 없으면 끝난 것으로 보았다. 5프레임보다 짧거나 1순위 확률이 0.2보다 낮은 결과는 표시하지 않는다. 모델은 ONNX로 바꿔 CPU에서 수어 하나당 6 ms에 분류한다. 청인이 머리에 쓴 카메라는 흔들리므로, 어깨 기준 정규화를 영상 전체가 아니라 프레임마다 하는 선택 기능도 만들었다. 이 기능은 머리 흔들림이 만든 입력 오차를 어깨너비 0.047에서 0.015로 줄였다. 청인용 안경의 카메라 받침은 마주 선 상대의 상체를 향하도록 10° 아래로 기울였다.
+
+## 4. 실험 방법
+
+설계 결정을 검증하기 위해 표 4의 실험을 두 안경의 기능별로 나누어 수행하였다. 모든 음성 실험은 같은 문장, 같은 소음 구간, 같은 SNR을 모든 조건에 똑같이 적용하였고, 부분집합은 고정된 난수 시드로 뽑았다. 음량은 −20 dBFS로 맞추었고, SNR은 음성 활성 구간의 RMS를 기준으로 계산하였다. 한국어는 문자 오류율(CER, 띄어쓰기·문장부호 제거), 영어는 단어 오류율(WER)로 평가하였고, 모든 오류율에는 말뭉치 단위 95% 부트스트랩 신뢰구간을 붙였다. 속도는 실시간 계수(RTF, 처리 시간 ÷ 음성 길이)로 나타냈다.
+
+**표 4.** 실험 구성
+
+| 실험 | 목적 | 데이터 (n) | 조건 |
+|---|---|---|---|
+| **농인용 안경 (음성 → 자막·수어)** |   |   |   |
+| E1 | STT 엔진 비교 | Zeroth[38] (20, 40), FLEURS[39] ko/en (40), LibriSpeech[40] (40) | 엔진 × 소음(DEMAND[41] 회의실·카페) × SNR(깨끗함, 10, 5, 0 dB) |
+| E2 | 소음 제거 효과 | Zeroth, FLEURS (40) | 없음 / GTCRN[42] / DPDFNet2[43] / 제거음 30%·60% + 원음 혼합 |
+| E3 | 겹친 발화 | Zeroth, FLEURS (각 40쌍) | 겹침 0·25·50·100%, SIR 0 dB, 5개 시스템 |
+| E4 | 실시간 지연 | 실제 마이크 발화 (26) | SenseVoice, 한국어 8 + 영어 18 발화 |
+| E5 | 사전 커버리지 | 테스트 문장 KSL 8, ASL 8 | 수어로 표현된 토큰 비율 |
+| E6 | 한국어 억양 영어 | TTS 음성 + 발표자 음성 | SenseVoice vs Whisper small.en (정성) |
+| E7 | 목소리 화자 인식 | Zeroth (10명), LibriSpeech (40명), 화자당 8발화 | CAM++ vs WeSpeaker[44], 질의 2 s / 4 s / 전체, 회의 시뮬레이션 |
+| **청인용 안경 (수어 → 텍스트)** |   |   |   |
+| E8 | 수어 인식 | ASL Citizen test (1,231 / 3,654 / 6,085) | 단어 100 / 300 / 500개 × 얼굴 채널 유무 |
+| E9 | 실시간 분할 | E8 test 영상 (600) | 프레임 단위 입력, 수어 사이 휴지 |
+| E10 | 안경 카메라 시점 | E8 test 영상 (600) | 저해상도, 거리, 머리 흔들림, 옆 각도 15°·30° |
+
+E3에서는 서로 다른 화자의 두 발화를 정해진 비율만큼 겹쳐 같은 크기로 섞었다. 비교한 시스템은 (1) 분리 없이 한 줄 자막(none), (2) 쉼을 기준으로 턴을 나누는 방식(vad), (3) LibriMix[45]로 학습된 Conv-TasNet[46, 47]으로 항상 두 화자를 분리하는 방식, (4) pyannote segmentation-3.0[48]이 겹침 확률 0.3 이상을 감지한 턴만 분리하는 방식(gated), (5) 두 발화를 따로 인식한 상한(oracle)이다. 지표는 화자별 자막의 최소 순열 CER(cpCER)이다. 단, vad와 gated에서 턴을 화자에게 배정할 때는 정답 라벨을 사용하였다. 실제 시스템에서는 이 배정을 카메라와 목소리 화자 판정이 맡는다고 가정한 것이다.
+
+E7에서는 화자마다 전체 길이 발화 하나를 등록하고, 나머지 발화를 2 s, 4 s, 전체 길이로 잘라 동일 오류율(EER)과 등록자 중 1순위 정답률을 쟀다. 회의 시뮬레이션에서는 Zeroth 10명 중 3명만 등록하고 1.5~4 s 발화 70개를 차례로 넣었다. E8~E10의 수어 인식 정확도에는 95% Wilson 신뢰구간[49]을 붙였다. E10은 청인이 쓴 안경의 카메라로 농인을 찍는 상황을 처음 보는 수어자의 영상으로 재현한 시뮬레이션이다. 영상을 320 px 너비와 JPEG 품질 40으로 낮추거나(ESP32-S3 카메라 전송), 수어자를 화면 안에서 0.6배로 줄인 뒤(약 1.5 m 거리) 같은 설정으로 다시 추적하였다. 머리 흔들림은 키포인트에 느린 회전(표준편차 2°), 이동(화면의 2%), 확대(3%)를 프레임마다 더해 만들었고, 옆 각도는 3차원 키포인트를 몸의 세로축으로 돌려 만들었다.
+
+## 5. 결과
+
+### 5.1 농인용 안경: 음성 → 자막·수어
+
+#### 5.1.1 음성 인식 엔진 비교 (E1, E6)
+
+한국어(Zeroth, n=20)에서 SenseVoice는 모든 조건에서 가장 낮은 CER을 보였다(그림 6, 표 5). 깨끗한 음성에서 1.9%로 Whisper small(11.3%)보다 낮았고, 회의 소음 0 dB에서는 22.4%로 Whisper small의 47.9%의 절반 이하였다. 처리 속도도 RTF 0.064로 Whisper small(깨끗한 음성 0.40, 0 dB 0.87)보다 약 6배 이상 빨랐다. 스트리밍 모델인 Zipformer는 깨끗한 음성에서도 CER 81.7%로 실용 수준에 이르지 못하였다. 표본을 40개로 늘린 측정에서도 SenseVoice의 CER은 Zeroth 깨끗함 1.9%, 회의 5 dB 8.7%, 회의 0 dB 23.4%, FLEURS 깨끗함 8.1%, 회의 0 dB 18.1%로 비슷한 경향을 보였다.
+
+**표 5.** 한국어 STT 비교 (Zeroth, n=20, CER %, [95% 신뢰구간])
+
+| 엔진 | 깨끗함 | 회의 0 dB | 카페 0 dB | RTF |
+|---|---|---|---|---|
+| SenseVoice-Small | **1.9** [0.9, 3.1] | **22.4** [17.5, 28.8] | **27.8** [20.0, 37.1] | **0.064** |
+| Whisper small | 11.3 [6.9, 16.9] | 47.9 [40.2, 56.7] | 58.4 [47.9, 70.8] | 0.40–0.87 |
+| Zipformer (스트리밍) | 81.7 [69.5, 91.3] | 87.8 [79.6, 94.0] | 95.8 [91.1, 98.9] | 0.20 |
+
+![그림 6](figures/fig5_stt_ko.png)
+
+**그림 6.** 한국어 STT 엔진 비교(Zeroth, n=20). (a)(b) 소음 종류와 SNR에 따른 CER(오차 막대: 95% 신뢰구간), (c) 회의 0 dB의 정확도와 속도.
+
+영어(n=40, 회의 소음)에서는 깨끗한 음성일 때 Whisper small.en이 가장 정확했지만(FLEURS-en WER 5.9%), 소음 0 dB에서는 SenseVoice가 가장 정확했다(FLEURS-en 29.3% vs 43.5%, LibriSpeech 15.7% vs 25.6%)(그림 7). 그러나 E6에서 한국어 억양으로 읽은 영어를 넣었을 때 SenseVoice는 아무것도 인식하지 못했고('.'만 출력), Whisper small.en은 거의 정확하게 인식했다. 미국 영어 음성은 두 엔진 모두 정확했다. 실제 발표자(한국어 화자)의 영어는 SenseVoice가 대체로 정확했다.
+
+![그림 7](figures/fig6_stt_en.png)
+
+**그림 7.** 영어 STT 엔진 비교(n=40, 회의 소음). 오차 막대는 95% 신뢰구간.
+
+#### 5.1.2 소음 제거 (E2)
+
+소음 제거기를 STT 앞에 붙이면 오히려 오류가 늘었다(그림 8). SenseVoice의 CER은 Zeroth 회의 0 dB에서 23.4%에서 GTCRN 적용 시 48.0%, DPDFNet2 적용 시 44.3%로 높아졌고, 카페 0 dB에서도 26.7%에서 48.3%와 46.3%로 높아졌다. FLEURS 회의 0 dB에서도 18.1%가 30.9%로 늘었다. 깨끗한 음성에서는 거의 차이가 없었다(Zeroth 1.9% → GTCRN 2.0%). 제거된 음성 30%와 원음 70%를 섞으면 오류 증가는 사라졌지만, 제거하지 않은 경우보다 뚜렷이 나아지지도 않았다(예: Zeroth 회의 0 dB 23.4% → 24.6~24.9%). 소음 제거에 드는 추가 RTF는 GTCRN 0.12, DPDFNet2 0.32였다.
+
+![그림 8](figures/fig7_denoise.png)
+
+**그림 8.** 소음 제거 방식에 따른 SenseVoice의 CER(0 dB, n=40, 오차 막대: 95% 신뢰구간).
+
+#### 5.1.3 겹친 발화 (E3)
+
+분리하지 않고 한 줄로 인식하면 화자별 cpCER이 59~86%로 매우 높았다(표 6, 그림 9). 겹침이 없는 경우(0%)에도 85.6%인 이유는 두 사람의 말이 한 사람의 자막으로 합쳐지기 때문이다. 쉼 기준 턴 분할(vad)은 겹침이 없을 때 6.0%로 좋았지만, 겹침이 25%만 되어도 52.0%로 급격히 나빠졌다. 항상 분리하는 Conv-TasNet은 겹침 비율과 관계없이 23~29%를 유지했지만, 겹침이 없을 때도 29.4%로 손해를 보았다. 겹칠 때만 분리하는 gated 방식은 겹침이 없을 때 7.0%, 겹칠 때 23~27%로 두 방식의 장점을 모두 얻었다. 겹침 감지는 50% 겹침에서 F1 0.81(Zeroth)과 0.82(FLEURS)였고, 잘못 감지한 시간은 분당 2.6~2.7 s였다. 분리에 드는 RTF는 Conv-TasNet 약 0.50, gated 0.02~0.41이었다.
+
+**표 6.** 겹친 발화의 화자별 cpCER (%, SIR 0 dB, n=40쌍)
+
+| 데이터 | 시스템 | 겹침 0% | 25% | 50% | 100% |
+|---|---|---|---|---|---|
+| Zeroth | 분리 없음 | 85.6 | 81.2 | 74.9 | 59.2 |
+|   | 쉼 기준 턴 분할 | **6.0** | 52.0 | 55.1 | 58.4 |
+|   | Conv-TasNet 항상 분리 | 29.4 | 26.6 | 28.4 | **22.8** |
+|   | gated (겹칠 때만 분리) | 7.0 | **23.4** | **24.0** | 26.8 |
+|   | 따로 녹음 (상한) | 3.0 |   |   |   |
+| FLEURS | 분리 없음 | 86.2 | 81.7 | 74.6 | 62.2 |
+|   | 쉼 기준 턴 분할 | **18.5** | 39.0 | 48.8 | 60.6 |
+|   | Conv-TasNet 항상 분리 | 29.2 | 26.2 | 22.4 | 23.4 |
+|   | gated (겹칠 때만 분리) | 18.9 | **22.8** | **21.2** | **21.7** |
+|   | 따로 녹음 (상한) | 9.9 |   |   |   |
+
+vad와 gated의 턴→화자 배정에는 정답 라벨을 사용하였다.
+
+![그림 9](figures/fig8_overlap.png)
+
+**그림 9.** 겹침 비율에 따른 화자별 cpCER. 점선은 두 발화를 따로 인식한 상한이다.
+
+#### 5.1.4 목소리 화자 인식 (E7)
+
+CAM++는 2 s 질의에서도 EER 1.4%(Zeroth, LibriSpeech)와 1순위 정답률 98.9~100%를 보였고, 전체 길이 질의에서는 EER 0.0~0.4%였다. WeSpeaker ResNet34는 2 s 질의에서 EER 8.6~11.4%, 1순위 정답률 80.4~81.4%로 짧은 발화에서 크게 떨어졌다. 회의 시뮬레이션에서 등록 기준값 0.55, 미등록 묶음 기준값 0.45를 쓰면 등록자 정답률 0.90, 미등록자를 다른 사람의 이름으로 잘못 부른 비율 0.00, 미등록 묶음의 순도 1.00이었고, 실제 미등록자 7명이 묶음 8개로 나뉘었다. 기준값을 0.40으로 낮추면 미등록자의 61%가 등록자의 이름으로 잘못 표시되었다. 임베딩 계산은 발화 하나당 약 0.3 s였으며 STT와 동시에 진행된다.
+
+#### 5.1.5 실시간 지연 (E4)
+
+실제 마이크 발화 26개(SenseVoice)에서 발화가 끝난 뒤 자막이 나타나기까지의 시간은 중앙값 0.39 s(범위 0.19~0.77 s)였고, STT의 RTF 중앙값은 0.17이었다(그림 10). 수어가 시작되기까지의 시간은 수어가 생성된 24개 발화에서 중앙값 0.55 s였다. 두 발화는 2.10 s와 9.74 s로 길었는데, 앞 문장의 수어가 아직 재생 중이어서 대기열에서 기다린 경우이다. 같은 날 Whisper small.en의 자막 지연은 7~10 s였으나, 이때는 다른 추출 작업이 CPU 3코어를 쓰고 있어 공정한 비교가 아니므로 결과에서 제외하였다.
+
+![그림 10](figures/fig9_latency.png)
+
+**그림 10.** 실제 발화의 지연(SenseVoice, Intel i7-7820HQ CPU). 세로 막대는 중앙값이다.
+
+#### 5.1.6 사전 커버리지와 강도 기능 (E5)
+
+한국수어 테스트 문장 8개는 처음에 19개 토큰 중 5개만 수어로 표현되었으나, 동의어 처리와 문장 표현 조정 후 26개 토큰이 모두 수어로 표현되었다. '회의, 보고서, 점심, 준비, 같이, 정말'은 AI-Hub 데이터에 없었고, 이 중 회의·보고서·준비·정말·같이는 공유마당 데이터를 추가해 확보하였다. 미국수어 테스트 문장 8개는 32개 토큰이 모두 수어로 표현되었다. 강도 기능은 단위 테스트로 확인하였다. ASL 수어 HOT의 재생 길이는 약화 1.27 s, 보통 1.49 s, 강조 2.12 s였다(그림 5). 목소리 강조 추정은 한 단어만 4배 크게 만든 합성 음성에서 그 단어만 강조로 잡았고, 단어마다 2 dB씩 작아지는 하강 추세만 있는 음성에서는 어떤 단어도 강조로 잡지 않았다.
+
+### 5.2 청인용 안경: 수어 → 텍스트 (E8~E10)
+
+처음 보는 수어자 11명에 대한 test 1순위 정확도는 얼굴 채널을 뺀 모델에서 100단어 84.2%[82.0, 86.1], 300단어 82.4%[81.1, 83.6], 500단어 80.8%[79.8, 81.8]였고, 5순위 정확도는 94.0~95.9%였다(그림 11(a)). 어휘를 5배 늘려도 1순위 정확도는 3.4%p만 떨어졌다. 얼굴 블렌드셰이프를 더한 모델은 검증 세트에서는 차이가 0.0~1.1%p였지만 test에서는 4.8~6.6%p 낮았다(500단어 74.2%). 학습 시간은 Colab GPU에서 2~10분이었다. 500단어 모델로 test 영상 600개를 실시간처럼 넣었을 때(E9), 영상 전체를 한 번에 분류한 78.8%와 비슷한 79.0%가 정답이었고, 표시된 결과 중 84.5%가 정답이었으며, 6.5%는 결과가 나오지 않았고 2.3%는 결과가 두 개 이상 나왔다.
+
+안경 카메라 시점 시뮬레이션(E10)에서 원본의 1순위 정확도는 82.3%였다(그림 11(b)). 320 px 저해상도와 0.6배 거리는 각각 2.2%p만 낮추었고, 둘을 합쳐도 75.3%였다. 반면 머리 흔들림은 67.5%(−14.8%p), 옆 15°는 50.0%(−32.3%p), 옆 30°는 13.2%로 크게 떨어졌다. 저해상도, 거리, 흔들림을 모두 합친 현실적인 최악 조건은 42.2%였다. 손이 검출된 프레임의 비율은 모든 조건에서 42~45%로 거의 같았다.
+
+![그림 11](figures/fig10_recog.png)
+
+**그림 11.** 수어 인식 정확도(처음 보는 수어자). (a) 어휘 수와 얼굴 채널에 따른 1순위(실선, 오차 막대: 95% Wilson 구간)와 5순위(점선) 정확도, (b) 청인 안경 카메라 시점을 재현한 조건별 1순위 정확도(500단어, 얼굴 제외 모델).
+
+## 6. 논의
+
+### 6.1 결과의 해석
+
+본 시스템의 핵심은 두 사람이 각자 자기가 이해하는 형태로 상대의 말을 받는다는 점이다. 농인은 청인의 말을 자막과 수어로, 청인은 농인의 수어를 글자로 받는다. 두 사람 모두 상대의 얼굴을 보면서 화면을 읽을 수 있도록, 상이 대화 거리(1.5 m)에 맺히는 하프 미러 안경을 썼다. 또 계산을 노트북 한 대에 모으고 안경은 표시와 촬영만 하게 나누었기 때문에, 안경에는 저가의 ESP32-S3만 있으면 된다. 아래의 실험 결과는 각 안경의 기능이 이 구조 안에서 실시간으로 쓸 만한지를 보여 준다.
+
+SenseVoice는 한국어에서 정확도와 속도가 모두 가장 좋았다. RTF 0.06은 같은 CPU에서 다른 작업(화자 추적, 렌더링)을 함께 돌릴 여유가 크다는 뜻이고, 이는 향후 안경형 기기처럼 전력이 제한된 환경에 유리하다. 반면 영어 엔진은 원어민 벤치마크만으로 고를 수 없었다. 소음 조건에서는 SenseVoice가 더 정확했지만 한국어 억양 영어를 인식하지 못했으므로, 사용자 환경의 억양까지 고려해 Whisper small.en을 영어 기본값으로 정하였다.
+
+소음 제거기가 STT를 오히려 나쁘게 만든 것은 직관과 다른 결과이다. 소음 제거 과정에서 생기는 음성 왜곡이 인식기에 낯선 입력이 되고, 최신 STT는 대규모 데이터로 학습되어 이미 소음에 어느 정도 강하기 때문으로 추정된다. 원음을 섞으면 손해가 사라진다는 결과는 이 추정과 맞지만, 원인을 확정하려면 추가 실험이 필요하다. 실용적으로는 소음 제거를 쓰지 않는 것이 계산량과 정확도 모두에서 낫다.
+
+겹친 발화 실험은 인터뷰에서 나온 요구(여러 사람이 동시에 말할 때의 실패)에 직접 답한다. 항상 분리하면 겹침이 없는 대부분의 시간에 손해를 보고, 분리하지 않으면 겹칠 때 실패한다. 겹침을 감지했을 때만 분리하는 gated 방식은 두 상황 모두에서 낮은 오류를 보였고 평균 계산량도 적어 농인용 안경에 적합하다. 인터뷰의 또 다른 요구였던 화자 표시에 대해서는, 2 s의 짧은 발화로도 CAM++가 화자를 거의 틀리지 않았고, 기준값을 보수적으로 정하면 모르는 사람을 다른 사람의 이름으로 부르는 오류를 없앨 수 있었다. 회의에서는 낯선 사람을 아는 사람으로 잘못 표시하는 것이 묶음이 하나 더 생기는 것보다 해롭다고 보아 이 기준값을 택하였다.
+
+수어 인식에서 얼굴 채널을 빼면 처음 보는 수어자에게 더 정확했다. 검증 세트에서는 차이가 거의 없었으므로, 얼굴 블렌드셰이프가 학습 수어자 개개인의 표정 습관을 외우게 만든 것으로 추정된다. 이는 비수지 표현이 중요하다는 2장의 연구와 모순되는 것이 아니라, 고립 단어 인식에서는 손의 정보가 대부분을 결정하고 표정 특징은 수어자가 52명뿐인 데이터에서 일반화되기 어렵다는 뜻으로 해석된다. 안경 카메라 시뮬레이션은 설계 방향을 알려 준다. 해상도와 거리는 거의 문제가 되지 않았으므로 저가의 ESP32-S3 카메라로도 충분하지만, 각도와 흔들림이 정확도를 크게 낮추었다. 농인 본인의 1인칭 카메라를 쓰는 SignGlass[1]도 머리 흔들림을 다루는 모듈을 따로 두었다는 점에서, 흔들림은 머리에 쓴 카메라로 수어를 인식할 때 공통된 문제로 보인다. 손 검출 비율이 그대로였으므로, 손을 놓친 것이 아니라 좌표가 학습 때와 달라진 것이 원인이다. 따라서 청인용 안경을 쓴 사람은 농인을 정면으로 보아야 하고, 카메라는 상대를 향하도록 약간 아래로 기울이며, 프레임마다 어깨를 기준으로 좌표를 맞추는 보정이 필요하다. 이처럼 시뮬레이션 결과는 청인용 안경의 카메라를 어떻게 달아야 하는지에 대한 설계 근거가 되었다. 또 인식 결과를 농인용 안경에도 보여 주므로, 인식이 틀렸을 때 농인이 바로 알고 다시 수어할 수 있다.
+
+### 6.2 한계
+
+- ① **안경 하드웨어의 착용 시험을 아직 하지 않았다.** 광학 값은 얇은 렌즈 근사이며, 부품 출력·조립, 펌웨어의 실제 동작, 밝기·무게·초점, 두 사람이 안경을 쓰고 실제로 대화하는 시험은 진행 중이다.
+
+- ② **사용자 평가가 없다.** 농인과 청인이 이 시스템으로 대화했을 때의 이해도와 편의성, 아바타의 비수지·강도 표현의 효과는 아직 검증하지 않았으며, 사람 대상 평가는 IRB 승인 후 진행해야 한다.
+
+- ③ **청인용 안경의 수어 인식은 미국수어 고립 단어만 다룬다.** 한국수어 인식은 학습 중이고, 문장 속 연속 수어와 비수지 문법은 인식하지 않는다. 신뢰구간은 영상을 독립으로 보고 계산했지만 test 수어자는 11명뿐이다.
+
+- ④ **안경 카메라 실험은 시뮬레이션이다.** 특히 옆 각도는 MediaPipe의 거친 깊이값으로 키포인트를 돌린 것이라 손이 가려지는 변화가 반영되지 않아 실제보다 낙관적일 수 있다. 프레임별 보정 기능을 적용한 모델의 재평가도 아직 하지 않았다.
+
+- ⑤ **문법 규칙은 문헌에 근거하며 농인 모어 화자의 검토를 받지 않았다.** 특히 한국수어 강도 표현의 근거는 문법서의 짧은 서술뿐이고, 강도 멈춤 길이(0.22 s)와 이동 증가율(30%)은 추정값이다. 근거 논문들은 통계적 유의성만 제시했고, 효과 크기를 측정한 연구[9]도 수어자 1명이다.
+
+- ⑥ **음성 실험의 표본이 작고 일부 가정이 있다.** STT 표본은 조건당 20~40개로 신뢰구간이 넓고, 억양 비교는 TTS 기반의 정성 결과이다. 겹침 실험의 화자 배정에는 정답 라벨을 썼다.
+
+- ⑦ **사전이 여러 출처의 수어자를 섞어 쓴다.** 수어자마다 스타일이 달라 문장 안에서 동작이 고르지 않을 수 있다. 또한 ASL Citizen은 연구용(재배포 금지), AI-Hub는 승인 조건 내 사용, 공유마당은 CC BY 조건으로 사용하였다.
+
+## 7. 결론 및 향후 연구
+
+본 연구는 농인과 청인이 서로 다른 기능의 안경을 쓰고 대화하는 양방향 소통 시스템을 개발하였다. 농인용 안경은 청인의 말을 화자별 자막과 한국수어·미국수어 아바타로 보여 주고, 청인용 안경은 카메라로 농인의 수어를 인식해 글자로 보여 주며, GPU 없는 노트북 한 대가 두 안경을 함께 다룬다. 농인용 안경의 기능은 같은 조건의 벤치마크로 결정하였다. STT 엔진(한국어 SenseVoice, 영어 Whisper small.en), 소음 처리(제거기 미사용), 겹친 발화 처리(겹칠 때만 분리), 목소리 화자 인식(CAM++)을 수치에 근거해 골랐고, 실제 발화에서 자막은 0.39 s, 수어는 0.55 s(중앙값) 만에 시작되었다. 수어 아바타에는 수어 언어학의 측정 결과를 비수지 표지와 강도 표현 규칙으로 옮겨 담았다. 청인용 안경의 수어 인식은 처음 보는 수어자의 500단어에서 80.8%였고, 안경 카메라 시점 시뮬레이션으로 카메라의 방향과 흔들림 보정이 중요하다는 설계 근거를 얻었다. 두 안경이 함께 쓰는 디스플레이 모듈은 상이 대화 거리에 맺히도록 광학 계산에 근거해 설계하였다.
+
+향후에는 다음을 진행할 계획이다. 첫째, 두 안경을 출력·조립해 초점 거리와 화면·영상 전송 지연을 실측하고, 두 사람이 안경을 쓰고 대화하는 시험을 한다. 둘째, AI-Hub 데이터로 학습하고 공유마당의 다른 수어자로 평가하는 한국수어 인식을 완성해 청인용 안경에 넣는다. 셋째, 프레임별 보정과 흔들림 증강을 적용한 인식 모델을 다시 평가하고, 실제 안경 카메라 영상으로 검증한다. 넷째, 착용자 본인의 목소리 제외, 회의 결정 사항 요약, 한국어·영어 자동 전환을 추가한다. 마지막으로 IRB 승인 후 농인과 청인이 함께 참여하는 사용자 평가로 대화의 이해도와 안경의 사용성을 검증할 것이다.
+
+## 참고문헌
+
+[1] Yongxiang Cai, Taiting Lu, Zhenghao Li, Hao Zhou, Kenneth DeHaan, Xuhai Xu, Mahanth Gowda, Yincheng Jin, "SignGlass: First-person view comprehensive and generalizable ASL translation using wearable glass," Proceedings of the 38th Annual ACM Symposium on User Interface Software and Technology (UIST), pp. 1–17, 2025.
+
+[2] 김나현, 윤준호, 한 달 800건 넘게 수어 통역도… 격무에 이직 빈번 농인만 속앓이, 세계일보, 2023, https://www.segye.com/newsView/20230530514742, 2026년 11월 인용.
+
+[3] 보건복지부 장애인정책과, 2024년 등록장애인 263만 1천 명, 전체 인구 대비 5.1%(보도자료), 보건복지부, 2025, https://www.mohw.go.kr/board.es?mid=a10503010100&bid=0027&act=view&list_no=1485363, 2026년 11월 인용.
+
+[4] 한국장애인고용공단, 2024년 하반기 장애인경제활동실태조사 결과 발표(보도자료), 한국장애인고용공단, 2025, https://www.kead.or.kr/bbs/bodo/bbsView.do?bbsCnId=206203&menuId=MENU0893, 2026년 11월 인용.
+
+[5] 임소현, 용윤신, 취업자 증가폭 4개월만에 10만명 아래로…실업자도 증가 전환(통계청 「2024년 10월 고용동향」 보도), 뉴시스, 2024, https://www.newsis.com/view/NISX20241113_0002956764, 2026년 11월 인용.
+
+[6] 대한민국, 한국수화언어법(법률 제13978호, 2016년 제정), 국가법령정보센터, https://www.law.go.kr/법령/한국수화언어법, 2026년 11월 인용.
+
+[7] <mark>Hernisa Kacorri, Matt Huenerfauth, "Implementation and evaluation of animation controls sufficient for conveying ASL facial expressions," Proceedings of the 16th International ACM SIGACCESS Conference on Computers & Accessibility (ASSETS), pp. 261–262, 2014.</mark>
+
+[8] Matt Huenerfauth, Pengfei Lu, Andrew Rosenberg, "Evaluating importance of facial expression in American Sign Language and Pidgin Signed English animations," Proceedings of the 13th International ACM SIGACCESS Conference on Computers and Accessibility (ASSETS), pp. 99–106, 2011.
+
+[9] Yurika Aonuki, "Adjective intensification in American Sign Language," Proceedings of the 2019 Annual Conference of the Canadian Linguistic Association, 2019.
+
+[10] Ronnie B. Wilbur, Evie Malaia, Robin A. Shay, "Degree modification and intensification in American Sign Language adjectives," Logic, Language and Meaning (Lecture Notes in Computer Science), 7218, pp. 92–101, 2012.
+
+[11] Karen Emmorey, Robin Thompson, Rachael Colvin, "Eye gaze during comprehension of American Sign Language by native and beginning signers," Journal of Deaf Studies and Deaf Education, 14, 2, pp. 237–243, 2009.
+
+[12] Laura J. Muir, Iain E. G. Richardson, "Perception of sign language and its application to visual communications for deaf people," Journal of Deaf Studies and Deaf Education, 10, 4, pp. 390–401, 2005.
+
+[13] Michael Kipp, Quan Nguyen, Alexis Heloir, Silke Matthes, "Assessing the deaf user perspective on sign language avatars," Proceedings of the 13th International ACM SIGACCESS Conference on Computers and Accessibility (ASSETS), pp. 107–114, 2011.
+
+[14] Vivien C. Tartter, Kenneth C. Knowlton, "Perception of sign language from an array of 27 moving spots," Nature, 289, pp. 676–678, 1981.
+
+[15] 국립국어원, 한국수어 문법, pp. 55, 124, 207, 211, 국립국어원, 2021.
+
+[16] 원성옥 외, 한국수어 문법 기초 연구, 국립국어원, 2018.
+
+[17] Alec Radford, Jong Wook Kim, Tao Xu, Greg Brockman, Christine McLeavey, Ilya Sutskever, "Robust speech recognition via large-scale weak supervision," Proceedings of the 40th International Conference on Machine Learning (ICML), PMLR 202, pp. 28492–28518, 2023.
+
+[18] Keyu An et al. (FunAudioLLM Team), "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
+
+[19] Yi-Hao Peng, Ming-Wei Hsi, Paul Taele, Ting-Yu Lin, Po-En Lai, Leon Hsu, Tzu-chuan Chen, Te-Yen Wu, Yu-An Chen, Hsien-Hui Tang, Mike Y. Chen, "SpeechBubbles: Enhancing captioning experiences for deaf and hard-of-hearing people in group conversations," Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems, pp. 1–10, 2018.
+
+[20] Alex Olwal, Kevin Balke, Dmitrii Votintcev, Thad Starner, Paula Conn, Bonnie Chinh, Benoit Corda, "Wearable Subtitles: Augmenting spoken communication with lightweight eyewear for all-day captioning," Proceedings of the 33rd Annual ACM Symposium on User Interface Software and Technology (UIST), pp. 1108–1120, 2020.
+
+[21] Speech Technology, XRAI Glass provides captions for conversations, Information Today, 2022, https://www.speechtechmag.com/Articles/News/Speech-Technology-News/XRAI-Glass-Provides-Captions-for-Conversations-154208.aspx, 2026년 11월 인용.
+
+[22] 김성휘, 뮤지컬 보며 썼더니 실시간 자막이…CES에 뜬 '착한 스마트 안경', 머니투데이 유니콘팩토리, 2025, https://www.unicornfactory.co.kr/article/2025011009403162220, 2026년 11월 인용.
+
+[23] Yunqi Guo, Jinghao Zhao, Boyan Ding, Congkai Tan, Weichong Ling, Zhaowei Tan, Jennifer Miyaki, Hongzhe Du, Songwu Lu, "Sign-to-911: Emergency call service for sign language users with assistive AR glasses," Proceedings of the 29th Annual International Conference on Mobile Computing and Networking (MobiCom), pp. 1–15, 2023.
+
+[24] Aashaka Desai, Lauren Berger, Fyodor O. Minakov, Vanessa Milan, Chinmay Singh, Kriston Pumphrey, Richard E. Ladner, Hal Daumé III, Alex X. Lu, Naomi Caselli, Danielle Bragg, "ASL Citizen: A community-sourced dataset for advancing isolated sign language recognition," Advances in Neural Information Processing Systems 36 (NeurIPS) Datasets and Benchmarks Track, 2023.
+
+[25] SYSTRAN, faster-whisper, https://github.com/SYSTRAN/faster-whisper, 2026년 11월 인용.
+
+[26] k2-fsa, sherpa-onnx, https://github.com/k2-fsa/sherpa-onnx, 2026년 11월 인용.
+
+[27] Camillo Lugaresi, Jiuqiang Tang, Hadon Nash, Chris McClanahan, Esha Uboweja, Michael Hays, Fan Zhang, Chuo-Ling Chang, Ming Guang Yong, Juhyun Lee, Wan-Teh Chang, Wei Hua, Manfred Georg, Matthias Grundmann, "MediaPipe: A framework for building perception pipelines," arXiv:1906.08172, 2019.
+
+[28] <mark>이민철, Kiwi: 지능형 한국어 형태소 분석기(kiwipiepy), 2024, https://github.com/bab2min/kiwipiepy, 2026년 11월 인용.</mark>
+
+[29] <mark>Hui Wang, Siqi Zheng, Yafeng Chen, Luyao Cheng, Qian Chen, "CAM++: A fast and efficient network for speaker verification using context-aware masking," Proceedings of Interspeech 2023, pp. 5301–5305, 2023.</mark>
+
+[30] <mark>한국지능정보사회진흥원, 수어 영상, AI-Hub, 2020, https://aihub.or.kr, 2026년 11월 인용.</mark>
+
+[31] 한국저작권위원회, 일상생활 수어·전문용어 수어 영상(CC BY), 공유마당, 2022, https://gongu.copyright.or.kr, 2026년 11월 인용.
+
+[32] <mark>Clayton Valli (ed.), The Gallaudet Dictionary of American Sign Language, pp. 212, 475, Gallaudet University Press, 2005.</mark>
+
+[33] Bill Vicars, ASL grammar, Lifeprint ASL University, https://www.lifeprint.com/asl101/pages-layout/grammar.htm, 2026년 11월 인용.
+
+[34] Pranab Kumar Sen, "Estimates of the regression coefficient based on Kendall's tau," Journal of the American Statistical Association, 63, 324, pp. 1379–1389, 1968.
+
+[35] Scott K. Liddell, Robert E. Johnson, "American Sign Language: The phonological base," Sign Language Studies, 64, pp. 195–277, 1989.
+
+[36] Martha E. Tyrone, Hosung Nam, Elliot Saltzman, Gaurav Mathur, Louis Goldstein, "Prosody and movement in American Sign Language: A task-dynamics approach," Proceedings of Speech Prosody 2010, Chicago, 2010.
+
+[37] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin, "Attention is all you need," Advances in Neural Information Processing Systems 30 (NeurIPS), pp. 5998–6008, 2017.
+
+[38] <mark>Lucas Jo, Wonkyum Lee, Zeroth-Korean: Korean speech corpus (SLR40), OpenSLR, 2018, https://www.openslr.org/40/, 2026년 11월 인용.</mark>
+
+[39] Alexis Conneau, Min Ma, Simran Khanuja, Yu Zhang, Vera Axelrod, Siddharth Dalmia, Jason Riesa, Clara Rivera, Ankur Bapna, "FLEURS: Few-shot learning evaluation of universal representations of speech," IEEE Spoken Language Technology Workshop (SLT), pp. 798–805, 2023.
+
+[40] Vassil Panayotov, Guoguo Chen, Daniel Povey, Sanjeev Khudanpur, "LibriSpeech: An ASR corpus based on public domain audio books," IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), pp. 5206–5210, 2015.
+
+[41] Joachim Thiemann, Nobutaka Ito, Emmanuel Vincent, "The Diverse Environments Multi-channel Acoustic Noise Database (DEMAND): A database of multichannel environmental noise recordings," Proceedings of Meetings on Acoustics, 19, 035081, 2013.
+
+[42] <mark>Xiaobin Rong, Tianchi Sun, Xu Zhang, Yuxiang Hu, Changbao Zhu, Jing Lu, "GTCRN: A speech enhancement model requiring ultralow computational resources," IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), pp. 971–975, 2024.</mark>
+
+[43] <mark>DPDFNet 음성 향상 모델(sherpa-onnx 배포본), k2-fsa, https://github.com/k2-fsa/sherpa-onnx, 2026년 11월 인용.</mark>
+
+[44] <mark>Hongji Wang, Chengdong Liang, Shuai Wang, Zhengyang Chen, Binbin Zhang, Xu Xiang, Yanlei Deng, Yanmin Qian, "WeSpeaker: A research and production oriented speaker embedding learning toolkit," IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2023.</mark>
+
+[45] Joris Cosentino, Manuel Pariente, Samuele Cornell, Antoine Deleforge, Emmanuel Vincent, "LibriMix: An open-source dataset for generalizable speech separation," arXiv:2005.11262, 2020.
+
+[46] Yi Luo, Nima Mesgarani, "Conv-TasNet: Surpassing ideal time–frequency magnitude masking for speech separation," IEEE/ACM Transactions on Audio, Speech, and Language Processing, 27, 8, pp. 1256–1266, 2019.
+
+[47] Manuel Pariente et al., "Asteroid: The PyTorch-based audio source separation toolkit for researchers," Proceedings of Interspeech 2020, pp. 2637–2641, 2020.
+
+[48] Alexis Plaquet, Hervé Bredin, "Powerset multi-class cross entropy loss for neural speaker diarization," Proceedings of Interspeech 2023, pp. 3222–3226, 2023.
+
+[49] Edwin B. Wilson, "Probable inference, the law of succession, and statistical inference," Journal of the American Statistical Association, 22, 158, pp. 209–212, 1927.
