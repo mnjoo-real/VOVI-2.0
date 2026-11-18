@@ -180,7 +180,14 @@ class App:
                 ksl = ROOT / "models" / "recog" / "ksl"
                 args.recog_model = str(ksl if args.lang == "ko" and (ksl / "model.onnx").exists()
                                        else ROOT / "models" / "recog" / "t500_noface")
-            self.recog = SignRecognizer(args.recog_model)
+            vocab = None
+            if args.recog_vocab:
+                from vovi_recog.live import read_vocab
+                vf = {"demo": ROOT / "data" / ("asl_vocab_demo.txt" if args.lang == "en" else "aihub_vocab_demo.txt")}
+                vocab = read_vocab(vf.get(args.recog_vocab, args.recog_vocab))
+            self.recog = SignRecognizer(args.recog_model, vocab=vocab)
+            if self.recog.allowed is not None:
+                print(f"[recog] vocabulary limited to {int(self.recog.allowed.sum())} signs ({args.recog_vocab})")
             self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
             print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
                   f"camera {'hearing glasses' if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
@@ -973,6 +980,9 @@ def main():
     ap.add_argument("--recog-model", default=None,
                     help="model folder from vovi_recog.train (model.onnx + model_meta.npz); default: "
                          "models/recog/ksl for --lang ko if it exists, else models/recog/t500_noface (ASL)")
+    ap.add_argument("--recog-vocab", default=None, metavar="FILE|demo",
+                    help="only recognise these signs (one gloss per line); 'demo' = the conversation word list "
+                         "(data/asl_vocab_demo.txt for --lang en). Fewer choices -> fewer rare-sign mistakes")
     ap.add_argument("--hearing-glasses", default=None, metavar="IP[:PORT]",
                     help="the hearing person's glasses (XIAO ESP32S3 Sense, firmware HAS_CAMERA 1): its camera "
                          "feeds the sign recogniser, its display shows the recognised signs as text. Works "

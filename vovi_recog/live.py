@@ -61,8 +61,18 @@ def _arr(lms, n, k):
     return np.array([[p.x, p.y, p.z] for p in lms.landmark], np.float32)
 
 
+def read_vocab(path: str | Path) -> list[str]:
+    """Gloss list file: one gloss per line (anything after '|' and '#' comments ignored)."""
+    out = []
+    for ln in Path(path).read_text(encoding="utf-8").splitlines():
+        g = ln.split("#")[0].split("|")[0].strip()
+        if g:
+            out.append(g)
+    return out
+
+
 class SignRecognizer:
-    def __init__(self, model_dir: str | Path = DEFAULT, threads: int = 2):
+    def __init__(self, model_dir: str | Path = DEFAULT, threads: int = 2, vocab: list[str] | None = None):
         import onnxruntime as ort
         d = Path(model_dir)
         meta = np.load(d / "model_meta.npz")
@@ -76,6 +86,15 @@ class SignRecognizer:
         so.intra_op_num_threads = threads
         self.sess = ort.InferenceSession(str(d / "model.onnx"), so, providers=["CPUExecutionProvider"])
         self.name = d.name
+        # optional: only these signs can be the answer (a conversation vocabulary instead of all 500:
+        # rare signs like PHILOSOPHY / SHARK1 no longer win over HELLO). Unknown names are ignored.
+        self.allowed = None
+        if vocab:
+            idx = {g: i for i, g in enumerate(self.glosses)}
+            keep = [idx[v] for v in vocab if v in idx]
+            if keep:
+                self.allowed = np.zeros(len(self.glosses), bool)
+                self.allowed[keep] = True
         self.buf: list[tuple] = []          # frames of the current sign (incl. leading pad)
         self.pre: deque = deque(maxlen=PAD)
         self.active = False
@@ -142,6 +161,8 @@ class SignRecognizer:
         m[0, :n] = True
         lo = self.sess.run(None, {"x": x[None].astype(np.float32), "mask": m})[0][0]
         e = np.exp(lo - lo.max())
+        if self.allowed is not None:
+            e = np.where(self.allowed, e, 0.0)
         return e / e.sum()
 
     def _classify(self, seg, t_end) -> Result | None:
