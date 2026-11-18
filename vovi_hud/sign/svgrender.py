@@ -60,13 +60,15 @@ PRESETS: dict[str, Style] = {
 BG, CARD, EDGE = "#1e1e1e", "#262626", "#484848"
 INK, ACCENT = "#f5f5f5", "#4a90e2"
 HEAD_SCALE = 1.45
-# puffed cheeks (head frame, unit = head radius, y down): the face widens from below the nose
-# down to the chin. The contour is scaled outward (x * (1 + k w)) rather than pushed by a fixed
-# amount, so the push fades toward the chin by itself and the lower face stays a round U
-# instead of turning a corner under the cheek (max curvature 5.1 / r vs 6.8 / r for a plain
-# push). CHEEK_PUFF_R = outline shift at mouth height (y = 0.45): 0.155 r = 7.4 SVG units
-# per side at full puff on the default 360 x 400 card (head radius ~48).
-CHEEK_Y = (0.10, 0.55, 1.0)      # start (below the nose), weight peak, end (chin)
+# puffed cheeks (head frame, unit = head radius, y down): the face widens from eye level down
+# to the chin. Starting at the eyes lets the side bend out gently (starting below the nose left
+# a crease above the cheek); forehead and temples stay on the circle. The contour is scaled
+# outward (x * (1 + k w)) rather than pushed by a fixed amount, so the push fades toward the
+# chin by itself and the lower face stays a round U instead of turning a corner under the
+# cheek. Max curvature 3.5 / r (5.0 / r starting below the nose, 6.8 / r for a plain push).
+# CHEEK_PUFF_R = outline shift at mouth height (y = 0.45): 0.155 r = 7.4 SVG units per side
+# at full puff on the default 360 x 400 card (head radius ~48).
+CHEEK_Y = (-0.02, 0.55, 1.0)     # start (eye level), weight peak, end (chin tip)
 CHEEK_PUFF_R = 0.155
 MOUTH_Y = 0.45
 

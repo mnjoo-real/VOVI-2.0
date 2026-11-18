@@ -1,4 +1,4 @@
-"""Puffed cheeks widen the drawn head outline below the nose; forehead, temples, chin tip stay.
+"""Puffed cheeks widen the drawn head outline below the eyes; forehead, temples, chin tip stay.
 
     .venv/bin/python -m tests.test_cheek
 """
@@ -37,7 +37,7 @@ def main():
     s1, B = outline(intensity.face(1.35, 0.5, "ko"))
     cy, R = (A[:, 1].max() + A[:, 1].min()) / 2, (A[:, 1].max() - A[:, 1].min()) / 2
     assert abs(R - 48) < 1, R
-    for fy, lo, hi in ((-0.8, 0, 0.1), (-0.3, 0, 0.1), (0.10, 0, 0.3), (0.45, 6, 8), (0.6, 6, 8), (0.85, 0, 3),
+    for fy, lo, hi in ((-0.8, 0, 0.1), (-0.3, 0, 0.1), (0.10, 0, 2), (0.45, 6, 8), (0.6, 6, 8), (0.85, 0, 3),
                        (0.97, 0, 0.3)):
         (ar, al), (br, bl) = width_at(A, cy + fy * R), width_at(B, cy + fy * R)
         for d in (br - ar, al - bl):
