@@ -25,6 +25,15 @@ module beyond_mirror(offset) {
     translate([bs_x, ax_y, 0]) rotate([0, 0, -45]) translate([offset, -200, -200]) cube([400, 400, 400]);
 }
 
+// hole along +y with a 45-degree pointed roof (prints in a vertical wall without supports)
+module teardrop_y(d, h) {
+    r = d / 2;
+    rotate([-90, 0, 0]) linear_extrude(h) hull() {
+        circle(r);
+        polygon([[-r * 0.707, -r * 0.707], [r * 0.707, -r * 0.707], [0, -r * 1.414]]);   // local -y = world +z
+    }
+}
+
 // ---------------------------------------------------------------- housing (open top)
 module housing() {
     difference() {
@@ -52,7 +61,7 @@ module housing() {
             cube([lens_d + 2 * clear, lens_t + 2 * clear, top_z + 1]);
         translate([bs_x, lens_y - lens_t / 2 - clear, 0]) rotate([-90, 0, 0])
             cylinder(d = lens_d + 2 * clear, h = lens_t + 2 * clear);
-        translate([bs_x, lens_y, 0]) rotate([-90, 0, 0]) cylinder(d = lens_d - 3, h = 40);
+        translate([bs_x, lens_y, 0]) teardrop_y(lens_d - 3, 40);      // exit aperture, 45-deg roof: no support
         // focus slot in the floor (M2 screw into the carriage floor)
         translate([disp_x - car_l / 2 - slide, ax_y - m2 / 2, z_lo - wall - 1]) cube([2 * slide, m2, wall + 2]);
         // cable hole in the rear wall

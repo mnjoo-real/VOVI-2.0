@@ -1,0 +1,200 @@
+"""Export every glasses part and lay them out as print-ready plates (one STL per build plate).
+
+    python hardware/glasses/cad/make_plates.py              # bed 220 x 220 mm
+    python hardware/glasses/cad/make_plates.py --bed 256    # bigger bed (e.g. 256 x 256)
+
+Each part is turned into its print orientation (no supports needed):
+    lids / glasses front   upside down (flat face on the bed)
+    temples                on their side (flat 3 mm face on the bed)
+    housings, carriages, clamps, pods, jig holders   as designed (open top up)
+then packed onto plates with 6 mm gaps. Long thin parts get "mouse ears": 12 mm discs, 0.4 mm thick,
+at their ends - they hold the ends down against warping and tear off after printing.
+Writes stl/plates/*.stl, stl/parts/*.stl and stl/plates/plates.md (sizes, filament, time estimate).
+"""
+from __future__ import annotations
+
+import argparse
+import struct
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+CAD = Path(__file__).resolve().parent
+OPENSCAD = "/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD"
+GAP = 6.0
+
+# (file, PART, extra defines, print orientation, mouse ears)
+PARTS = {
+    "housing_R": ("vovi_glasses_module.scad", "housing", {}, "none", False),
+    "lid_R": ("vovi_glasses_module.scad", "lid", {}, "flip", False),
+    "carriage_R": ("vovi_glasses_module.scad", "carriage", {}, "none", False),
+    "bs_clamp_R": ("vovi_glasses_module.scad", "bs_clamp", {}, "none", False),
+    "housing_L": ("vovi_glasses_module.scad", "housing", {"EYE": "left"}, "none", False),
+    "lid_L": ("vovi_glasses_module.scad", "lid", {"EYE": "left"}, "flip", False),
+    "carriage_L": ("vovi_glasses_module.scad", "carriage", {"EYE": "left"}, "none", False),
+    "bs_clamp_L": ("vovi_glasses_module.scad", "bs_clamp", {"EYE": "left"}, "none", False),
+    "frame_front": ("glasses_frame.scad", "front", {}, "flip", True),
+    "temple_R": ("glasses_frame.scad", "temple_right", {}, "side", True),
+    "temple_L": ("glasses_frame.scad", "temple_left", {}, "side_l", True),
+    "elec_pod": ("pods.scad", "elec_pod", {}, "none", False),
+    "elec_lid": ("pods.scad", "elec_lid", {}, "flip", False),
+    "cam_pod": ("pods.scad", "cam_pod", {}, "none", False),
+    "cam_lid": ("pods.scad", "cam_lid", {}, "flip", False),
+    "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
+    "jig_display": ("bench_jig.scad", "display", {}, "none", False),
+    "jig_lens": ("bench_jig.scad", "lens", {}, "none", False),
+    "jig_bs": ("bench_jig.scad", "bs", {}, "none", False),
+    "jig_coupon": ("bench_jig.scad", "coupon", {}, "none", False),
+}
+
+# plate -> (parts, how many times to print it, what it is for)
+PLATES = {
+    "A_module_right": (["housing_R", "lid_R", "carriage_R", "bs_clamp_R", "elec_pod", "elec_lid"], 3,
+                       "right display module + electronics pod - one each for: deaf mono, deaf binocular, hearing"),
+    "B_module_left": (["housing_L", "lid_L", "carriage_L", "bs_clamp_L"], 1, "left display module - deaf binocular"),
+    "C_frame": (["frame_front", "temple_R", "temple_L"], 3, "printed glasses frame - one per pair of glasses"),
+    "D_camera_pod": (["cam_pod", "cam_lid"], 1, "camera pod (XIAO ESP32S3 Sense) - hearing glasses"),
+    "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
+                    "optics bench test + fit coupon - print first"),
+}
+
+ROT = {
+    "none": np.eye(3),
+    "flip": np.diag([1.0, -1.0, -1.0]),                                       # 180 deg about x
+    "side": np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]]),             # +90 about x: y -> z
+    "side_l": np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]]),           # -90 about x (mirrored temple)
+}
+
+
+def export(name: str, out: Path) -> Path:
+    f, part, defs, _, _ = PARTS[name]
+    p = out / f"{name}.stl"
+    cmd = [OPENSCAD, "-o", str(p), "--export-format", "binstl", "-D", f'PART="{part}"']
+    for k, v in defs.items():
+        cmd += ["-D", f'{k}="{v}"' if isinstance(v, str) else f"{k}={v}"]
+    r = subprocess.run(cmd + [str(CAD / f)], capture_output=True, text=True)
+    if r.returncode or "WARNING" in r.stderr or "ERROR" in r.stderr:
+        raise RuntimeError(f"{name}: {r.stderr[-800:]}")
+    return p
+
+
+def read_stl(p: Path) -> np.ndarray:
+    b = p.read_bytes()
+    n = struct.unpack("<I", b[80:84])[0]
+    a = np.frombuffer(b[84:84 + n * 50], dtype=np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]))
+    return a["v"].reshape(-1, 3, 3).astype(np.float64)
+
+
+def write_stl(p: Path, tris: np.ndarray):
+    tris = tris.astype(np.float32)
+    nrm = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
+    rec = np.zeros(len(tris), dtype=np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]))
+    rec["n"], rec["v"] = nrm, tris.reshape(-1, 9)
+    p.write_bytes(b"VoVi glasses plate".ljust(80, b" ") + struct.pack("<I", len(tris)) + rec.tobytes())
+
+
+def disc(cx, cy, r=6.0, h=0.4, n=32) -> np.ndarray:
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    rim = np.stack([cx + r * np.cos(a), cy + r * np.sin(a)], 1)
+    t = []
+    for i in range(n):
+        p0, p1 = rim[i], rim[(i + 1) % n]
+        t += [[[cx, cy, 0], [p1[0], p1[1], 0], [p0[0], p0[1], 0]],              # bottom
+              [[cx, cy, h], [p0[0], p0[1], h], [p1[0], p1[1], h]],              # top
+              [[p0[0], p0[1], 0], [p1[0], p1[1], 0], [p1[0], p1[1], h]],        # side
+              [[p0[0], p0[1], 0], [p1[0], p1[1], h], [p0[0], p0[1], h]]]
+    return np.array(t, float)
+
+
+def volume_area(t: np.ndarray) -> tuple[float, float]:
+    v = np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6
+    a = (np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2).sum()
+    return abs(v), a
+
+
+def mass_g(v_mm3, a_mm2, shell=1.6, infill=0.2, density=1.24) -> float:
+    """Printed mass: walls/top/bottom (shell mm) solid, the rest at the infill ratio."""
+    shell_v = min(v_mm3, a_mm2 * shell / 2)
+    return (shell_v + infill * max(0.0, v_mm3 - shell_v)) / 1000 * density
+
+
+def oriented(name, out):
+    t = read_stl(out / f"{name}.stl") @ ROT[PARTS[name][3]].T
+    lo = t.reshape(-1, 3).min(0)
+    t -= lo
+    if PARTS[name][4]:                                                   # mouse ears at both ends
+        v = t.reshape(-1, 3)
+        base = v[v[:, 2] < 0.6]
+        ears = [disc(*base[np.argmin(base[:, 0])][:2]), disc(*base[np.argmax(base[:, 0])][:2])]
+        t = np.concatenate([t] + ears)
+        lo = t.reshape(-1, 3).min(0)
+        t -= [lo[0], lo[1], 0]
+    v = t.reshape(-1, 3)
+    if v[:, 1].max() > v[:, 0].max():                                    # long side along x: packs better
+        t = t[..., [1, 0, 2]] * [1, -1, 1]                               # (x, y) -> (y, -x): a 90-deg turn
+        t -= [0, t.reshape(-1, 3)[:, 1].min(), 0]
+    return t
+
+
+def pack(items, bed):
+    """Shelf packing: tallest (in y) first, rows of GAP-separated parts."""
+    items = sorted(items, key=lambda kv: -kv[1].reshape(-1, 3)[:, 1].max())
+    placed, x, y, row_h = [], 0.0, 0.0, 0.0
+    for name, t in items:
+        w, d = t.reshape(-1, 3)[:, 0].max(), t.reshape(-1, 3)[:, 1].max()
+        if w > bed or d > bed:
+            raise RuntimeError(f"{name} ({w:.0f} x {d:.0f} mm) does not fit a {bed:.0f} mm bed")
+        if x + w > bed:
+            x, y, row_h = 0.0, y + row_h + GAP, 0.0
+        if y + d > bed:
+            raise RuntimeError(f"plate overflow at {name}: use --bed or split the plate")
+        placed.append((name, t + [x, y, 0], (x, y, w, d)))
+        x += w + GAP
+        row_h = max(row_h, d)
+    return placed
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--bed", type=float, default=220.0)
+    a = ap.parse_args()
+    parts_dir, plates_dir = CAD / "stl" / "parts", CAD / "stl" / "plates"
+    parts_dir.mkdir(parents=True, exist_ok=True)
+    plates_dir.mkdir(parents=True, exist_ok=True)
+    for n in PARTS:
+        export(n, parts_dir)
+    rows = []
+    for plate, (names, copies, what) in PLATES.items():
+        placed = pack([(n, oriented(n, parts_dir)) for n in names], a.bed - 10)   # 5 mm margin each side
+        tris = np.concatenate([t for _, t, _ in placed])
+        # centre on the bed
+        v = tris.reshape(-1, 3)
+        tris += [(a.bed - v[:, 0].max()) / 2, (a.bed - v[:, 1].max()) / 2, 0]
+        write_stl(plates_dir / f"{plate}.stl", tris)
+        vol, area = volume_area(tris)
+        g = mass_g(vol, area)
+        h_max = tris.reshape(-1, 3)[:, 2].max()
+        rows.append((plate, copies, what, len(names), g, h_max, v[:, 0].max(), v[:, 1].max()))
+        print(f"{plate}: {len(names)} parts, {v[:, 0].max():.0f} x {v[:, 1].max():.0f} x {h_max:.0f} mm, ~{g:.0f} g")
+    # time: 0.2 mm layers; ~12 g/h on a classic bed-slinger (50-60 mm/s), ~35 g/h on a fast CoreXY
+    lines = ["| plate | prints | parts | footprint (mm) | height (mm) | filament / print | time / print (fast CoreXY ~ classic) |",
+             "|---|---|---|---|---|---|---|"]
+    tot_g = tot_fast = tot_slow = 0.0
+    for plate, copies, what, n, g, h, w, d in rows:
+        fast, slow = g / 35 + 0.15, g / 12 + 0.25
+        tot_g += g * copies
+        tot_fast += fast * copies
+        tot_slow += slow * copies
+        lines.append(f"| `{plate}.stl` — {what} | ×{copies} | {n} | {w:.0f} × {d:.0f} | {h:.0f} | ~{g:.0f} g | "
+                     f"{fast:.1f} h ~ {slow:.1f} h |")
+    lines.append(f"| **total** | | | | | **~{tot_g:.0f} g** | **{tot_fast:.0f} h ~ {tot_slow:.0f} h** |")
+    (plates_dir / "plates.md").write_text(
+        f"# Plates ({a.bed:.0f} × {a.bed:.0f} mm bed)\n\nEstimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, "
+        "20 % infill, PLA 1.24 g/cm³); the slicer gives the exact time.\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

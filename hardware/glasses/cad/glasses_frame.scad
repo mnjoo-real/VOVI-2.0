@@ -45,19 +45,28 @@ module bar(a, b, d = bar_d) { hull() { translate(a) sphere(d = d); translate(b) 
 module chain(pts, d = bar_d) { for (i = [0 : len(pts) - 2]) bar(pts[i], pts[i + 1], d); }
 
 // ---------------------------------------------------------------- front: brow bar + nose pads
+// Front = flat brow bar (5 mm deep, 6 mm tall, all at one height) + nose arms + pads. Printed upside
+// down, the bar lies flat on the bed and the arms rise at < 30 deg: no supports.
+module vbar(pts, d, h) {                        // flat-topped bar through points (same z), height h
+    for (i = [0 : len(pts) - 2])
+        hull() for (p = [pts[i], pts[i + 1]]) translate([p[0], p[1], p[2] - h / 2]) cylinder(d = d, h = h);
+}
+
 module front() {
     c  = yT + tab[1];                          // right screw tab centre (inside the temple's tab)
-    yE = c;                                    // the brow bar ends in the tabs
     difference() {
         union() {
-            chain([[brow_x - tab[0] / 2, yE, zT], [brow_x + 3, -ipd / 2 - 8, zT], [brow_x + 7, -ipd / 4, zT - 2],
-                   [brow_x + 8, 0, zT - 3], [brow_x + 7, ipd / 4, zT - 2], [brow_x + 3, ipd / 2 + 8, zT],
-                   [brow_x - tab[0] / 2, -yE, zT]]);
+            vbar([[brow_x - tab[0] / 2, c, zT], [brow_x + 3, -ipd / 2 - 8, zT], [brow_x + 7, -ipd / 4, zT],
+                  [brow_x + 8, 0, zT], [brow_x + 7, ipd / 4, zT], [brow_x + 3, ipd / 2 + 8, zT],
+                  [brow_x - tab[0] / 2, -c, zT]], 5, 6);
             for (s = [-1, 1]) {
                 py = s * (nose_w / 2 + 1.5);
-                chain([[brow_x + 8, s * 6, zT - 3], [pad_x + 4, s * (nose_w / 2 + 2), pad_z + 14],
-                       [pad_x, py, pad_z + 5]], 3.5);                                     // nose arm
-                translate([pad_x, py, pad_z]) rotate([0, 0, s * -20]) resize([8, 2.5, 12]) sphere(d = 10);   // pad
+                hull() {                                                                    // nose arm
+                    translate([brow_x + 7, s * 7, zT - 3]) cylinder(d = 4, h = 1);
+                    translate([pad_x + 1, s * (nose_w / 2 + 2.5), pad_z + 5]) cylinder(d = 3.5, h = 1);
+                }
+                translate([pad_x, py, pad_z]) rotate([0, 0, s * -20]) rotate([90, 0, 0])       // pad: upright plate
+                    scale([0.8, 1.2, 1]) cylinder(d = 10, h = 2, center = true);
             }
             for (y = [c, -c])                                                              // screw tabs
                 translate([brow_x - tab[0], y - tab[1] / 2, zT - tab[2] / 2]) cube(tab);

@@ -23,8 +23,8 @@
 | 코받침 위치의 코 폭 | 17 mm | `nose_w` |
 | 귀 윗부분: 동공 뒤로 / 높이 | 95 mm / +3 mm | `ear_x`, `ear_z` |
 | 귀 앞 머리 폭 (확인용) | 150 mm | `head_w` |
-→ 실제 치수를 넣고 다시 내보내기: `OpenSCAD -o stl/frame/front.stl -D 'PART="front"' -D ipd=62 glasses_frame.scad`
-(STL: `cad/stl/frame/` — front는 지지대 켜고, 다리는 옆으로 눕혀 지지대 없이 출력)
+→ 실제 치수를 `glasses_frame.scad`에 넣고 `python hardware/glasses/cad/make_plates.py`로 판을 다시 만든다
+(출력: `cad/stl/plates/C_frame.stl` — 앞부분은 뒤집어서, 다리는 옆으로 눕혀서, 모두 지지대 없이)
 
 **내 얼굴에 맞추기**: 사진을 `hardware/glasses/face/`에 넣으면 (git에 올라가지 않음) 치수를 뽑아 맞춘다.
 1. 정면 사진: 정면을 보고, **신용카드(85.6 mm)를 이마에 대고** (크기 기준), 카메라는 눈높이 1 m 거리
@@ -49,12 +49,14 @@
 | `optics/optics.py` | 광학 계산: 거리 a·b·c, 시야각, 필요한 렌즈 지름, 거울/하프 미러 크기, 초점 민감도. `--write`로 `cad/params.scad` 생성 |
 | `cad/params.scad` | 계산 결과 (직접 고치지 말고 optics.py로 다시 생성) |
 | `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
-| `cad/stl/right/`, `cad/stl/left/` | 모듈 STL 4개씩 (오른쪽 눈 / 왼쪽 눈 = 거울상). 한쪽 눈 버전은 right만. 치수를 재서 바꾸면 다시 내보낼 것: `-D 'EYE="left"'` |
-| `cad/stl/jig/` | 벤치 테스트 지그 + 공차 테스트 판 |
+| **`cad/stl/plates/`** | **출력용 판 STL 5종** (출력 방향·배치·마우스 이어 포함) — `PRINT.md` |
+| `cad/stl/parts/` | 부품별 STL (설계 방향). `cad/make_plates.py`가 모든 `.scad`에서 다시 생성 |
+| `cad/pods.scad` | 전자부품 포드(XIAO + 배터리 + 스위치), 카메라 포드(청인용, XIAO Sense) |
 | `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |
 | `cad/bench_jig.scad` | **지금 출력할 것**: 벤치 테스트 지그 (눈금 레일 + 디스플레이·렌즈·하프 미러 받침) + 공차 테스트 판 |
 | `firmware/` | ESP32-S3: Wi-Fi로 JPEG 화면을 받아 LCD/OLED에 표시 (`firmware/README.md`) |
 | `PARTS.md` | 부품 사양·수량 |
+| `PRINT.md` | **출력 가이드**: 판 목록·횟수·예상 시간·슬라이서 설정·조립 순서 |
 
 ```bash
 .venv/bin/python hardware/glasses/optics/optics.py --f 75 100 --face 35       # 렌즈 비교

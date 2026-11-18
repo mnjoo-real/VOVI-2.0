@@ -72,7 +72,10 @@ module lens_holder() {
             translate([0, rail[1] / 2, axis_z]) rotate([0, 90, 0]) cylinder(d = lens_d + 8, h = lens_t + 3, center = true);
         }
         translate([0, rail[1] / 2, axis_z]) rotate([0, 90, 0]) {
-            cylinder(d = lens_d - 3, h = 20, center = true);                   // aperture
+            hull() {                                                            // aperture, 45-deg roof
+                cylinder(d = lens_d - 3, h = 20, center = true);
+                translate([-(lens_d - 3) / 2 * 1.414, 0, 0]) cylinder(d = 0.1, h = 20, center = true);
+            }
             translate([0, 0, -(lens_t + 2 * clear) / 2 + 0.75])
                 cylinder(d = lens_d + 2 * clear, h = lens_t + 2 * clear);      // lens seat (lens drops in from the top)
             translate([-(lens_d / 2 + 6), -(lens_d / 2 + clear), -(lens_t + 2 * clear) / 2 + 0.75])

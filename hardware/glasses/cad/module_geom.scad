@@ -15,7 +15,7 @@ bs = [ceil(bs_min[0]) + 2, ceil(bs_min[1]) + 2, 2.2];               // beam spli
 m2 = 2.4;                    // M2 screw clearance
 
 // ---------------------------------------------------------------- design choices
-wall = 2.0;
+wall = 1.6;                  // 4 perimeters of a 0.4 mm nozzle (min 0.8 mm); lighter on the head
 clear = 0.35;                // printing clearance per side (loose)
 car_wall = 1.6;              // carriage side / top walls
 car_floor = 4.0;             // carriage floor (M2 thread)
