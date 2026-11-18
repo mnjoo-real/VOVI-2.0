@@ -109,6 +109,9 @@ class App:
         self.player.on_start = self.log.sign_started
 
         self.captions: dict[int | None, tuple[str, float]] = {}
+        self.last_who: tuple[str | None, int | None, float] | None = None   # (speaker label, face id, until)
+        self.display = args.display
+        self.renderer.bare = self.display == "transparent"
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -155,6 +158,7 @@ class App:
         gram = self.L.classify(text)
         who = (info or {}).get("speaker")
         self.captions[face_id] = ((f"{who}: " if who else "") + text, time.monotonic() + CAPTION_TTL)
+        self.last_who = (who, face_id, time.monotonic() + CAPTION_TTL)
         self.history.append(text)
         self.player.amplify = self.style.amplify
         self.player.enqueue(tokens, seg_id, gram)
@@ -228,6 +232,98 @@ class App:
                 td.blend(frame, box, max(8, int(sp.center[0] - box.shape[1] / 2)), min(H - box.shape[0] - 8, y1 + 10))
             else:
                 td.blend(frame, box, 24, H - box.shape[0] - 24)
+
+    # ------------------------------------------------- transparent display
+    def speaker_side(self, frame_w: int) -> int:
+        """-1 left / 0 centre / +1 right / None, from the talking face's position in the
+        camera image (back camera facing the others: use --no-mirror)."""
+        fid = None
+        if self.speaking:
+            sp = self.faces.speaker()
+            fid = sp.id if sp else None
+        elif self.last_who and time.monotonic() < self.last_who[2]:
+            fid = self.last_who[1]
+        face = dict(self.faces.faces).get(fid) if fid is not None else None
+        if face is None:
+            return None
+        u = face.center[0] / frame_w
+        return -1 if u < 0.4 else (1 if u > 0.6 else 0)
+
+    def render_transparent(self, frame, faces):
+        """Layout of hardware/HUD Design.jpg on black (black = see-through on a transparent OLED or
+        a beam-splitter HUD): speaker-direction arrows at the top, the speaker's name bottom left,
+        the sign avatar on the right, the caption at the bottom. No camera image: the real people
+        are seen through the display."""
+        H, W = frame.shape[:2]
+        out = np.zeros_like(frame)
+        now = time.monotonic()
+        clear = (0, 0, 0, 0)
+        # speaker direction arrows
+        side = self.speaker_side(W)
+        ay, ah, aw = int(0.18 * H), int(0.07 * H), int(0.09 * W)
+        for d, x0 in ((-1, int(0.04 * W)), (1, int(0.96 * W) - aw)):
+            on = side == d
+            col = (245, 245, 245) if on else (55, 55, 55)
+            head = aw // 3
+            if d < 0:
+                pts = [(x0, ay), (x0 + head, ay - ah // 2), (x0 + head, ay - ah // 4), (x0 + aw, ay - ah // 4),
+                       (x0 + aw, ay + ah // 4), (x0 + head, ay + ah // 4), (x0 + head, ay + ah // 2)]
+            else:
+                pts = [(x0 + aw, ay), (x0 + aw - head, ay - ah // 2), (x0 + aw - head, ay - ah // 4), (x0, ay - ah // 4),
+                       (x0, ay + ah // 4), (x0 + aw - head, ay + ah // 4), (x0 + aw - head, ay + ah // 2)]
+            pts = np.array(pts, np.int32)
+            if on:
+                cv2.fillPoly(out, [pts], col, cv2.LINE_AA)
+            else:
+                cv2.polylines(out, [pts], True, col, 2, cv2.LINE_AA)
+        # sign avatar, right
+        kp_frame, token, _ = self.player.tick()
+        img, self.last_metric = self.renderer.draw(kp_frame, self.style)
+        if token is not None and token.clip is None:
+            size = 120 if token.kind == "fs" else 44
+            card = td.text_box(token.label, size, PANEL_W - 40, bg=(60, 60, 60, 255), max_lines=2)
+            td.blend(img, card, (PANEL_W - card.shape[1]) // 2, int(PANEL_H * 0.86) - card.shape[0])
+        px, py = W - PANEL_W - int(0.03 * W), int(0.36 * H)
+        py = min(py, H - PANEL_H - 70)
+        out[py:py + PANEL_H, px:px + PANEL_W] = img
+        if token is not None and token.kind == "sign":
+            td.put_text(out, token.label, px + 8, py + PANEL_H + 4, 22, fg=(200, 200, 200, 255), bg=clear)
+        # caption, bottom (left of the avatar)
+        area = px - int(0.03 * W)
+        live = [(u, t) for t, u in self.captions.values() if u > now]
+        text = max(live)[1] if live else None
+        who = self.last_who[0] if self.last_who else None
+        if text and who and text.startswith(f"{who}: "):      # the name is in the speaker box
+            text = text[len(who) + 2:]
+        if self.partial:
+            text = self.partial[1] + " …"
+        y_cap = H - 24
+        if text:
+            box = td.text_box(text, 32, min(900, area - 20), bg=clear, max_lines=2)
+            y_cap = H - box.shape[0] - 18
+            td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap)
+        # recognised sign of the user (text for the user to check)
+        if self.recog is not None:
+            if self.recog.active:
+                rt = "ASL ▶ …"
+            elif self.recog_shown and now < self.recog_shown[1]:
+                rt = self.recog_shown[0]
+            else:
+                rt = None
+            if rt:
+                box = td.text_box(rt, 24, area - 20, fg=(255, 200, 120, 255), bg=clear, max_lines=1)
+                td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap - box.shape[0] - 6)
+        # speaker, bottom left
+        if self.last_who and now < self.last_who[2] and self.last_who[0]:
+            box = td.text_box(self.last_who[0], 26, 300, bg=clear, max_lines=1)
+            bx, by = int(0.03 * W), int(0.66 * H)
+            td.blend(out, box, bx, by)
+            cv2.rectangle(out, (bx - 4, by - 4), (bx + box.shape[1] + 4, by + box.shape[0] + 4), (200, 200, 200), 2,
+                          cv2.LINE_AA)
+        # dim status (reads as a faint line on the glass)
+        mic = "●" if self.speaking else "○"
+        td.put_text(out, f"VoVi {mic} {self.fps:.0f} fps", 8, 6, 14, fg=(90, 90, 90, 255), bg=clear)
+        return out
 
     def draw_faces(self, frame, faces):
         for f in faces:
@@ -383,11 +479,16 @@ class App:
             self.player.mouthing_on = not self.player.mouthing_on
         elif k == ord("x"):
             self.player.clear()
+        elif k == ord("w"):                              # camera HUD <-> transparent-display layout
+            self.display = "camera" if self.display == "transparent" else "transparent"
+            self.renderer.bare = self.display == "transparent"
         return True
 
     # --------------------------------------------------------------- loop
     def run(self):
         cv2.namedWindow("VoVi HUD", cv2.WINDOW_NORMAL)
+        if self.args.fullscreen:
+            cv2.setWindowProperty("VoVi HUD", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
         t_prev = time.monotonic()
         try:
             while True:
@@ -408,13 +509,19 @@ class App:
                     faces = []
                     live_kp, _ = self.holistic.process(raw)  # un-flipped: true left/right
                 self.step_recog(raw)
-                self.sign_panel(frame, live_kp)
-                self.draw_status(frame)
-                self.draw_recog(frame)
+                if self.display == "transparent" and self.mode == "HUD":
+                    show = self.render_transparent(frame, faces)
+                else:
+                    self.sign_panel(frame, live_kp)
+                    self.draw_status(frame)
+                    self.draw_recog(frame)
+                    show = frame
+                if self.args.flip != "none":             # beam splitter: the glass mirrors the screen
+                    show = cv2.flip(show, {"h": 1, "v": 0, "hv": -1}[self.args.flip])
                 now = time.monotonic()
                 self.fps = 0.9 * self.fps + 0.1 / max(now - t_prev, 1e-3)
                 t_prev = now
-                cv2.imshow("VoVi HUD", frame)
+                cv2.imshow("VoVi HUD", show)
                 if not self.on_key(cv2.waitKey(1) & 0xFF):
                     break
         finally:
@@ -455,6 +562,12 @@ def main():
     ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
+    ap.add_argument("--display", default="camera", choices=["camera", "transparent"],
+                    help="transparent: black background, no camera image, layout of hardware/HUD Design.jpg "
+                         "(transparent OLED / beam-splitter HUD; key w switches)")
+    ap.add_argument("--flip", default="none", choices=["none", "h", "v", "hv"],
+                    help="flip the output for a beam splitter (the 45-degree glass mirrors the screen)")
+    ap.add_argument("--fullscreen", action="store_true")
     ap.add_argument("--recog", action="store_true",
                     help="recognise the user's ASL signs (isolated signs, 500-sign ASL Citizen model) and "
                          "show them as text")

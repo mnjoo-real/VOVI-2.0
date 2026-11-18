@@ -95,8 +95,10 @@ def _pts(pts) -> str:
 
 
 class SvgRenderer:
-    def __init__(self, width: int = 360, height: int = 400, mirror: bool = False):
+    def __init__(self, width: int = 360, height: int = 400, mirror: bool = False, bare: bool = False):
         self.W, self.H = width, height
+        # bare: pure black background, no card / border - for a transparent display (black = see-through)
+        self.bare = bare
         self.mirror = mirror
         self.scale = width * 0.34
         self.origin = np.array([width / 2, height * 0.56])
@@ -109,6 +111,11 @@ class SvgRenderer:
         self.last_head = (0.0, 0.0, 0.0)
         self._n = 0
         self._el: list[str] = []
+
+    @property
+    def card(self) -> str:
+        """Fill colour used to mask lines (mouth inside, hand halo): the panel background."""
+        return "#000000" if self.bare else CARD
 
     def reset_motion(self):
         for k in self._trail:
@@ -300,7 +307,7 @@ class SvgRenderer:
             up = P(cx, my - 0.10 * mid_curve - 0.30 * opening - 0.05 * v("mouthUpperUpLeft"))
             lo = P(cx, my - 0.10 * mid_curve + opening * 1.6)
             self._path(f"M{_f(A[0])},{_f(A[1])} Q{_f(up[0])},{_f(up[1])} {_f(B[0])},{_f(B[1])} "
-                       f"Q{_f(lo[0])},{_f(lo[1])} {_f(A[0])},{_f(A[1])} Z", w=w2, fill=CARD)
+                       f"Q{_f(lo[0])},{_f(lo[1])} {_f(A[0])},{_f(A[1])} Z", w=w2, fill=self.card)
             if v("teethShow") > 0.3:
                 t1, t2 = P(cx - width * 0.55, my - 0.02), P(cx + width * 0.55, my - 0.02)
                 self._path(f"M{_f(t1[0])},{_f(t1[1])} L{_f(t2[0])},{_f(t2[1])}", w=w2 * 0.6)
@@ -318,13 +325,13 @@ class SvgRenderer:
         if v("lipBite") > 0.4:                                # upper teeth over the lower lip
             tl, tr = P(cx - 0.16, my - 0.02), P(cx + 0.16, my + 0.09)
             self._add(f'<rect x="{_f(min(tl[0], tr[0]))}" y="{_f(min(tl[1], tr[1]))}" width="{_f(abs(tr[0] - tl[0]))}" '
-                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{CARD}" stroke="{INK}" stroke-width="{_f(w2 * 0.7)}"/>')
+                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{self.card}" stroke="{INK}" stroke-width="{_f(w2 * 0.7)}"/>')
         if v("tongueOut") > 0.3:                              # tongue protrudes below the mouth
             L = 0.10 + 0.16 * v("tongueOut")
             a, b = P(cx - 0.09, mouth_bottom - 0.02), P(cx + 0.09, mouth_bottom - 0.02)
             t1, t2 = P(cx - 0.11, mouth_bottom + L), P(cx + 0.11, mouth_bottom + L)
             self._path(f"M{_f(a[0])},{_f(a[1])} C{_f(t1[0])},{_f(t1[1])} {_f(t2[0])},{_f(t2[1])} {_f(b[0])},{_f(b[1])}",
-                       w=w2, fill=CARD)
+                       w=w2, fill=self.card)
         # puffed cheeks are drawn by the head outline (_head_outline), not by marks on the face
 
     # ----------------------------------------------------------------- hands
@@ -377,7 +384,7 @@ class SvgRenderer:
         # face or body (where the hand is - chin, cheek, chest - is part of the sign)
         if st.halo:
             for ln in lines:
-                self._poly(ln, color=CARD, w=lw + 2 * self.sw * 0.55)
+                self._poly(ln, color=self.card, w=lw + 2 * self.sw * 0.55)
         # palm orientation: filled palm = palm faces the viewer, empty = back of the hand
         # (2-D winding of wrist -> index base -> pinky base; edge-on hands stay empty)
         if st.palm:
@@ -409,10 +416,14 @@ class SvgRenderer:
                 if st.hand > 0:
                     self._hand(pose, frame.get(side), side, st)
         m = 10
-        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
-                f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="{BG}"/>'
-                f'<rect x="{m}" y="{m}" width="{self.W - 2 * m}" height="{self.H - 2 * m}" rx="18" '
-                f'fill="{CARD}" stroke="{EDGE}" stroke-width="2"/>')
+        if self.bare:
+            head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
+                    f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="#000000"/>')
+        else:
+            head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
+                    f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="{BG}"/>'
+                    f'<rect x="{m}" y="{m}" width="{self.W - 2 * m}" height="{self.H - 2 * m}" rx="18" '
+                    f'fill="{CARD}" stroke="{EDGE}" stroke-width="2"/>')
         return head + "".join(self._el) + "</svg>"
 
     def draw(self, frame: dict | None, st: Style) -> tuple[np.ndarray, dict]:
@@ -422,7 +433,7 @@ class SvgRenderer:
             raise RuntimeError("pip install resvg-py")
         png = resvg_py.svg_to_bytes(svg_string=svg)
         img = cv2.imdecode(np.frombuffer(bytes(png), np.uint8), cv2.IMREAD_COLOR)
-        card = np.array([0x26, 0x26, 0x26], np.int16)
+        card = np.zeros(3, np.int16) if self.bare else np.array([0x26, 0x26, 0x26], np.int16)
         inner = img[12:-12, 12:-12].astype(np.int16)
         ink = float((np.abs(inner - card).sum(2) > 30).mean())
         self.last_svg = svg
