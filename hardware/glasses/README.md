@@ -13,7 +13,9 @@
 |---|---|
 | `optics/optics.py` | 광학 계산: 거리 a·b·c, 시야각, 필요한 렌즈 지름, 거울/하프 미러 크기, 초점 민감도. `--write`로 `cad/params.scad` 생성 |
 | `cad/params.scad` | 계산 결과 (직접 고치지 말고 optics.py로 다시 생성) |
-| `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp |
+| `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
+| `cad/stl/` | 현재 기본값으로 내보낸 STL 4개 (치수를 재서 바꾸면 다시 내보낼 것) |
+| `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |
 | `firmware/` | (예정) ESP32-S3 화면 수신·표시 |
 
 ```bash
@@ -31,6 +33,7 @@
 | 시야각 | 16.4°, 7.8 px/° | 구글 글래스(약 15°) 수준 |
 | 거울 | 앞면 거울 ≥ 39×28 mm | 디스플레이 끝 → 렌즈 끝 광선 묶음을 모두 받음 |
 | 하프 미러 | 30R/70T, ≥ 23×17 mm, 눈 앞 30 mm | 안경알(눈 앞 약 12 mm)과 부딪히지 않게 |
+| 하프 미러 고정 | 바깥쪽 세로 모서리만 잡는 팔 | 위·아래에 막대가 있으면 정면 시야를 가림 (렌더링에서 확인 후 변경) |
 
 ### 설계 중 찾은 제약 (중요)
 1. **초점 민감도**: OLED가 렌즈 쪽으로 1 mm만 움직여도 상의 거리가 1.3 m ↔ 1.8 m로 바뀐다
@@ -55,11 +58,11 @@
    먼 곳을 보며 글자가 선명해질 때까지 OLED를 움직여 a를 실측 → `optics.py`의 값과 비교.
    지금 가진 SSD1306(0.96")으로도 가능 (`--display 0.96`).
 2. 실측값으로 `params.scad` 수정 또는 `optics.py` 옵션 조정 후 `--write`.
-3. OpenSCAD에서 `PART = "assembly"`로 확인 (빨간 선 = 중심 광선, 콘솔에 WARNING이 없어야 함),
+3. OpenSCAD에서 `PART = "assembly"`로 확인 (명령줄: `/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD -o stl/housing.stl -D 'PART="housing"' vovi_glasses_module.scad`) (빨간 선 = 중심 광선, 콘솔에 WARNING이 없어야 함),
    부품별로 STL 내보내기 → 검은 무광 PLA/PETG, 0.2 mm 층, 렌즈·거울 홈은 +0.2~0.3 mm 공차.
 4. 화면 반전(거울 2번 반사)은 소프트웨어 `--flip`으로 맞춘다.
 
 ## 아직 확인하지 않은 것
-- `.scad` 파일은 이 컴퓨터에 OpenSCAD가 없어 **렌더링해 보지 않았다** (좌표·간섭은 계산으로만 확인).
+- 부품은 OpenSCAD 2026.10.11로 렌더링·STL 내보내기까지 확인 (경고 없음). 실제 출력·조립은 아직.
 - 광학 값은 1차(얇은 렌즈) 근사: 실제 렌즈 두께·수차, OLED 밝기(하프 미러를 거친 밝기)는 벤치 테스트로 확인.
 - 하우징이 안경다리에 맞는지는 실제 안경의 다리 위치·굵기(`temple`, `temple_y`)를 재서 맞춰야 한다.

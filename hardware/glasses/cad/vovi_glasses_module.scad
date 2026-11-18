@@ -16,6 +16,7 @@ include <params.scad>
 
 PART = "assembly";      // "assembly" | "housing" | "lid" | "carriage" | "bs_clamp"
 EYE = "right";
+SHOW_LID = true;        // assembly: false shows the light path inside
 
 // ---------------------------------------------------------------- parts you buy (MEASURE)
 board = [40, 40, 3.2];       // OLED module PCB: width (y), height (z), PCB + panel thickness (x)
@@ -138,20 +139,22 @@ module carriage() {
 }
 
 // ---------------------------------------------------------------- beam splitter clamp
-// holds the plate by its top edge only, so nothing below it blocks the view
+// holds the plate by its outer (temple-side) vertical edge: an arm outside the light bundle,
+// so nothing sits above or below the plate in the line of sight
 module bs_clamp() {
-    reach = bs[0] / 2 * cos(45) + 3;
+    e = bs[0] / 2 * cos(45);                      // plate edge offset from its centre (x and y)
+    px = bs_x + e; py = -e;                       // outer edge of the plate
+    arm_x = max(px + 4, bs_x + lens_d / 2 - 1);   // arm stays outside the bundle
+    x1 = bs_x + leg2_w / 2 + wall;                // outer face of the lens leg
+    zb = bs[1] / 2 + 2;
     difference() {
         union() {
-            translate([bs_x - leg2_w / 2 - wall, leg2_end - 0.01, top_z - 8]) cube([leg2_w + 2 * wall, 4, 8 + wall]);
-            translate([bs_x - reach, leg2_end, bs[1] / 2 - 4]) cube([2 * reach, reach - leg2_end + 2, 4 + 4]);
-            hull() {                                      // web between the housing and the bar
-                translate([bs_x - 2, leg2_end, top_z - 8]) cube([4, 4, 8 + wall]);
-                translate([bs_x - 2, leg2_end, bs[1] / 2]) cube([4, 8, 4]);
-            }
+            translate([arm_x, leg2_end - 4, -zb]) cube([x1 - arm_x, py + 3 - leg2_end + 4, 2 * zb]);   // arm
+            translate([px - 2.5, py - 3, -zb]) cube([x1 - px + 2.5, 6, 2 * zb]);                    // edge holder
         }
-        translate([bs_x, 0, bs[1] / 2 - 4.01]) rotate([0, 0, -45])                         // plate slot
-            translate([-(bs[0] + 1) / 2, -(bs[2] + 2 * clear) / 2, 0]) cube([bs[0] + 1, bs[2] + 2 * clear, 4]);
+        translate([bs_x, 0, 0]) rotate([0, 0, -45])                                              // plate slot
+            translate([-(bs[0] + 0.5) / 2, -(bs[2] + 2 * clear) / 2, -(bs[1] + 2 * clear) / 2])
+                cube([bs[0] + 0.5, bs[2] + 2 * clear, bs[1] + 2 * clear]);
     }
 }
 
@@ -185,7 +188,7 @@ module eye_side() { if (EYE == "left") mirror([0, 1, 0]) children(); else childr
 eye_side() {
     if (PART == "assembly") {
         color("dimgray") housing();
-        color("gray", 0.6) lid();
+        if (SHOW_LID) color("gray", 0.6) lid();
         color("darkslategray") carriage();
         color("dimgray") bs_clamp();
         optics_ghost();
