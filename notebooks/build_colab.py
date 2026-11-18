@@ -36,7 +36,7 @@ features** (blendshapes + head pose). Test = ASL Citizen's held-out signers.
 ASL Citizen licence: research use only - keep the packs and trained models private and
 delete them after the research.
 """),
-    py("!nvidia-smi -L\n!pip -q install onnx"),
+    py("!nvidia-smi -L\n!pip -q install onnx onnxscript onnxruntime"),
     py("""
 from google.colab import drive
 drive.mount('/content/drive')
@@ -71,7 +71,12 @@ for n in TIERS:
             print('done already:', out); continue
         cmd = f"python train.py --data asl_kp_{n}.npz --out {out} --epochs {EPOCHS}" + ('' if face else ' --no-face')
         print('>>', cmd, flush=True)
-        subprocess.run(cmd, shell=True, check=True)
+        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for line in p.stdout:              # show the script's log (incl. ONNX export) in this cell
+            if line.startswith('[train]'):
+                print(line, end='', flush=True)
+        if p.wait() != 0:
+            raise RuntimeError(f'training failed: {cmd}')
 """),
     md("## Results"),
     py("""
@@ -112,7 +117,8 @@ pd.DataFrame(pairs, columns=['count', 'true sign', 'predicted as'])
 """),
     md("""
 Files in `MyDrive/VoVi/recog/<run>/`: `metrics.json` (accuracy + per-epoch log),
-`model.pt`, `model.onnx` (for the HUD), `confusion.npy`. Download the folder you want to
+`model.pt`, `model.onnx` (for the HUD), `confusion.npy`. If `model.onnx` is missing, the log
+above says why; convert locally with `python -m vovi_recog.train --export models/recog/*/model.pt`. Download the folder you want to
 use into `models/recog/` of the project.
 """),
 ]

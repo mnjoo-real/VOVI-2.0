@@ -209,6 +209,44 @@ class Model(nn.Module):
         return self.head((h * mf).sum(1) / mf.sum(1).clamp(min=1))
 
 
+# ---------------------------------------------------------------- ONNX
+def export_onnx(model: nn.Module, f_in: int, path: Path) -> Path:
+    """model.onnx with inputs x (B, 64, F) float32 and mask (B, 64) bool -> logits (B, glosses).
+
+    Uses the TorchScript exporter (dynamo=False): since torch 2.9 the default exporter needs the
+    extra package onnxscript, and without it the export failed on Colab. Needs `onnx`
+    (on this Mac onnx 1.16.x: newer onnx wants protobuf >= 6, MediaPipe needs < 5)."""
+    import inspect
+    model = model.eval().cpu()
+    kw = {"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
+    torch.onnx.export(model, (torch.zeros(1, L, f_in), torch.ones(1, L, dtype=torch.bool)), str(path),
+                      input_names=["x", "mask"], output_names=["logits"],
+                      dynamic_axes={"x": {0: "b"}, "mask": {0: "b"}, "logits": {0: "b"}}, opset_version=17, **kw)
+    return path
+
+
+def export_checkpoint(ckpt: Path) -> Path:
+    """model.pt -> model.onnx next to it, checked against PyTorch with onnxruntime."""
+    ck = torch.load(ckpt, weights_only=False, map_location="cpu")
+    model = Model(ck["f_in"], len(ck["glosses"]))
+    model.load_state_dict(ck["model"])
+    out = export_onnx(model, ck["f_in"], Path(ckpt).with_suffix(".onnx"))
+    try:
+        import onnxruntime as ort
+        x = torch.randn(3, L, ck["f_in"])
+        m = torch.ones(3, L, dtype=torch.bool)
+        m[1, 30:] = False
+        m[2, 8:] = False
+        got = ort.InferenceSession(str(out)).run(None, {"x": x.numpy(), "mask": m.numpy()})[0]
+        with torch.no_grad():
+            ref = model(x, m).numpy()
+        print(f"[train] {out}: max |onnx - torch| {np.abs(got - ref).max():.1e}, "
+              f"same top-1 {bool((got.argmax(1) == ref.argmax(1)).all())}", flush=True)
+    except ImportError:
+        print(f"[train] {out} (onnxruntime not installed: not checked)", flush=True)
+    return out
+
+
 # ---------------------------------------------------------------- train / eval
 @torch.no_grad()
 def evaluate(model, loader, dev, n_cls):
@@ -227,8 +265,10 @@ def evaluate(model, loader, dev, n_cls):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data", required=True)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--data")
+    ap.add_argument("--out")
+    ap.add_argument("--export", nargs="+", type=Path, metavar="MODEL_PT",
+                    help="only convert trained model.pt files to model.onnx")
     ap.add_argument("--epochs", type=int, default=80)
     ap.add_argument("--batch", type=int, default=128)
     ap.add_argument("--lr", type=float, default=1e-3)
@@ -237,6 +277,12 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, help="smoke test: only this many videos")
     a = ap.parse_args()
+    if a.export:
+        for p in a.export:
+            export_checkpoint(p)
+        return
+    if not (a.data and a.out):
+        ap.error("--data and --out are required for training")
     torch.manual_seed(a.seed)
     np.random.seed(a.seed)
     out = Path(a.out)
@@ -306,13 +352,11 @@ def main():
            "minutes": round((time.time() - t0) / 60, 1), "log": log}
     (out / "metrics.json").write_text(json.dumps(res, indent=1))
     np.save(out / "confusion.npy", conf)
-    model.eval().cpu()
-    try:                                       # needs `pip install onnx` (the notebook installs it)
-        torch.onnx.export(model, (torch.zeros(1, L, X.shape[1]), torch.ones(1, L, dtype=torch.bool)),
-                          out / "model.onnx", input_names=["x", "mask"], output_names=["logits"],
-                          dynamic_axes={"x": {0: "b"}, "mask": {0: "b"}, "logits": {0: "b"}}, opset_version=17)
+    try:
+        export_onnx(model, X.shape[1], out / "model.onnx")
     except Exception as e:  # noqa: BLE001
-        print(f"[train] ONNX export skipped ({e})", flush=True)
+        print(f"[train] ONNX EXPORT FAILED ({type(e).__name__}: {e}) - model.pt is saved; "
+              f"convert later with --export {out / 'model.pt'}", flush=True)
     print(f"[train] test top1 {t1:.3f} top5 {t5:.3f} (best val epoch {ck['epoch']}) -> {out}", flush=True)
 
 
