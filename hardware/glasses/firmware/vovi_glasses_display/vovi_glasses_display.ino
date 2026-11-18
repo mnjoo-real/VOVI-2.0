@@ -39,6 +39,9 @@
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_DC, GFX_NOT_DEFINED /* CS driven below */, PIN_SCK, PIN_MOSI,
                                             GFX_NOT_DEFINED);
 #ifdef DISPLAY_ST7789_240
+// ST7789 datasheet (참고문헌/ST7789.pdf): VDD 2.4-3.3 V, I/O 1.65-3.3 V; SPI write clock >= 16 ns (<= 62.5 MHz).
+// Its RAM is 240x320, so a 240x240 panel needs a row offset of 80 when rotated by 180 deg (rotation 2):
+// if the picture is cut / shifted after changing the rotation, add the offsets (0, 0, 0, 80) to this constructor.
 Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_RST, 0 /* rotation */, true /* IPS */, 240, 240);
 #else
 Arduino_GFX *gfx = new Arduino_SSD1351(bus, PIN_RST, 0 /* rotation */, 128, 128);
@@ -108,7 +111,7 @@ void setup() {
   pinMode(PIN_BL, OUTPUT);
   digitalWrite(PIN_BL, HIGH);
 #endif
-  gfx->begin(40000000);
+  gfx->begin(40000000);                         // 40 MHz (datasheet max 62.5); use 20-27 MHz if long wires flicker
   for (int i = 0; i < EYES; i++) buf[i] = (uint8_t *)ps_malloc(MAX_JPEG);
   if (!buf[0] || (EYES == 2 && !buf[1])) { message("no PSRAM"); while (true) delay(1000); }
   message("Wi-Fi ...");
