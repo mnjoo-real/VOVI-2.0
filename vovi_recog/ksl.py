@@ -2,6 +2,7 @@
 
     python -m vovi_recog.ksl --index                 # vocabulary: AI-Hub words that 공유마당 also has
     python -m vovi_recog.ksl --aihub --signers 01    # AI-Hub keypoints (OpenPose json in the zip) -> clips
+    AIHUB_APIKEY=... python -m vovi_recog.ksl --fetch 02 03 04   # download (AI-Hub API) -> clips -> delete, per signer
     python -m vovi_recog.ksl --gongu --workers 3     # 공유마당 videos -> MediaPipe -> clips (other signers)
     python -m vovi_recog.ksl --pack 100 300 880      # -> data/ksl_recog/ksl_kp_<N>.npz (train.py input)
     python -m vovi_recog.train --data data/ksl_recog/ksl_kp_300.npz --no-face --stabilize --jitter-aug \
@@ -32,10 +33,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
+import os
 import random
 import re
+import shutil
 import tempfile
+import time
 import zipfile
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -138,6 +143,136 @@ def save(path: Path, d: dict, **meta):
     tmp.replace(path)
 
 
+# ---------------------------------------------------------------- AI-Hub download (API key)
+# AI-Hub serves a tar of 1 GB parts (<name>.zip.part0, part1, ...). The disk has room for one
+# signer at a time, so: stream the tar (resuming with HTTP Range after a dropped connection) and
+# write the parts, read the zip straight from the parts (no merged copy), convert, delete.
+API = "https://api.aihub.or.kr/down/0.6/103.do"
+WORD_KEY = {"01": 39600, "02": 39602, "03": 39603, "04": 39604, "05": 39605, "06": 39606, "07": 39607,
+            "08": 39608, "09": 39609, "10": 39610, "11": 39611, "12": 39612, "13": 39613, "14": 39614,
+            "15": 39615, "16": 39616}
+PARTS = ROOT / "data" / "aihub_raw" / "parts"
+
+
+class _Resume(io.RawIOBase):
+    """HTTP body that reconnects with a Range header where it broke off."""
+
+    def __init__(self, url: str, headers: dict):
+        self.url, self.headers, self.pos, self.r = url, headers, 0, None
+        self.total = None
+
+    def _open(self):
+        import urllib.request
+        h = dict(self.headers, **({"Range": f"bytes={self.pos}-"} if self.pos else {}))
+        for attempt in range(30):
+            try:
+                import ssl
+                import certifi
+                ctx = ssl.create_default_context(cafile=certifi.where())
+                self.r = urllib.request.urlopen(urllib.request.Request(self.url, headers=h), timeout=120, context=ctx)
+                if self.total is None:
+                    self.total = int(self.r.headers.get("Content-Length") or 0)
+                if self.pos and self.r.status != 206:
+                    raise IOError(f"server ignored Range (HTTP {self.r.status})")
+                return
+            except Exception as e:  # noqa: BLE001
+                print(f"[ksl] download: {e}; retry {attempt + 1}", flush=True)
+                time.sleep(min(300, 10 * (attempt + 1)))
+        raise IOError("download failed")
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        for _ in range(30):
+            if self.r is None:
+                self._open()
+            try:
+                n = self.r.readinto(b)
+                if n == 0 and self.total and self.pos < self.total:
+                    raise IOError("early end")
+                self.pos += n
+                return n
+            except Exception as e:  # noqa: BLE001
+                print(f"[ksl] download dropped at {self.pos / 1e9:.2f} GB ({e}); resuming", flush=True)
+                self.r = None
+                time.sleep(10)
+        raise IOError("download failed")
+
+
+def fetch(signer: str) -> Path:
+    """Download one signer's WORD keypoint zip parts into data/aihub_raw/parts/<signer>/."""
+    import tarfile
+    key = os.environ.get("AIHUB_APIKEY")
+    if not key:
+        raise SystemExit("set AIHUB_APIKEY (AI-Hub > 마이페이지 > API 키)")
+    out = PARTS / signer
+    done = out / ".done"
+    if done.exists():
+        return out
+    out.mkdir(parents=True, exist_ok=True)
+    src = _Resume(f"{API}?fileSn={WORD_KEY[signer]}", {"apikey": key})
+    t0 = time.time()
+    with tarfile.open(fileobj=io.BufferedReader(src, 1 << 20), mode="r|") as tf:
+        for m in tf:
+            if not m.isfile():
+                continue
+            dst = out / Path(m.name).name
+            with tf.extractfile(m) as f, open(dst, "wb") as g:
+                shutil.copyfileobj(f, g, 1 << 20)
+            print(f"[ksl] REAL{signer}: {dst.name} ({src.pos / 1e9:.1f} GB, "
+                  f"{src.pos / 1e6 / max(1, time.time() - t0):.1f} MB/s)", flush=True)
+    done.touch()
+    return out
+
+
+class Parts(io.RawIOBase):
+    """Read-only, seekable view of <name>.zip.part0, part1, ... as one file (for zipfile)."""
+
+    def __init__(self, files: list[Path]):
+        self.f = sorted(files, key=lambda p: int(re.search(r"part(\d+)$", p.name).group(1)))
+        self.sizes = [p.stat().st_size for p in self.f]
+        self.starts = np.cumsum([0] + self.sizes[:-1])
+        self.size = sum(self.sizes)
+        self.pos = 0
+        self.h = [None] * len(self.f)
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.pos
+
+    def seek(self, off, whence=0):
+        self.pos = off if whence == 0 else self.pos + off if whence == 1 else self.size + off
+        return self.pos
+
+    def readinto(self, b):
+        if self.pos >= self.size:
+            return 0
+        i = int(np.searchsorted(self.starts, self.pos, side="right") - 1)
+        if self.h[i] is None:
+            self.h[i] = open(self.f[i], "rb")
+        self.h[i].seek(self.pos - int(self.starts[i]))
+        n = self.h[i].readinto(memoryview(b)[: min(len(b), int(self.starts[i]) + self.sizes[i] - self.pos)])
+        self.pos += n
+        return n
+
+
+def open_keypoint_zip(signer: str) -> zipfile.ZipFile:
+    zp = AIHUB / f"{signer}_real_word_keypoint.zip"
+    if zp.exists():
+        return zipfile.ZipFile(zp)
+    parts = list((PARTS / signer).glob(f"{signer}_real_word_keypoint.zip.part*"))
+    if not parts:
+        raise SystemExit(f"[ksl] no keypoints for REAL{signer}: run --fetch {signer} (AIHUB_APIKEY) or put "
+                         f"{zp.name} in {AIHUB}")
+    return zipfile.ZipFile(io.BufferedReader(Parts(parts), 1 << 20))
+
+
 # ---------------------------------------------------------------- AI-Hub (OpenPose json)
 def _pts(a, n):
     a = np.asarray(a or [np.nan] * (3 * n), np.float32).reshape(n, 3)
@@ -179,10 +314,7 @@ def openpose_frame(js: dict):
 
 
 def _aihub_signer(signer: str, glosses: list[str], ids: dict, morph: dict):
-    zp = AIHUB / f"{signer}_real_word_keypoint.zip"
-    if not zp.exists():
-        raise SystemExit(f"[ksl] missing {zp} (AI-Hub 수어 영상 > REAL > WORD keypoint, signer {signer})")
-    z = zipfile.ZipFile(zp)
+    z = open_keypoint_zip(signer)
     frames = defaultdict(list)
     for n in z.namelist():
         m = re.search(r"NIA_SL_WORD(\d+)_REAL(\d+)_([A-Z])_(\d+)_keypoints\.json$", n)
@@ -215,9 +347,7 @@ def _aihub_signer(signer: str, glosses: list[str], ids: dict, morph: dict):
     print(f"[ksl] AI-Hub REAL{signer}: {done} new clips, {skipped} without a raised hand", flush=True)
 
 
-def aihub(signers: list[str], n: int | None):
-    idx = index()
-    gl = vocab(n)
+def _morph() -> dict:
     z = zipfile.ZipFile(AIHUB / "01_real_word_morpheme.zip")
     morph = {}
     for name in z.namelist():
@@ -226,8 +356,31 @@ def aihub(signers: list[str], n: int | None):
             d = json.loads(z.read(name))
             if d["data"]:
                 morph[(int(m.group(1)), m.group(2))] = (d["data"][0]["start"], d["data"][-1]["end"])
+    return morph
+
+
+def aihub(signers: list[str], n: int | None):
+    idx, gl, morph = index(), vocab(n), _morph()
     for s in signers:
         _aihub_signer(s, gl, idx["aihub"], morph)
+
+
+def fetch_convert(signers: list[str], n: int | None, keep: bool = False):
+    """Per signer: download -> clips -> delete the parts (one signer on disk at a time)."""
+    idx, gl, morph = index(), vocab(n), _morph()
+    for s in signers:
+        if (CLIPS / "aihub" / f".REAL{s}.done").exists():
+            print(f"[ksl] REAL{s}: already converted", flush=True)
+            continue
+        free = shutil.disk_usage(ROOT).free / 1e9
+        if free < 16 and not (PARTS / s / ".done").exists():
+            raise SystemExit(f"[ksl] only {free:.0f} GB free - need ~16 GB for one signer")
+        fetch(s)
+        _aihub_signer(s, gl, idx["aihub"], morph)
+        (CLIPS / "aihub" / f".REAL{s}.done").touch()
+        if not keep:
+            shutil.rmtree(PARTS / s)
+            print(f"[ksl] REAL{s}: parts deleted", flush=True)
 
 
 # ---------------------------------------------------------------- 공유마당 (video -> MediaPipe)
@@ -314,6 +467,8 @@ def main():
     ap.add_argument("--index", action="store_true")
     ap.add_argument("--aihub", action="store_true")
     ap.add_argument("--signers", nargs="*", default=["01"])
+    ap.add_argument("--fetch", nargs="*", metavar="SIGNER", help="download + convert + delete, e.g. 02 03")
+    ap.add_argument("--keep-parts", action="store_true")
     ap.add_argument("--gongu", action="store_true")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--vocab", type=int, default=None, help="first N glosses only (default: all)")
@@ -323,6 +478,8 @@ def main():
         build_index()
     if a.aihub:
         aihub(a.signers, a.vocab)
+    if a.fetch:
+        fetch_convert(a.fetch, a.vocab, a.keep_parts)
     if a.gongu:
         gongu(a.vocab, a.workers)
     for n in a.pack or []:
