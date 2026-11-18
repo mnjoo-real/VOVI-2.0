@@ -60,6 +60,11 @@ PRESETS: dict[str, Style] = {
 BG, CARD, EDGE = "#1e1e1e", "#262626", "#484848"
 INK, ACCENT = "#f5f5f5", "#4a90e2"
 HEAD_SCALE = 1.45
+# puffed cheeks (head frame, unit = head radius, y down): bulge from below the nose to above
+# the chin, widest at mouth height (the mouth line sits at y = 0.45). 0.155 r = 7.4 SVG units
+# per side at full puff on the default 360 x 400 card (head radius ~48).
+CHEEK_Y = (0.10, 0.45, 0.85)
+CHEEK_PUFF_R = 0.155
 
 
 def _f(x: float) -> str:
@@ -157,10 +162,38 @@ class SvgRenderer:
             return N.from_geometry(geo.features(frame), self.neutral)
         return N.empty(), (0.0, 0.0, 0.0)
 
+    def _head_outline(self, c, r, puff: float, roll: float = 0.0):
+        """Head contour as one closed <path>. With puffed cheeks only the sides between
+        below the nose and above the chin move outward (horizontally, in the head frame);
+        forehead, temples and chin stay on the circle. The bulge is largest at mouth height
+        and eases to 0 above and below (raised cosine, zero slope at both ends).
+        The path is a Catmull-Rom spline through the outline samples, so it passes exactly
+        through them: the drawn contour at mouth height moves by CHEEK_PUFF_R * r * puff."""
+        n = 96
+        ph = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        x, y = np.cos(ph), np.sin(ph)                     # head frame, y down, unit radius
+        if puff > 0:
+            w = np.zeros(n)
+            up = (y >= CHEEK_Y[0]) & (y <= CHEEK_Y[1])
+            lo = (y > CHEEK_Y[1]) & (y <= CHEEK_Y[2])
+            w[up] = 0.5 - 0.5 * np.cos(np.pi * (y[up] - CHEEK_Y[0]) / (CHEEK_Y[1] - CHEEK_Y[0]))
+            w[lo] = 0.5 - 0.5 * np.cos(np.pi * (CHEEK_Y[2] - y[lo]) / (CHEEK_Y[2] - CHEEK_Y[1]))
+            x = x + np.sign(x) * CHEEK_PUFF_R * puff * w
+        R = np.array([[math.cos(roll), -math.sin(roll)], [math.sin(roll), math.cos(roll)]])
+        P = c + r * (np.stack([x, y], 1) @ R.T)
+        d = [f"M{_f(P[0, 0])},{_f(P[0, 1])}"]
+        for i in range(n):                                # Catmull-Rom -> cubic Bezier, closed
+            p0, p1, p2, p3 = P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n]
+            b1, b2 = p1 + (p2 - p0) / 6, p2 - (p3 - p1) / 6
+            d.append(f"C{_f(b1[0])},{_f(b1[1])} {_f(b2[0])},{_f(b2[1])} {_f(p2[0])},{_f(p2[1])}")
+        self._path(" ".join(d) + " Z")
+
     def _face(self, frame, st):
         pose = frame["pose"]
         c, r = self._head_geom(pose, frame.get("face"))
-        self._circle(c, r)
+        ch0, (_, _, roll0) = self._channels(frame) if st.face > 0 else (N.empty(), (0.0, 0.0, 0.0))
+        puff0 = float(np.clip(ch0.get("cheekPuff", 0.0) * st.nmm_gain, 0, 1)) if st.face > 0 else 0.0
+        self._head_outline(c, r, puff0, roll0 * min(st.nmm_gain, 1.5) * (-1.0 if self.mirror else 1.0))
         cue = frame.get("head_cue")
         if cue == "shake":            # dashed arcs on both sides: head shaking (negation)
             for s in (-1, 1):
@@ -240,6 +273,8 @@ class SvgRenderer:
         lc = (cx + width * mx, my - 0.16 * smile["Left"])    # signer's left corner
         rc = (cx - width * mx, my - 0.16 * smile["Right"])
         pressed = max(v("mouthRollLower"), v("mouthRollUpper"), 0.5 * (v("mouthPressLeft") + v("mouthPressRight")))
+        if v("cheekPuff") > 0.2:            # air held in the cheeks: the plain closed lip line
+            pressed = 0.0
         A, B = P(*rc), P(*lc)
         if max(funnel, pucker) > 0.45 and opening < 0.25:     # rounded "o"/"oo" mouth morpheme
             o_r = 0.05 + 0.10 * funnel
@@ -277,13 +312,7 @@ class SvgRenderer:
             t1, t2 = P(cx - 0.11, mouth_bottom + L), P(cx + 0.11, mouth_bottom + L)
             self._path(f"M{_f(a[0])},{_f(a[1])} C{_f(t1[0])},{_f(t1[1])} {_f(t2[0])},{_f(t2[1])} {_f(b[0])},{_f(b[1])}",
                        w=w2, fill=CARD)
-        # ---- puffed cheeks: brackets beside the mouth (only when active)
-        puff = v("cheekPuff")
-        if puff > 0.2:
-            for s in (1, -1):
-                bx = cx + s * (width + 0.10 + 0.10 * puff)
-                a, m, b = P(cx + s * (width + 0.10), my - 0.15), P(bx + s * 0.06, my), P(cx + s * (width + 0.10), my + 0.15)
-                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}", w=w2)
+        # puffed cheeks are drawn by the head outline (_head_outline), not by marks on the face
 
     # ----------------------------------------------------------------- hands
     def _hand(self, pose, hand, side, st):

@@ -110,7 +110,7 @@ def face(k: float, u: float, lang: str, onset: float = 0.15) -> dict[str, float]
         if k < 1.0:
             return None
         return {"cheekPuff": 0.75 * a * env, "jawOpen": 0.0, "mouthClose": 0.0, "mouthFunnel": 0.0,
-                "mouthPucker": 0.0, "mouthPressLeft": 0.3 * a * env, "mouthPressRight": 0.3 * a * env,
+                "mouthPucker": 0.0, "mouthPressLeft": 0.0, "mouthPressRight": 0.0,   # lips closed, not pressed
                 "mouthStretchLeft": 0.0, "mouthStretchRight": 0.0}
     if k > 1.0:
         opened = min(1.0, max(0.0, (u - onset) / 0.06))          # opens at movement onset
