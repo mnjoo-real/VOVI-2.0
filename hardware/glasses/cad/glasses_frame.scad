@@ -88,6 +88,8 @@ module temple() {
             translate([brow_x - tab[0], yT - tab[1] / 2, zT - tab[2] / 2]) cube(tab);          // screw tab
         }
         translate([brow_x - tab[0] / 2, yT, zT]) rotate([90, 0, 0]) cylinder(d = 2.4, h = 20, center = true);
+        // countersink for an M2 flat-head (head 4 mm) self-tapping screw, on the temple's outer face
+        translate([brow_x - tab[0] / 2, yT - tab[1] / 2 - 0.01, zT]) rotate([-90, 0, 0]) cylinder(h = 1.3, d1 = 4.4, d2 = 2.2);
     }
 }
 
