@@ -16,7 +16,7 @@ PART = "assembly";
 xiao     = [21.0, 17.8, 1.2];   // board (Seeed wiki: 21 x 17.8 mm; with Sense board 21 x 17.8 x 15)
 xiao_h   = 4.5;                 // board + parts
 sense_h  = 16;                  // XIAO + Sense board stack incl. camera connector - MEASURE
-battery  = [40, 25, 6.5];       // LiPo 602535 (35 x 25 x 6 mm, 500 mAh, ~10 g) + PCM board / wire bend room
+battery  = [40, 26, 6.5];       // YJ602535 (35 x 25 x 6 mm, 500 mAh) + PCM / tape bulge / wire bend room
 usb      = [10, 4.5];           // USB-C opening (w, h)
 switch_  = [9.5, 4.5];          // slide switch body opening (SS-12D00 class)
 wall = 1.6; clear = 0.4; lid_t = 1.6; $fn = 40;

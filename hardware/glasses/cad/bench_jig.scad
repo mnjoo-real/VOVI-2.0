@@ -13,7 +13,7 @@ PART = "assembly";
 
 lens_d   = 50;          // lens diameter (bought: 5 cm biconvex, f ~11 cm)
 lens_t   = 2.5;         // lens EDGE thickness (2 mm + clearance; the 7 mm centre sits in the aperture)
-bs       = [25, 19, 3.2];   // beam splitter plate (width, height, thickness): 3 mm acrylic half-mirror
+bs       = [25, 20, 3.2];   // beam splitter plate (width, height, thickness): 3 mm acrylic half-mirror
 board_max = 46;         // largest display board that fits the display holder
 
 rail     = [160, 20, 6];    // length (x), width, height
@@ -99,7 +99,7 @@ module bs_holder() {
 // tolerance coupon: holes for the lens and slots for the plates, printed sizes marked in mm
 module coupon() {
     ds = [lens_d - 0.2, lens_d + 0.2, lens_d + 0.6];
-    ts = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0];
+    ts = [1.0, 1.2, 2.4, 3.2, 3.4, 3.6];     // mirror 1 mm, mirror + foam, half-mirror 3 mm
     difference() {
         cube([max(len(ds) * (lens_d + 6) + 4, 6 * 28 + 10), lens_d + 26, 3]);
         for (i = [0 : len(ds) - 1]) {

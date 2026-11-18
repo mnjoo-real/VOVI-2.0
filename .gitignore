@@ -30,3 +30,6 @@ hardware/glasses/firmware/**/secrets.h
 data/glasses_calib.json
 # face photos for fitting the printed frame (personal data)
 hardware/glasses/face/
+
+# print package for sending (rebuilt from cad/, large)
+hardware/glasses/print_package/
