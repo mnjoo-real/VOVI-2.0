@@ -4,7 +4,7 @@
     python -m vovi_recog.ksl --aihub --signers 01    # AI-Hub keypoints (OpenPose json in the zip) -> clips
     AIHUB_APIKEY=... python -m vovi_recog.ksl --fetch 02 03 04   # download (AI-Hub API) -> clips -> delete, per signer
     python -m vovi_recog.ksl --gongu --workers 3     # 공유마당 videos -> MediaPipe -> clips (other signers)
-    python -m vovi_recog.ksl --pack 100 300 880      # -> data/ksl_recog/ksl_kp_<N>.npz (train.py input)
+    python -m vovi_recog.ksl --pack 100 300 880      # -> data/ksl_recog/ksl_kp_<N>_s<signers>.npz (train.py input)
     python -m vovi_recog.train --data data/ksl_recog/ksl_kp_300.npz --no-face --stabilize --jitter-aug \
         --out models/recog/ksl300
 
@@ -450,7 +450,8 @@ def pack(n: int) -> Path:
         meta["start"].append(off)
         meta["length"].append(T)
         off += T
-    out = OUT / f"ksl_kp_{n}.npz"
+    k = len({sg for sg, sp in zip(meta["signer"], meta["split"]) if sp == "train"})
+    out = OUT / f"ksl_kp_{n}_s{k:02d}.npz"             # vocabulary size + number of AI-Hub signers
     np.savez_compressed(out, glosses=np.array(gl), fps=np.float32(30 / STEP), zero_z=True,
                         **{k: np.concatenate(v) for k, v in cat.items()},
                         label=np.array(meta["label"], np.int16), signer=np.array(meta["signer"]),
