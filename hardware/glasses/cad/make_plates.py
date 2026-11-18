@@ -49,12 +49,12 @@ PARTS = {
 }
 
 # plate -> (parts, how many times to print it, what it is for)
-PLATES = {
+PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "A_module_right": (["housing_R", "lid_R", "carriage_R", "bs_clamp_R", "elec_pod", "elec_lid"], 3,
                        "right display module + electronics pod - one each for: deaf mono, deaf binocular, hearing"),
-    "B_module_left": (["housing_L", "lid_L", "carriage_L", "bs_clamp_L"], 1, "left display module - deaf binocular"),
+    "B_module_left_camera": (["housing_L", "lid_L", "carriage_L", "bs_clamp_L", "cam_pod", "cam_lid"], 1,
+                             "left display module (deaf binocular) + camera pod (hearing)"),
     "C_frame": (["frame_front", "temple_R", "temple_L"], 3, "printed glasses frame - one per pair of glasses"),
-    "D_camera_pod": (["cam_pod", "cam_lid"], 1, "camera pod (XIAO ESP32S3 Sense) - hearing glasses"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
@@ -158,7 +158,7 @@ def pack(items, bed):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bed", type=float, default=220.0)
+    ap.add_argument("--bed", type=float, default=256.0, help="bed size, mm (X1 Carbon: 256)")
     a = ap.parse_args()
     parts_dir, plates_dir = CAD / "stl" / "parts", CAD / "stl" / "plates"
     parts_dir.mkdir(parents=True, exist_ok=True)
@@ -178,12 +178,13 @@ def main():
         h_max = tris.reshape(-1, 3)[:, 2].max()
         rows.append((plate, copies, what, len(names), g, h_max, v[:, 0].max(), v[:, 1].max()))
         print(f"{plate}: {len(names)} parts, {v[:, 0].max():.0f} x {v[:, 1].max():.0f} x {h_max:.0f} mm, ~{g:.0f} g")
-    # time: 0.2 mm layers; ~12 g/h on a classic bed-slinger (50-60 mm/s), ~35 g/h on a fast CoreXY
-    lines = ["| plate | prints | parts | footprint (mm) | height (mm) | filament / print | time / print (fast CoreXY ~ classic) |",
+    # time on the X1 Carbon, 0.20 mm Standard profile: small wall-heavy parts run ~28-40 g/h
+    # (acceleration and minimum layer time limit it), + ~10 min for heating / leveling / calibration
+    lines = ["| plate | prints | parts | footprint (mm) | height (mm) | filament / print | X1C time / print (est.) |",
              "|---|---|---|---|---|---|---|"]
     tot_g = tot_fast = tot_slow = 0.0
     for plate, copies, what, n, g, h, w, d in rows:
-        fast, slow = g / 35 + 0.15, g / 12 + 0.25
+        fast, slow = g / 40 + 0.17, g / 28 + 0.17
         tot_g += g * copies
         tot_fast += fast * copies
         tot_slow += slow * copies
@@ -191,7 +192,7 @@ def main():
                      f"{fast:.1f} h ~ {slow:.1f} h |")
     lines.append(f"| **total** | | | | | **~{tot_g:.0f} g** | **{tot_fast:.0f} h ~ {tot_slow:.0f} h** |")
     (plates_dir / "plates.md").write_text(
-        f"# Plates ({a.bed:.0f} × {a.bed:.0f} mm bed)\n\nEstimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, "
+        f"# Plates (Bambu Lab X1 Carbon, {a.bed:.0f} × {a.bed:.0f} mm bed)\n\nEstimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, "
         "20 % infill, PLA 1.24 g/cm³); the slicer gives the exact time.\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 

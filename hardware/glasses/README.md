@@ -49,7 +49,7 @@
 | `optics/optics.py` | 광학 계산: 거리 a·b·c, 시야각, 필요한 렌즈 지름, 거울/하프 미러 크기, 초점 민감도. `--write`로 `cad/params.scad` 생성 |
 | `cad/params.scad` | 계산 결과 (직접 고치지 말고 optics.py로 다시 생성) |
 | `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
-| **`cad/stl/plates/`** | **출력용 판 STL 5종** (출력 방향·배치·마우스 이어 포함) — `PRINT.md` |
+| **`cad/stl/plates/`** | **출력용 판 STL 4종** (X1 Carbon 256 mm 판, 출력 방향·배치·마우스 이어 포함) — `PRINT.md` |
 | `cad/stl/parts/` | 부품별 STL (설계 방향). `cad/make_plates.py`가 모든 `.scad`에서 다시 생성 |
 | `cad/pods.scad` | 전자부품 포드(XIAO + 배터리 + 스위치), 카메라 포드(청인용, XIAO Sense) |
 | `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |

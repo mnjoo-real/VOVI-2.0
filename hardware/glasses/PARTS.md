@@ -149,4 +149,4 @@
 6. 벤치 지그(`cad/stl/plates/E_bench_jig.stl`)에서 디스플레이–렌즈 거리를 실측 → 계산값 93.8 mm와 비교
 
 ## 7. 3D 프린팅
-**`PRINT.md`** — 출력 판 5종(`cad/stl/plates/`), 횟수, 예상 시간, 슬라이서 설정, 조립 순서.
+**`PRINT.md`** — 출력 판 4종·8장(`cad/stl/plates/`, Bambu Lab X1 Carbon 기준), 횟수, 예상 시간, 슬라이서 설정, 조립 순서.
