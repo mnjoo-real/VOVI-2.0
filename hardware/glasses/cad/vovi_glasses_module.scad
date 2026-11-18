@@ -19,23 +19,26 @@ EYE = "right";
 SHOW_LID = true;        // assembly: false shows the light path inside
 
 // ---------------------------------------------------------------- parts you buy (MEASURE)
-board = [40, 40, 3.2];       // OLED module PCB: width (y), height (z), PCB + panel thickness (x)
-board_back = 6;              // room behind the board for pins / cable
-lens_t = 4.5;                // lens edge thickness (plano-convex f75 dia 25: ~4)
+board = [46, 46, 5];         // display board pocket: width (y), height (z), board + panel thickness (x).
+                             // LOOSE by default: any board up to 45 x 45 x 4.5 fits; fill the gap with foam tape
+board_back = 8;              // room behind the board for pins / cable
+lens_t = 5.5;                // lens slot width: any edge thickness 3-5 mm, shim with tape
 // mirror / beam splitter must cover the ray bundle: mirror_min / bs_min come from optics.py
 // default: the minimum from optics.py rounded up + 2 mm - replace with the size you cut / buy
-mirror = [ceil(mirror_min[0]) + 2, ceil(mirror_min[1]) + 2, 1.1];   // FRONT-SURFACE mirror: width (along 45°), height, thickness
-bs = [ceil(bs_min[0]) + 2, ceil(bs_min[1]) + 2, 1.5];               // beam splitter plate (30R/70T)
+mirror = [ceil(mirror_min[0]) + 2, ceil(mirror_min[1]) + 2, 2.4];   // FRONT-SURFACE mirror: width (along 45°), height,
+                             // gap behind the 45° plane: 1-2 mm glass + foam tape behind it (reflecting face on the plane)
+bs = [ceil(bs_min[0]) + 2, ceil(bs_min[1]) + 2, 2.2];               // beam splitter plate (30R/70T); slot fits 1-2 mm, glue / tape
 m2 = 2.4;                    // M2 screw clearance
 
 // ---------------------------------------------------------------- design choices
 wall = 2.0;
-clear = 0.25;                // printing clearance per side
+clear = 0.35;                // printing clearance per side (loose)
 car_wall = 1.6;              // carriage side / top walls
 car_floor = 4.0;             // carriage floor (M2 thread)
 lip = 1.2;                   // carriage front lip (holds the board, window for the panel)
-slide = 10;                  // OLED focus travel, +-mm (focus moves ~1 m per mm, see optics.py)
-temple = [4.5, 7];           // glasses temple cross-section: width (y), height (z) - MEASURE
+slide = 15;                  // OLED focus travel, +-mm (focus moves ~1 m per mm, see optics.py)
+TEMPLE_MOUNT = "ziptie";     // "ziptie": 2 bridges with a tunnel, any temple (cable ties around it) | "clip": snap clips
+temple = [4.5, 7];           // clip mount only: glasses temple cross-section width (y), height (z) - MEASURE
 temple_y = undef;            // temple centre y (eye axis = 0); undef = over the housing's inner edge - MEASURE
 temple_z = 2;                // gap between the housing top and the temple
 $fn = 72;
@@ -97,8 +100,15 @@ module housing() {
 }
 
 // C-clips on the housing top that snap over the glasses temple (it runs along x)
+mount_w = TEMPLE_MOUNT == "ziptie" ? 12 : temple[0] + 2 * wall;    // footprint across the temple (y)
 module temple_clips() {
-    for (x = clip_x)
+    if (TEMPLE_MOUNT == "ziptie")
+        for (x = clip_x)                                  // bridge with a tunnel for a 2.5-4 mm cable tie
+            translate([x, clip_y - mount_w / 2, top_z - 0.01]) difference() {
+                cube([8, mount_w, 4.5]);
+                translate([(8 - 4.6) / 2, -1, 1.2]) cube([4.6, mount_w + 2, 2]);
+            }
+    else for (x = clip_x)
         translate([x, clip_y, top_z - 0.01]) difference() {
             translate([0, -temple[0] / 2 - wall, 0]) cube([8, temple[0] + 2 * wall, temple_z + temple[1] + wall]);
             translate([-1, -temple[0] / 2 - clear, temple_z]) cube([10, temple[0] + 2 * clear, temple[1] + clear]);
@@ -116,8 +126,8 @@ module lid() {
         }
         beyond_mirror(mirror[2] + wall);
         for (x = clip_x)                                  // openings for the temple clips
-            translate([x - clear, clip_y - temple[0] / 2 - wall - clear, top_z - 1])
-                cube([8 + 2 * clear, temple[0] + 2 * wall + 2 * clear, wall + 2]);
+            translate([x - clear, clip_y - mount_w / 2 - clear, top_z - 1])
+                cube([8 + 2 * clear, mount_w + 2 * clear, wall + 2]);
     }
     // tab that keeps the lens down in its slot
     translate([bs_x - 4, lens_y - lens_t / 2, lens_d / 2 + clear]) cube([8, lens_t, top_z - lens_d / 2 - clear]);

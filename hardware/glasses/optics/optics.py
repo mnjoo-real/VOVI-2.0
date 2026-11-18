@@ -61,22 +61,24 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--f", type=float, nargs="+", default=[100.0], help="lens focal length(s), mm")
     ap.add_argument("--V", type=float, default=1500.0, help="where the image should float, mm (conversation)")
-    ap.add_argument("--display", default="1.5", choices=list(DISPLAYS))
+    ap.add_argument("--display", default="1.54", choices=list(DISPLAYS))
     ap.add_argument("--lens-d", type=float, default=30.0, help="lens diameter you will buy, mm")
     ap.add_argument("--s", type=float, default=30.0,
                     help="beam splitter centre to eye, mm (a 36 mm plate at 45° is ~25 mm deep: clear the glasses lens ~12 mm from the eye)")
     ap.add_argument("--lat", type=float, default=None,
                     help="eye axis to the temple-side optical axis (mirror), mm; default: from --face")
-    ap.add_argument("--face", type=float, default=35.0,
+    ap.add_argument("--face", type=float, default=38.0,
                     help="MEASURE: pupil to the side of your face (skin at the outer eye corner / temple), mm. "
                          "The housing's inner wall must stay outside it")
     ap.add_argument("--b", type=float, default=23.0,
                     help="mirror to lens, mm (lens close to the beam splitter keeps e and D small)")
     ap.add_argument("--eyebox", type=float, default=6.0)
+    ap.add_argument("--board", type=float, default=46.0,
+                    help="display board pocket width, mm (default: the display's board; the CAD uses 46 = loose)")
     ap.add_argument("--write", action="store_true", help="write ../cad/params.scad for the first --f")
     a = ap.parse_args()
     disp = DISPLAYS[a.display]
-    half_house = disp["board"] / 2 + 1.6 + 0.25 + 2.0          # carriage wall + clearance + housing wall
+    half_house = (a.board or disp["board"]) / 2 + 1.6 + 0.35 + 2.0   # carriage wall + clearance + housing wall
     lat_min = a.face + 2 + half_house                          # 2 mm air gap to the skin
     if a.lat is None:
         a.lat = lat_min
