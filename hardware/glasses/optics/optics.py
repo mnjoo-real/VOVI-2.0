@@ -30,6 +30,7 @@ DISPLAYS = {   # active area width x height (mm), pixels - check the seller's da
     "0.96": {"name": '0.96" mono OLED (SSD1306, KCF prototype)', "w": 21.7, "h": 10.9, "px": 128, "board": 27.0},
     "1.54": {"name": '1.54" 240x240 IPS LCD (ST7789)', "w": 27.7, "h": 27.7, "px": 240, "board": 40.0},
     "1.3": {"name": '1.3" 240x240 IPS LCD (ST7789)', "w": 23.4, "h": 23.4, "px": 240, "board": 30.0},
+    "1.69": {"name": '1.69" 240x280 IPS LCD (ST7789, bought)', "w": 27.97, "h": 32.63, "px": 240, "board": 46.0},
 }
 
 
@@ -38,7 +39,7 @@ def image_distance(f: float, d: float) -> float:
     return math.inf if d >= f else f * d / (f - d)
 
 
-def design(f: float, V: float, W: float, px: int, s: float, lat: float, b: float, eyebox: float) -> dict:
+def design(f: float, V: float, W: float, px: int, s: float, lat: float, b: float, eyebox: float, H: float | None = None) -> dict:
     d = f * V / (f + V)
     fov = 2 * math.degrees(math.atan(W / 2 / d))
     c = lat - b
@@ -50,9 +51,16 @@ def design(f: float, V: float, W: float, px: int, s: float, lat: float, b: float
     t = (d - b) / d
     mirror_half = max(abs(W / 2 * (1 - t) + sg * R * t) for sg in (1, -1))
     bs_half = eyebox / 2 + s * math.tan(math.radians(fov / 2))   # every field angle still hits the eyebox
+    # heights from the screen's height (a 240x280 panel is taller than wide)
+    H = H or W
+    vfov = 2 * math.degrees(math.atan(H / 2 / d))
+    Rv = (2 * e * math.tan(math.radians(vfov / 2)) + eyebox) / 2
+    mirror_hh = max(abs(H / 2 * (1 - t) + sg * Rv * t) for sg in (1, -1))
+    bs_hh = eyebox / 2 + s * math.tan(math.radians(vfov / 2))
+    D = max(D, 2 * Rv)
     return {"f": f, "d": d, "a": d - b, "b": b, "c": c, "e": e, "fov": fov, "D_min": D,
-            "mirror": (2 * mirror_half * math.sqrt(2) + 2, 2 * mirror_half + 2),
-            "bs": (2 * bs_half * math.sqrt(2) + 2, 2 * bs_half + 2),
+            "mirror": (2 * mirror_half * math.sqrt(2) + 2, 2 * mirror_hh + 2),
+            "bs": (2 * bs_half * math.sqrt(2) + 2, 2 * bs_hh + 2),
             "px_per_deg": px / fov,
             "V_minus1": image_distance(f, d - 1), "V_plus1": image_distance(f, d + 1)}
 
@@ -61,7 +69,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--f", type=float, nargs="+", default=[110.0], help="lens focal length(s), mm (bought: 5 cm biconvex, f ~11 cm)")
     ap.add_argument("--V", type=float, default=1500.0, help="where the image should float, mm (conversation)")
-    ap.add_argument("--display", default="1.54", choices=list(DISPLAYS))
+    ap.add_argument("--display", default="1.69", choices=list(DISPLAYS))
     ap.add_argument("--lens-d", type=float, default=50.0, help="lens diameter, mm (bought: 50)")
     ap.add_argument("--s", type=float, default=30.0,
                     help="beam splitter centre to eye, mm (a 36 mm plate at 45° is ~25 mm deep: clear the glasses lens ~12 mm from the eye)")
@@ -91,7 +99,7 @@ def main():
           f"{'display -1 mm':>13} {'+1 mm':>8}")
     rows = []
     for f in a.f:
-        r = design(f, a.V, disp["w"], disp["px"], a.s, a.lat, a.b, a.eyebox)
+        r = design(f, a.V, disp["w"], disp["px"], a.s, a.lat, a.b, a.eyebox, disp["h"])
         rows.append(r)
         ok = "ok" if r["D_min"] <= a.lens_d else f"> {a.lens_d:.0f} mm lens!"
         fmt = lambda v: "inf" if math.isinf(v) else f"{v / 1000:.2f} m"   # noqa: E731

@@ -21,7 +21,8 @@
 
 // ---- configuration -----------------------------------------------------------------------
 #define EYES 2                  // 1 = monocular, 2 = binocular
-#define DISPLAY_ST7789_240      // 1.54" 240x240 IPS LCD
+#define DISPLAY_ST7789_280      // 1.69" 240x280 IPS LCD (bought)
+// #define DISPLAY_ST7789_240   // 1.54" 240x240 IPS LCD
 // #define DISPLAY_SSD1351_128  // 1.5" 128x128 RGB OLED
 
 // ---- wiring (XIAO ESP32S3 pin labels -> GPIO) ----------------------------------------------
@@ -38,7 +39,10 @@
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_DC, GFX_NOT_DEFINED /* CS driven below */, PIN_SCK, PIN_MOSI,
                                             GFX_NOT_DEFINED);
-#ifdef DISPLAY_ST7789_240
+#if defined(DISPLAY_ST7789_280)
+// 240x280 panel on the 240x320 ST7789 RAM: 20-row offset top and bottom
+Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_RST, 0 /* rotation */, true /* IPS */, 240, 280, 0, 20, 0, 20);
+#elif defined(DISPLAY_ST7789_240)
 // ST7789 datasheet (참고문헌/ST7789.pdf): VDD 2.4-3.3 V, I/O 1.65-3.3 V; SPI write clock >= 16 ns (<= 62.5 MHz).
 // Its RAM is 240x320, so a 240x240 panel needs a row offset of 80 when rotated by 180 deg (rotation 2):
 // if the picture is cut / shifted after changing the rotation, add the offsets (0, 0, 0, 80) to this constructor.
@@ -86,7 +90,8 @@ bool readJpeg(WiFiClient &c, uint8_t *dst, uint32_t &n) {
 void show(uint8_t *data, uint32_t n) {
   if (jpeg.openRAM(data, n, drawBlock)) {
     jpeg.setPixelType(RGB565_BIG_ENDIAN);
-    jpeg.decode(0, 0, 0);
+    // centre the frame (240x240 from the laptop on a 240x280 panel: 20 black = see-through rows above / below)
+    jpeg.decode((gfx->width() - jpeg.getWidth()) / 2, (gfx->height() - jpeg.getHeight()) / 2, 0);
     jpeg.close();
   }
 }
@@ -107,7 +112,7 @@ void setup() {
   pinMode(PIN_CS_L, OUTPUT);
 #endif
   select('B');                                  // both displays get the same init sequence
-#ifdef DISPLAY_ST7789_240
+#if defined(DISPLAY_ST7789_240) || defined(DISPLAY_ST7789_280)
   pinMode(PIN_BL, OUTPUT);
   digitalWrite(PIN_BL, HIGH);
 #endif
