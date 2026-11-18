@@ -44,6 +44,9 @@ STEP = 2               # keep every 2nd frame (~15 fps)
 
 
 def rows() -> list[dict]:
+    if not all((META / f"{sp}.csv").exists() for sp in ("train", "val", "test")):
+        from vovi_hud.sign.aslcitizen import URL, load_meta, open_zip      # first run on a new PC
+        load_meta(open_zip(URL))
     out = []
     for split in ("train", "val", "test"):
         with open(META / f"{split}.csv", encoding="utf-8") as f:
@@ -164,13 +167,16 @@ def _job(args):
             err = e
     else:
         return f"download failed ({err})", r["Gloss"]
-    with tempfile.NamedTemporaryFile(suffix=".mp4") as tf:
+    # delete=False + close before reading: Windows cannot open a temp file a second time while it is open
+    tf = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+    try:
         tf.write(data)
-        tf.flush()
-        try:
-            d = track_video(Path(tf.name))
-        except Exception as e:  # noqa: BLE001
-            return f"track failed ({e})", r["Gloss"]
+        tf.close()
+        d = track_video(Path(tf.name))
+    except Exception as e:  # noqa: BLE001
+        return f"track failed ({e})", r["Gloss"]
+    finally:
+        Path(tf.name).unlink(missing_ok=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp.npz")
     np.savez_compressed(tmp, gloss=r["Gloss"], signer=r["Participant ID"], split=r["split"],
@@ -179,13 +185,15 @@ def _job(args):
     return "ok", r["Gloss"]
 
 
-def extract(n: int, workers: int, src: str):
-    gl = vocab(n)
+def extract(n: int, workers: int, src: str, skip: int = 0):
+    """skip: leave the first `skip` glosses of the tier to another computer (split the work)."""
+    gl = vocab(n)[skip:]
     want = set(gl)
     rank = {g: k for k, g in enumerate(gl)}
     todo = [r for r in rows() if r["Gloss"] in want and not npz_path(r).exists()]
     todo.sort(key=lambda r: (rank[r["Gloss"]], r["split"], r["Participant ID"]))   # tier 100 first
-    print(f"[recog] tier {n}: {len(gl)} glosses, {len(todo)} videos to do", flush=True)
+    print(f"[recog] tier {n}{f' (glosses {skip + 1}..{n})' if skip else ''}: {len(gl)} glosses, "
+          f"{len(todo)} videos to do", flush=True)
     t0, done = time.time(), 0
     with Pool(workers, initializer=_init, initargs=(src,)) as pool:
         for status, g in pool.imap(_job, [(r, src) for r in todo], chunksize=1):
@@ -257,6 +265,8 @@ def main():
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--pack", type=int, nargs="*")
     ap.add_argument("--limit", type=int, help="testing: only this many videos")
+    ap.add_argument("--skip-first", type=int, default=0,
+                    help="extract only glosses after the first N of the tier (e.g. a second PC: --tier 2731 --skip-first 800)")
     a = ap.parse_args()
     if a.vocab:
         make_vocab()
@@ -272,7 +282,7 @@ def main():
             gl = set(vocab(a.tier))
             sel = [r for r in full if r["Gloss"] in gl][: a.limit]
             rows = lambda: sel  # noqa: E731
-        extract(a.tier, a.workers, a.src)
+        extract(a.tier, a.workers, a.src, a.skip_first)
     sys.stdout.flush()
 
 
