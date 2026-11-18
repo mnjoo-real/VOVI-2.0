@@ -14,12 +14,17 @@
 PART = "assembly";
 
 xiao     = [21.0, 17.8, 1.2];   // board (Seeed wiki: 21 x 17.8 mm; with Sense board 21 x 17.8 x 15)
-xiao_h   = 4.5;                 // board + parts
+xiao_h   = 6;                   // board + parts (4.5), widened so the SS-12F15 switch body (5.5 wide) hangs above the XIAO
 sense_h  = 16;                  // XIAO + Sense board stack (wiki 15) incl. camera connector; heat sink adds height - MEASURE
 battery  = [40, 26, 6.5];       // YJ602535 (35 x 25 x 6 mm, 500 mAh) + PCM / tape bulge / wire bend room
 usb      = [10, 4.5];           // USB-C opening (w, h)
-switch_  = [9.5, 4.5];          // slide switch body opening (SS-12D00 class)
+switch_  = [9.5, 4.5];          // lid opening: SS-12D00G3 body pokes through / SS-12F15 lever (3 wide, 3.2 travel) moves in it
+sw_plate = [20.5, 6.4];         // SS-12F15 mounting plate 19.6 x 5.5 (+clearance): glued under the lid, lip notched for it
+sw_x_f   = 0.3;                 // switch position along the lid (fraction of the length; away from the XIAO at the front end)
 wall = 1.6; clear = 0.4; lid_t = 1.6; $fn = 40;
+// switch centre across the pod: over the XIAO zone (clear of the battery). The lid is printed lip-up and
+// flipped over its long edge onto the box, so in the lid's own coordinates y is mirrored.
+sw_y_box = wall + clear + battery[2] + 1 + xiao_h / 2;
 
 // ---------------------------------------------------------------- electronics pod
 ein = [max(battery[0], xiao[0] + 14) + 2 * clear, battery[2] + 1 + xiao_h + 2 * clear, battery[1] + 2 * clear];  // x, y, z
@@ -50,7 +55,9 @@ module elec_lid() {                                    // lid with switch slot, 
                 translate([1.2, 1.2, -1]) cube([ein[0] - 2 * clear - 2.4, ein[1] - 2 * clear - 2.4, 4]);
             }
         }
-        translate([o[0] * 0.3 - switch_[0] / 2, o[1] / 2 - switch_[1] / 2, -1]) cube([switch_[0], switch_[1], 5]);
+        sw_y = o[1] - sw_y_box;
+        translate([o[0] * sw_x_f - switch_[0] / 2, sw_y - switch_[1] / 2, -1]) cube([switch_[0], switch_[1], 5]);
+        translate([o[0] * sw_x_f - sw_plate[0] / 2, sw_y - sw_plate[1] / 2, lid_t]) cube([sw_plate[0], sw_plate[1], 3]);  // lip notch
     }
 }
 
