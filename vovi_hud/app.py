@@ -114,6 +114,12 @@ class App:
         self.renderer.bare = self.display in ("transparent", "glasses")
         self._head_t = 0.0
         self.glasses_img = None                  # last S x S frame for the glasses (flipped as sent)
+        self.glasses_renderer = SvgRenderer(PANEL_W, PANEL_H, bare=True)   # own motion state
+        self.link = None
+        if args.glasses_host:
+            from .glasses_link import PORT, GlassesLink
+            host, _, port = args.glasses_host.partition(":")
+            self.link = GlassesLink(host, int(port or PORT))
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -371,7 +377,7 @@ class App:
         top = a + int(3 * k)
         # sign avatar (right half of the middle band)
         kp_frame, token, _ = self.player.tick()
-        img, self.last_metric = self.renderer.draw(kp_frame, self.style)
+        img, _ = self.glasses_renderer.draw(kp_frame, self.style)
         img = img[30:PANEL_H - 10]                                   # drop empty margins above the head
         img = cv2.dilate(img, np.ones((3, 3), np.uint8), iterations=max(0, int(round(3 / k)) - 1))  # keep lines visible
         mh = max(8, cap_top - top - 2)
@@ -391,11 +397,18 @@ class App:
             cv2.rectangle(out, (1, y), (2 + box.shape[1], y + box.shape[0]), (200, 200, 200), 1)
         return out
 
+    def update_glasses(self, frame_w: int) -> np.ndarray:
+        """Draw the glasses frame, flip it for the optics and send it (if --glasses-host)."""
+        g = self.render_glasses(self.args.glasses_res, frame_w)
+        self.glasses_img = cv2.flip(g, {"h": 1, "v": 0, "hv": -1}[self.args.flip]) if self.args.flip != "none" else g
+        if self.link is not None:
+            self.link.send(self.glasses_img)
+        return g
+
     def show_glasses(self, frame) -> np.ndarray:
         """Laptop preview of the glasses display: the S x S image scaled up with visible pixels."""
         S = self.args.glasses_res
-        g = self.render_glasses(S, frame.shape[1])
-        self.glasses_img = cv2.flip(g, {"h": 1, "v": 0, "hv": -1}[self.args.flip]) if self.args.flip != "none" else g
+        g = self.update_glasses(frame.shape[1])
         H, W = frame.shape[:2]
         z = max(1, (min(H, W) - 60) // S)
         big = cv2.resize(g, (S * z, S * z), interpolation=cv2.INTER_NEAREST)
@@ -403,7 +416,9 @@ class App:
         y0, x0 = (H - S * z) // 2, (W - S * z) // 2
         out[y0:y0 + S * z, x0:x0 + S * z] = big
         cv2.rectangle(out, (x0 - 1, y0 - 1), (x0 + S * z, y0 + S * z), (70, 70, 70), 1)
-        td.put_text(out, f"glasses {S}x{S} (x{z}) · black = see-through", 8, 6, 14, fg=(150, 150, 150, 255), bg=(0, 0, 0, 0))
+        link = f" · {self.link.status()}" if self.link else ""
+        td.put_text(out, f"glasses {S}x{S} (x{z}) · black = see-through{link}", 8, 6, 14, fg=(150, 150, 150, 255),
+                    bg=(0, 0, 0, 0))
         return out
 
     # ------------------------------------------------------- passthrough
@@ -710,6 +725,8 @@ class App:
                     self.draw_status(frame)
                     self.draw_recog(frame)
                     show = frame
+                if self.link is not None and self.display != "glasses":     # glasses get their own frame
+                    self.update_glasses(frame.shape[1])
                 if self.args.flip != "none" and self.display != "glasses":   # beam splitter: the glass mirrors the screen
                     show = cv2.flip(show, {"h": 1, "v": 0, "hv": -1}[self.args.flip])
                 now = time.monotonic()
@@ -724,6 +741,9 @@ class App:
             self.cap.release()
             if self.front_cap is not None:
                 self.front_cap.release()
+            if self.link is not None:
+                print(f"[glasses] {self.link.status()}, {self.link.bytes / max(1, self.link.sent):.0f} B/frame")
+                self.link.close()
             if self.recog is not None:
                 self.recog_holistic.close()
             self.faces.close()
@@ -762,6 +782,9 @@ def main():
                          "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
     ap.add_argument("--glasses-res", type=int, default=128, choices=[128, 240],
                     help="glasses display: 128 (1.5-inch RGB OLED) or 240 (240x240 LCD); --display glasses previews it")
+    ap.add_argument("--glasses-host", default=None, metavar="IP[:PORT]",
+                    help="send the glasses frame over Wi-Fi to the glasses (ESP32-S3, port 3333); "
+                         "test with: python -m vovi_hud.glasses_link --emulate")
     ap.add_argument("--front-camera", type=int, default=None,
                     help="camera facing the user (built-in webcam): sign recognition + head tracking")
     ap.add_argument("--screen-cm", type=float, default=31.0, help="passthrough: screen width (14-inch: 31)")

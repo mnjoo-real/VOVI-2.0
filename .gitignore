@@ -24,3 +24,6 @@ data/gongu/
 
 # enrolled voice embeddings (biometric data, local only)
 data/speakers/
+
+# glasses firmware Wi-Fi credentials
+hardware/glasses/firmware/**/secrets.h

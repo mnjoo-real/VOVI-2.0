@@ -22,7 +22,9 @@
 | `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
 | `cad/stl/` | 현재 기본값으로 내보낸 STL 4개 (치수를 재서 바꾸면 다시 내보낼 것) |
 | `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |
-| `firmware/` | (예정) ESP32-S3 화면 수신·표시 |
+| `cad/bench_jig.scad` | **지금 출력할 것**: 벤치 테스트 지그 (눈금 레일 + 디스플레이·렌즈·하프 미러 받침) + 공차 테스트 판 |
+| `firmware/` | ESP32-S3: Wi-Fi로 JPEG 화면을 받아 LCD/OLED에 표시 (`firmware/README.md`) |
+| `PARTS.md` | 부품 사양·수량 |
 
 ```bash
 .venv/bin/python hardware/glasses/optics/optics.py --f 75 100 --face 35       # 렌즈 비교

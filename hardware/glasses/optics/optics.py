@@ -28,6 +28,8 @@ DISPLAYS = {   # active area width x height (mm), pixels - check the seller's da
     # board = PCB width (y): sets how wide the housing is (MEASURE yours)
     "1.5": {"name": 'Waveshare 1.5" RGB OLED (SSD1351)', "w": 27.0, "h": 27.0, "px": 128, "board": 40.0},
     "0.96": {"name": '0.96" mono OLED (SSD1306, KCF prototype)', "w": 21.7, "h": 10.9, "px": 128, "board": 27.0},
+    "1.54": {"name": '1.54" 240x240 IPS LCD (ST7789)', "w": 27.7, "h": 27.7, "px": 240, "board": 40.0},
+    "1.3": {"name": '1.3" 240x240 IPS LCD (ST7789)', "w": 23.4, "h": 23.4, "px": 240, "board": 30.0},
 }
 
 
