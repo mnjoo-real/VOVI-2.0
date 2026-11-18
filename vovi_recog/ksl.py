@@ -92,10 +92,13 @@ def build_index() -> dict:
     demo = [g for g in dict.fromkeys(demo) if g in both]
     rest = [g for g in both if g not in demo]
     random.Random(0).shuffle(rest)
-    order = demo + rest                                   # nested tiers: 100 within 300 within all
-    idx = {"glosses": order,
+    order = demo + rest                                   # nested tiers: 100 within 300 within 882 ...
+    only = [g for g in names if g not in gongu]
+    random.Random(0).shuffle(only)
+    order = order + only                                  # ... within all AI-Hub words (no 공유마당 test clip)
+    idx = {"glosses": order, "n_tested": len(both),
            "aihub": {g: sorted(i for i, w in words.items() if w == g) for g in order},
-           "gongu": {g: gongu[g][0] for g in order}}       # first video of the word
+           "gongu": {g: gongu[g][0] for g in both}}        # first video of the word
     OUT.mkdir(parents=True, exist_ok=True)
     INDEX.write_text(json.dumps(idx, ensure_ascii=False, indent=0), encoding="utf-8")
     print(f"[ksl] {len(words)} AI-Hub words ({len(names)} glosses), {len(gongu)} 공유마당 words, "
@@ -369,7 +372,8 @@ def fetch_convert(signers: list[str], n: int | None, keep: bool = False):
     """Per signer: download -> clips -> delete the parts (one signer on disk at a time)."""
     idx, gl, morph = index(), vocab(n), _morph()
     for s in signers:
-        if (CLIPS / "aihub" / f".REAL{s}.done").exists():
+        mark = CLIPS / "aihub" / f".REAL{s}.{len(gl)}.done"
+        if mark.exists():
             print(f"[ksl] REAL{s}: already converted", flush=True)
             continue
         free = shutil.disk_usage(ROOT).free / 1e9
@@ -377,7 +381,7 @@ def fetch_convert(signers: list[str], n: int | None, keep: bool = False):
             raise SystemExit(f"[ksl] only {free:.0f} GB free - need ~16 GB for one signer")
         fetch(s)
         _aihub_signer(s, gl, idx["aihub"], morph)
-        (CLIPS / "aihub" / f".REAL{s}.done").touch()
+        mark.touch()
         if not keep:
             shutil.rmtree(PARTS / s)
             print(f"[ksl] REAL{s}: parts deleted", flush=True)
@@ -412,7 +416,8 @@ def _gongu_job(args):
 
 def gongu(n: int | None, workers: int):
     idx = index()
-    todo = [(g, idx["gongu"][g]) for g in vocab(n) if not (CLIPS / "gongu" / f"{idx['gongu'][g]['sn']}.npz").exists()]
+    todo = [(g, idx["gongu"][g]) for g in vocab(n) if g in idx["gongu"]
+            and not (CLIPS / "gongu" / f"{idx['gongu'][g]['sn']}.npz").exists()]
     print(f"[ksl] 공유마당: {len(todo)} videos to track", flush=True)
     with ProcessPoolExecutor(workers) as ex:
         for k, (st, g) in enumerate(ex.map(_gongu_job, todo), 1):
