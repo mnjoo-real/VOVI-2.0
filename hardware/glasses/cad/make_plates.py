@@ -5,8 +5,9 @@
 
 Each part is turned into its print orientation (no supports needed):
     lids / glasses front   upside down (flat face on the bed)
-    temples                on their side (flat 3 mm face on the bed)
-    housings, carriages, clamps, pods, jig holders   as designed (open top up)
+    temples, nose arms     on their side (flat 3 mm face on the bed)
+    carriages, jig display / lens holders   lying down: front plate flat on the bed, the rest rises from it
+    housings, clamps, pods, jig rail / beam-splitter holder   as designed (open top up, wide base)
 then packed onto plates with 6 mm gaps. Long thin parts get "mouse ears": 12 mm discs, 0.4 mm thick,
 at their ends - they hold the ends down against warping and tear off after printing.
 Writes stl/plates/*.stl, stl/parts/*.stl and stl/plates/plates.md (sizes, filament, time estimate).
@@ -28,13 +29,15 @@ GAP = 6.0
 PARTS = {
     "housing_R": ("vovi_glasses_module.scad", "housing", {}, "none", False),
     "lid_R": ("vovi_glasses_module.scad", "lid", {}, "flip", False),
-    "carriage_R": ("vovi_glasses_module.scad", "carriage", {}, "none", False),
+    "carriage_R": ("vovi_glasses_module.scad", "carriage", {}, "lay", False),
     "bs_clamp_R": ("vovi_glasses_module.scad", "bs_clamp", {}, "none", False),
     "housing_L": ("vovi_glasses_module.scad", "housing", {"EYE": "left"}, "none", False),
     "lid_L": ("vovi_glasses_module.scad", "lid", {"EYE": "left"}, "flip", False),
-    "carriage_L": ("vovi_glasses_module.scad", "carriage", {"EYE": "left"}, "none", False),
+    "carriage_L": ("vovi_glasses_module.scad", "carriage", {"EYE": "left"}, "lay", False),
     "bs_clamp_L": ("vovi_glasses_module.scad", "bs_clamp", {"EYE": "left"}, "none", False),
     "frame_front": ("glasses_frame.scad", "front", {}, "flip", True),
+    "nose_arm_R": ("glasses_frame.scad", "nose_arm", {}, "side", False),
+    "nose_arm_L": ("glasses_frame.scad", "nose_arm", {}, "side", False),
     "temple_R": ("glasses_frame.scad", "temple_right", {}, "side", True),
     "temple_L": ("glasses_frame.scad", "temple_left", {}, "side_l", True),
     "elec_pod": ("pods.scad", "elec_pod", {}, "none", False),
@@ -42,8 +45,8 @@ PARTS = {
     "cam_pod": ("pods.scad", "cam_pod", {}, "none", False),
     "cam_lid": ("pods.scad", "cam_lid", {}, "flip", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
-    "jig_display": ("bench_jig.scad", "display", {}, "none", False),
-    "jig_lens": ("bench_jig.scad", "lens", {}, "none", False),
+    "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
+    "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
     "jig_bs": ("bench_jig.scad", "bs", {}, "none", False),
     "jig_coupon": ("bench_jig.scad", "coupon", {}, "none", False),
 }
@@ -54,7 +57,7 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
                        "right display module + electronics pod - one each for: deaf mono, deaf binocular, hearing"),
     "B_module_left_camera": (["housing_L", "lid_L", "carriage_L", "bs_clamp_L", "cam_pod", "cam_lid"], 1,
                              "left display module (deaf binocular) + camera pod (hearing)"),
-    "C_frame": (["frame_front", "temple_R", "temple_L"], 3, "printed glasses frame - one per pair of glasses"),
+    "C_frame": (["frame_front", "nose_arm_R", "nose_arm_L", "temple_R", "temple_L"], 3, "printed glasses frame - one per pair of glasses"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
@@ -64,6 +67,7 @@ ROT = {
     "flip": np.diag([1.0, -1.0, -1.0]),                                       # 180 deg about x
     "side": np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]]),             # +90 about x: y -> z
     "side_l": np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]]),           # -90 about x (mirrored temple)
+    "lay": np.array([[0, 0, 1.0], [0, 1.0, 0], [-1.0, 0, 0]]),              # +90 about y: the +x end face on the bed
 }
 
 

@@ -5,7 +5,8 @@
 //  equals the folded path a + b in the glasses module).
 // Use: tape the display to its holder, put the lens and the beam splitter in theirs, look into the
 // beam splitter at something across the room and slide the display until the text is sharp.
-// Read the display-lens distance on the scale (compare with optics.py: f 110 -> 102.5 mm).
+// Read the display-lens distance on the scale at the two index notches (each notch marks its optical
+// plane: the display panel face / the lens centre) - compare with optics.py: f 110 -> 102.5 mm.
 //
 // PART: "assembly" | "rail" | "display" | "lens" | "bs" | "coupon"   (print one of each + coupon)
 
@@ -36,42 +37,45 @@ module rail() {
     }
 }
 
-// carriage: U-shape that slides over the rail, M3 thumb screw on the side, index notch at its centre
-module carriage() {
+// carriage: U-shape that slides over the rail, M3 thumb screw on the side, index notch at notch_x
+// (the optical plane of what the carriage holds: read the scale there)
+module carriage(notch_x = 0) {
     w = rail[1] + 2 * clear;
     difference() {
         translate([-car_l / 2, -wall, -wall]) cube([car_l, w + 2 * wall, rail[2] + clear + 2 * wall]);
         translate([-car_l / 2 - 1, 0, -wall - 1]) cube([car_l + 2, w, rail[2] + clear + wall + 1]);
         translate([0, -wall - 1, rail[2] / 2]) rotate([-90, 0, 0]) cylinder(d = 2.6, h = wall + 2);   // M3 (self-tapping)
-        translate([-0.4, w - 1, rail[2] + clear - 0.01]) cube([0.8, wall + 2, wall + 1]);             // index notch
+        translate([notch_x - 0.4, w - 1, rail[2] + clear - 0.01]) cube([0.8, wall + 2, wall + 1]);     // index notch
     }
 }
 
-// upright plate on a carriage, centred on the optical axis (plate normal = x)
-module upright(h_above = 25, t = 3) {
-    carriage();
-    translate([-t / 2, -wall, rail[2] + clear + wall - 0.01])
+// upright plate on a carriage, plate normal = x. The plate sits at the carriage's +x END, so the
+// part prints LYING DOWN (plate flat on the bed, carriage standing up from it) - see make_plates.py
+module upright(h_above = 25, t = 3, notch_x = 0) {
+    carriage(notch_x);
+    translate([car_l / 2 - t, -wall, rail[2] + clear + wall - 0.01])
         cube([t, rail[1] + 2 * clear + 2 * wall, axis_z - rail[2] - clear - wall + h_above]);
 }
 
 module display_holder() {
     difference() {
         union() {
-            upright(board_max / 2 + 2, 3);
-            translate([-1.5, rail[1] / 2 - board_max / 2 - 2, axis_z - board_max / 2 - 2])
+            upright(board_max / 2 + 2, 3, car_l / 2);                         // notch = panel face (+x)
+            translate([car_l / 2 - 3, rail[1] / 2 - board_max / 2 - 2, axis_z - board_max / 2 - 2])
                 cube([3, board_max + 4, board_max + 4]);
         }
-        translate([-3, rail[1] / 2 - 15, axis_z - 15]) cube([6, 30, 30]);     // window behind the panel
+        translate([car_l / 2 - 4.5, rail[1] / 2 - 15, axis_z - 15]) cube([6, 30, 30]);     // window behind the panel
     }
 }
 
 module lens_holder() {
+    lx = car_l / 2 - (lens_t + 3) / 2;                                          // ring centre = lens centre
     difference() {
         union() {
-            upright(lens_d / 2 + 4, lens_t + 3);
-            translate([0, rail[1] / 2, axis_z]) rotate([0, 90, 0]) cylinder(d = lens_d + 8, h = lens_t + 3, center = true);
+            upright(lens_d / 2 + 4, lens_t + 3, lx);                            // notch = lens centre
+            translate([lx, rail[1] / 2, axis_z]) rotate([0, 90, 0]) cylinder(d = lens_d + 8, h = lens_t + 3, center = true);
         }
-        translate([0, rail[1] / 2, axis_z]) rotate([0, 90, 0]) {
+        translate([lx, rail[1] / 2, axis_z]) rotate([0, 90, 0]) {
             hull() {                                                            // aperture, 45-deg roof
                 cylinder(d = lens_d - 3, h = 20, center = true);
                 translate([-(lens_d - 3) / 2 * 1.414, 0, 0]) cylinder(d = 0.1, h = 20, center = true);
@@ -119,8 +123,8 @@ d_disp = 102.5;         // optics.py: f 110 -> display 102.5 mm from the lens
 x_lens = 120; x_bs = 145;
 if (PART == "assembly") {
     color("dimgray") rail();
-    color("darkslategray") translate([x_lens - d_disp, 0, 0]) display_holder();
-    color("gray") translate([x_lens, 0, 0]) lens_holder();
+    color("darkslategray") translate([x_lens - d_disp - car_l / 2, 0, 0]) display_holder();
+    color("gray") translate([x_lens - (car_l / 2 - (lens_t + 3) / 2), 0, 0]) lens_holder();
     color("gray") translate([x_bs, 0, 0]) bs_holder();
     color("lightblue", 0.5) translate([x_lens, rail[1] / 2, axis_z]) rotate([0, 90, 0]) cylinder(d = lens_d, h = lens_t, center = true);
     color("white", 0.4) translate([x_bs, rail[1] / 2, axis_z]) rotate([0, 0, 45]) cube([bs[0], bs[2], bs[1]], center = true);

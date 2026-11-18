@@ -10,7 +10,7 @@
 // (x forward), pupil height z = 0.
 //
 // PART: "assembly" | "front" | "temple_right" | "temple_left"
-// Print: front upright with supports (or on its back), temples flat on their side (no supports).
+// Print: front upside down (bar flat on the bed), nose arms (x2) and temples flat on their side - no supports.
 // Joint: each temple screws to the front with one M2x6 flat-head self-tapping screw (countersunk).
 
 include <params.scad>
@@ -59,21 +59,36 @@ module front() {
             vbar([[brow_x - tab[0] / 2, c, zT], [brow_x + 3, -ipd / 2 - 8, zT], [brow_x + 7, -ipd / 4, zT],
                   [brow_x + 8, 0, zT], [brow_x + 7, ipd / 4, zT], [brow_x + 3, ipd / 2 + 8, zT],
                   [brow_x - tab[0] / 2, -c, zT]], 5, 6);
-            for (s = [-1, 1]) {
-                py = s * (nose_w / 2 + 1.5);
-                hull() {                                                                    // nose arm
-                    translate([brow_x + 7, s * 7, zT - 3]) cylinder(d = 4, h = 1);
-                    translate([pad_x + 1, s * (nose_w / 2 + 2.5), pad_z + 5]) cylinder(d = 3.5, h = 1);
-                }
-                translate([pad_x, py, pad_z]) rotate([0, 0, s * -20]) rotate([90, 0, 0])       // pad: upright plate
-                    scale([0.8, 1.2, 1]) cylinder(d = 10, h = 2, center = true);
-            }
             for (y = [c, -c])                                                              // screw tabs
                 translate([brow_x - tab[0], y - tab[1] / 2, zT - tab[2] / 2]) cube(tab);
         }
         for (y = [c, -c])
             translate([brow_x - tab[0] / 2, y, zT]) rotate([90, 0, 0]) cylinder(d = 1.8, h = tab[1] + 2, center = true);
+        for (s = [-1, 1])                                                                  // nose-arm sockets
+            translate([arm_top[0], s * arm_top[1], zT - 3 - 0.01]) rotate([0, 0, s * arm_ang])
+                translate([-peg[0] / 2 - 0.2, -peg[1] / 2 - 0.2, 0]) cube([peg[0] + 0.4, peg[1] + 0.4, peg[2] + 0.5]);
     }
+}
+
+// ---------------------------------------------------------------- nose arm + pad (x2, separate part)
+// Each arm with its pad lies in one vertical plane, so it prints FLAT on its side (no tall posts).
+// A square peg on top goes into the socket under the brow bar (glue with CA).
+arm_top = [brow_x + 7, 7];                                 // arm top (x, |y|), just under the bar
+pad_c   = [pad_x, nose_w / 2 + 1.5, pad_z];                // pad centre (x, |y|, z)
+arm_ang = atan2(pad_c[1] - arm_top[1], pad_c[0] - arm_top[0]);    // plane direction (right side, y > 0)
+arm_len = norm([pad_c[0] - arm_top[0], pad_c[1] - arm_top[1]]);
+arm_t   = 3;                                               // thickness (the printed height when lying flat)
+peg     = [2.4, 2.4, 4];
+module nose_arm_local() {                                  // local: x along the plane, z up, thickness in y
+    zt = zT - 3;
+    rotate([90, 0, 0]) linear_extrude(arm_t, center = true) {
+        hull() { translate([0, zt - 2.3]) circle(d = 4.6); translate([arm_len, pad_c[2] + 4]) circle(d = 4); }
+        translate([arm_len, pad_c[2]]) scale([0.8, 1.2]) circle(d = 10);                  // pad
+        translate([-peg[0] / 2, zt - 1]) square([peg[0], peg[2] + 1]);                   // peg into the bar
+    }
+}
+module nose_arm(s) {                                       // s = +1 left side (y > 0), -1 right
+    translate([arm_top[0], s * arm_top[1], 0]) rotate([0, 0, s * arm_ang]) nose_arm_local();
 }
 
 // ---------------------------------------------------------------- temple (right; left = mirror)
@@ -90,6 +105,8 @@ module temple() {
         translate([brow_x - tab[0] / 2, yT, zT]) rotate([90, 0, 0]) cylinder(d = 2.4, h = 20, center = true);
         // countersink for an M2 flat-head (head 4 mm) self-tapping screw, on the temple's outer face
         translate([brow_x - tab[0] / 2, yT - tab[1] / 2 - 0.01, zT]) rotate([-90, 0, 0]) cylinder(h = 1.3, d1 = 4.4, d2 = 2.2);
+        // hole at the hook end for an elastic glasses strap (sports band / cord) behind the head
+        translate(pts[3] + [2, 0, 2]) rotate([90, 0, 0]) cylinder(d = 2.6, h = 10, center = true);
     }
 }
 
@@ -105,6 +122,7 @@ if (xA < ear_x + 10) echo("WARNING: the modules reach the ears - shorten the mod
 // ---------------------------------------------------------------- render
 if (PART == "assembly") {
     color("dimgray") front();
+    color("dimgray") for (s = [-1, 1]) nose_arm(s);
     color("gray") temple();
     color("gray") temple_left();
     color("orange") for (s = [-1, 1]) translate([0, s * ipd / 2, 0]) sphere(d = 8);   // pupils
@@ -112,5 +130,6 @@ if (PART == "assembly") {
     if (MODULES >= 2) translate([0, ipd / 2, 0]) mirror([0, 1, 0]) color("darkslategray", 0.8) { housing(); bs_clamp(); }
 }
 if (PART == "front") front();
+if (PART == "nose_arm") translate([0, 0, -(zT - 3 - 2.3)]) nose_arm_local();      // print 2 per frame
 if (PART == "temple_right") temple();
 if (PART == "temple_left") temple_left();
