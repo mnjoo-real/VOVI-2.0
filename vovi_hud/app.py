@@ -112,6 +112,7 @@ class App:
         self.last_who: tuple[str | None, int | None, float] | None = None   # (speaker label, face id, until)
         self.display = args.display
         self.renderer.bare = self.display == "transparent"
+        self._head_t = 0.0
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -136,19 +137,25 @@ class App:
 
         # sign recognition (ASL, the user's own signing -> text): --recog
         self.recog = None
-        self.recog_cap = None
+        # front camera (cam 1, facing the user: sign recognition + head tracking for passthrough)
+        self.front_cap = None
+        self.front_frame = None
+        if args.front_camera is not None and args.front_camera != args.camera:
+            self.front_cap = cv2.VideoCapture(args.front_camera, cv2.CAP_AVFOUNDATION)
+            if not self.front_cap.isOpened():
+                raise SystemExit(f"front camera {args.front_camera} not found")
+        from .passthrough import PassthroughView
+        self.view = PassthroughView(args.screen_cm, args.eye_cm, args.cam_hfov, args.cam_offset_cm,
+                                    args.scene_m, args.front_hfov)
+        self.head_faces = FaceTracker(max_faces=1) if self.front_cap is not None and args.parallax else None
         self.recog_shown: tuple[str, float] | None = None      # (text, until)
         self._recog_t = 0.0
         if args.recog:
             from vovi_recog.live import SignRecognizer
             self.recog = SignRecognizer(args.recog_model)
             self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
-            if args.recog_camera is not None and args.recog_camera != args.camera:
-                self.recog_cap = cv2.VideoCapture(args.recog_camera, cv2.CAP_AVFOUNDATION)
-                if not self.recog_cap.isOpened():
-                    raise SystemExit(f"recognition camera {args.recog_camera} not found")
             print(f"[recog] ASL sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
-                  f"camera {args.recog_camera if self.recog_cap else args.camera}")
+                  f"camera {args.front_camera if self.front_cap else args.camera}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
@@ -325,6 +332,110 @@ class App:
         td.put_text(out, f"VoVi {mic} {self.fps:.0f} fps", 8, 6, 14, fg=(90, 90, 90, 255), bg=clear)
         return out
 
+    # ------------------------------------------------------- passthrough
+    def render_passthrough(self, frame, faces):
+        """Back-camera view cropped to the screen's angle (the screen looks like a window, see
+        passthrough.py) + the HUD on top: captions next to the real faces, an arrow when the
+        speaker is outside the screen, the sign avatar on the right."""
+        H, W = frame.shape[:2]
+        out = self.view.render(frame, W, H)
+        now = time.monotonic()
+        by_id = dict(self.faces.faces)
+
+        def vbox(face):
+            x0, y0 = self.view.to_view(face.bbox[0], face.bbox[1])
+            x1, y1 = self.view.to_view(face.bbox[2], face.bbox[3])
+            return int(x0), int(y0), int(x1), int(y1)
+
+        for f in faces:                                          # face corners, green = talking
+            x0, y0, x1, y1 = vbox(f)
+            if x1 < 0 or x0 > W:
+                continue
+            col = (80, 220, 120) if self.speaking and f.motion > 0.004 else (200, 200, 200)
+            L = int(0.18 * (x1 - x0))
+            for (cx, cy, dx, dy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+                cv2.line(out, (cx, cy), (cx + dx * L, cy), col, 2, cv2.LINE_AA)
+                cv2.line(out, (cx, cy), (cx, cy + dy * L), col, 2, cv2.LINE_AA)
+        # avatar panel (normal dark card: readable over video)
+        kp_frame, token, _ = self.player.tick()
+        img, self.last_metric = self.renderer.draw(kp_frame, self.style)
+        if token is not None and token.clip is None:
+            size = 120 if token.kind == "fs" else 44
+            card = td.text_box(token.label, size, PANEL_W - 40, bg=(70, 60, 50, 230), max_lines=2)
+            td.blend(img, card, (PANEL_W - card.shape[1]) // 2, int(PANEL_H * 0.86) - card.shape[0])
+        px, py = W - PANEL_W - 20, min(int(0.36 * H), H - PANEL_H - 70)
+        out[py:py + PANEL_H, px:px + PANEL_W] = img
+        if token is not None and token.kind == "sign":
+            td.put_text(out, token.label, px + 8, py + PANEL_H + 4, 22)
+        # captions: on the real face when it is on screen, else at the bottom + direction arrow
+        area = px - 20
+        bottom = None
+        off_side = None
+        for fid, (text, until) in list(self.captions.items()):
+            if now > until:
+                continue
+            face = by_id.get(fid)
+            if face is not None:
+                x0, y0, x1, y1 = vbox(face)
+                cx = (x0 + x1) / 2
+                if 0 <= cx <= area:
+                    box = td.text_box(text, 28, 440, tail="left", max_lines=4)
+                    x = min(x1 + 12, area - box.shape[1])
+                    td.blend(out, box, max(8, x), int(np.clip((y0 + y1) / 2 - box.shape[0] / 2, 8, H - box.shape[0] - 8)))
+                    continue
+                off_side = -1 if cx < 0 else 1
+            if bottom is None or until > bottom[1]:
+                bottom = (text, until)
+        if self.speaking:                                        # live: arrow toward an off-screen talker
+            sp = self.faces.speaker()
+            if sp is not None:
+                cx = (vbox(sp)[0] + vbox(sp)[2]) / 2
+                off_side = -1 if cx < 0 else (1 if cx > W else None)
+        if off_side:
+            ay, ah, aw = int(0.18 * H), int(0.08 * H), int(0.09 * W)
+            x0 = int(0.03 * W) if off_side < 0 else int(0.97 * W) - aw
+            tip, base = (x0, x0 + aw // 3) if off_side < 0 else (x0 + aw, x0 + aw - aw // 3)
+            tail = x0 + aw if off_side < 0 else x0
+            pts = np.array([(tip, ay), (base, ay - ah // 2), (base, ay - ah // 4), (tail, ay - ah // 4),
+                            (tail, ay + ah // 4), (base, ay + ah // 4), (base, ay + ah // 2)], np.int32)
+            cv2.fillPoly(out, [pts], (245, 245, 245), cv2.LINE_AA)
+            cv2.polylines(out, [pts], True, (40, 40, 40), 2, cv2.LINE_AA)
+        if self.partial:
+            bottom = (self.partial[1] + " …", now + 1)
+        y_cap = H - 24
+        if bottom:
+            box = td.text_box(bottom[0], 30, min(900, area - 20), max_lines=2)
+            y_cap = H - box.shape[0] - 18
+            td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap)
+        if self.recog is not None:
+            rt = "ASL ▶ …" if self.recog.active else (
+                self.recog_shown[0] if self.recog_shown and now < self.recog_shown[1] else None)
+            if rt:
+                box = td.text_box(rt, 24, area - 20, fg=(255, 200, 120, 255), bg=(0, 0, 0, 170), max_lines=1)
+                td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap - box.shape[0] - 6)
+        mic = "●" if self.speaking else "○"
+        par = "head" if self.head_faces is not None else "fixed"
+        td.put_text(out, f"VoVi passthrough · {self.view.crop_fraction() * 100:.0f}% crop · {par} · {mic} {self.fps:.0f} fps",
+                    8, 6, 14, bg=(0, 0, 0, 120))
+        return out
+
+    def step_front(self):
+        """Read the front camera once per loop; head tracking for the passthrough window."""
+        if self.front_cap is None:
+            return
+        ok, img = self.front_cap.read()
+        self.front_frame = img if ok else None
+        if not ok or self.head_faces is None or self.display != "passthrough":
+            return
+        now = time.monotonic()
+        if now - self._head_t < 1 / 15:
+            return
+        self._head_t = now
+        fs = self.head_faces.process(img)
+        if fs:
+            f = max(fs, key=lambda f: f.bbox[2] - f.bbox[0])
+            self.view.update_head(f.center, img.shape[1], img.shape[0])
+
     def draw_faces(self, frame, faces):
         for f in faces:
             x0, y0, x1, y1 = f.bbox
@@ -398,11 +509,9 @@ class App:
         if now - self._recog_t < 1 / 15 - 0.005:
             return
         self._recog_t = now
-        img = raw
-        if self.recog_cap is not None:
-            ok, img = self.recog_cap.read()
-            if not ok:
-                return
+        img = self.front_frame if self.front_cap is not None else raw
+        if img is None:
+            return
         _, res = self.recog_holistic.process(img)
         r = self.recog.feed_holistic(res, now)
         if r is not None:
@@ -479,9 +588,12 @@ class App:
             self.player.mouthing_on = not self.player.mouthing_on
         elif k == ord("x"):
             self.player.clear()
-        elif k == ord("w"):                              # camera HUD <-> transparent-display layout
-            self.display = "camera" if self.display == "transparent" else "transparent"
+        elif k == ord("w"):                              # camera HUD -> transparent -> passthrough
+            order = ["camera", "transparent", "passthrough"]
+            self.display = order[(order.index(self.display) + 1) % 3]
             self.renderer.bare = self.display == "transparent"
+        elif k == ord("c"):                              # passthrough: head is now centred
+            self.view.calibrate()
         return True
 
     # --------------------------------------------------------------- loop
@@ -496,21 +608,27 @@ class App:
                 if not ok:
                     print(self.ui["no_frame"])
                     break
-                frame = cv2.flip(raw, 1) if self.args.mirror else raw.copy()
+                # passthrough: the back camera image as is (it looks the same way as the user)
+                mirror = self.args.mirror and self.display != "passthrough"
+                frame = cv2.flip(raw, 1) if mirror else raw.copy()
+                self.step_front()
                 self.poll_audio()
                 live_kp = None
                 if self.mode == "HUD":
                     faces = self.faces.process(frame)
                     if self.speaking:
                         self.faces.accumulate_talk()
-                    self.draw_faces(frame, faces)
-                    self.draw_captions(frame, faces)
+                    if self.display == "camera":
+                        self.draw_faces(frame, faces)
+                        self.draw_captions(frame, faces)
                 else:
                     faces = []
                     live_kp, _ = self.holistic.process(raw)  # un-flipped: true left/right
                 self.step_recog(raw)
                 if self.display == "transparent" and self.mode == "HUD":
                     show = self.render_transparent(frame, faces)
+                elif self.display == "passthrough" and self.mode == "HUD":
+                    show = self.render_passthrough(frame, faces)
                 else:
                     self.sign_panel(frame, live_kp)
                     self.draw_status(frame)
@@ -528,8 +646,8 @@ class App:
             if self.audio:
                 self.audio.stop()
             self.cap.release()
-            if self.recog_cap is not None:
-                self.recog_cap.release()
+            if self.front_cap is not None:
+                self.front_cap.release()
             if self.recog is not None:
                 self.recog_holistic.close()
             self.faces.close()
@@ -562,9 +680,21 @@ def main():
     ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
-    ap.add_argument("--display", default="camera", choices=["camera", "transparent"],
+    ap.add_argument("--display", default="camera", choices=["camera", "transparent", "passthrough"],
                     help="transparent: black background, no camera image, layout of hardware/HUD Design.jpg "
-                         "(transparent OLED / beam-splitter HUD; key w switches)")
+                         "(transparent OLED / beam-splitter HUD). passthrough: the screen looks transparent - "
+                         "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
+    ap.add_argument("--front-camera", type=int, default=None,
+                    help="camera facing the user (built-in webcam): sign recognition + head tracking")
+    ap.add_argument("--screen-cm", type=float, default=31.0, help="passthrough: screen width (14-inch: 31)")
+    ap.add_argument("--eye-cm", type=float, default=55.0, help="passthrough: eyes to screen distance")
+    ap.add_argument("--cam-hfov", type=float, default=78.0, help="passthrough: back camera horizontal FOV (deg)")
+    ap.add_argument("--front-hfov", type=float, default=78.0, help="front camera horizontal FOV (deg)")
+    ap.add_argument("--cam-offset-cm", type=float, default=10.0,
+                    help="passthrough: back camera height above the screen centre (cm; top edge of a 14-inch lid: ~10)")
+    ap.add_argument("--scene-m", type=float, default=1.5, help="passthrough: typical distance of the others (m)")
+    ap.add_argument("--no-parallax", dest="parallax", action="store_false",
+                    help="passthrough: fixed window (no head tracking with the front camera)")
     ap.add_argument("--flip", default="none", choices=["none", "h", "v", "hv"],
                     help="flip the output for a beam splitter (the 45-degree glass mirrors the screen)")
     ap.add_argument("--fullscreen", action="store_true")
@@ -573,9 +703,10 @@ def main():
                          "show them as text")
     ap.add_argument("--recog-model", default=str(ROOT / "models" / "recog" / "t500_noface"),
                     help="model folder from vovi_recog.train (model.onnx + model_meta.npz)")
-    ap.add_argument("--recog-camera", type=int, default=None,
-                    help="camera facing the signer (default: the main camera)")
+    ap.add_argument("--recog-camera", type=int, default=None, help="same as --front-camera")
     args = ap.parse_args()
+    if args.recog_camera is not None and args.front_camera is None:
+        args.front_camera = args.recog_camera
     if args.stt_model is None:
         args.stt_model = STT_DEFAULT.get(args.lang, "small")
     App(args).run()
