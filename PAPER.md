@@ -76,6 +76,38 @@
 - 한국수어에서 비수지 표현만 분리해 농인 이해도를 측정한 연구는 찾지 못했습니다. README 조사 결과입니다.
 - 강도(강조)를 수어 동작으로 표현하는 규칙은 ASL 언어학에서 측정되었습니다[R-Aonuki2019, R-Wilbur2012]. 실시간 아바타에 적용한 예는 찾지 못했습니다.
 
+### 3.2-1 연구 공백 정리 (자세한 내용: [paper/RESEARCH_GAP.md](paper/RESEARCH_GAP.md), 2026-11-19)
+**한 문단 요약:** 기존 기술은 대화의 **한 방향**만 돕습니다. 자막 안경은 청인 → 농인만 다루고, 수어 인식 안경(SignGlass, Sign-to-911)은 **농인 한 사람만** 안경을 쓰며 카메라는 **농인 자신**을 찍습니다. VoVi는 **농인과 청인이 모두 안경을 쓰고 역할을 나눕니다.** 그래서 지금까지 측정되지 않은 "**대화 상대의 머리에 달린 카메라 시점**"에서 수어 인식이 어떻게 무너지는지를 정량화했습니다(옆 15° −32.3%p, 머리 흔들림 −14.8%p). 이 결과를 카메라 설계와 보정 기능의 근거로 썼습니다.
+
+**기존 기술의 한계 (A~F)**
+
+| | 기존 기술 | 한계 |
+|---|---|---|
+| A | 자막 안경·HMD: Jain CHI 2015 [R-Jain2015], HoloLens 자막 [R-Jain2018], HoloSound [R-Guo2020HoloSound], SpeechBubbles, Wearable Subtitles, XRAI·TranscribeGlass·엑스퍼트아이엔씨, 운율 자막 [R-Pataca2023] | 모두 청인 → 농인 **한 방향**, 수어 출력 없음. 상용 제품은 소음·다자 발화에 약하고 스마트폰·클라우드·구독 의존 [R-HearingTracker] |
+| B | AR 안경 + 수어 출력: Chat in the Hat [R-Berke2020], Access on Demand [R-Mathew2022], Avatar Interpreter [R-Luo2022], AR 독일수어 아바타 [R-Nguyen2021], Sign-to-911 | **사람 통역사**에 의존하거나 한 방향. 자동 아바타는 문법 비수지·강도를 실시간 반영하지 않거나 평가하지 않음 |
+| C | 착용형 수어 인식: SignGlass(1인칭), Ego-SLD [R-EgoSLD], Raspberry Pi 메이커 안경 [R-RPiGlasses] | **청인이 쓰고 상대를 찍는 "2인칭" 시점**의 인식 성능은 측정된 적을 확인하지 못함. 메이커 안경은 지문자만, 평가 없음 |
+| D | 수어 데이터: ASL Citizen(정면 웹캠), 다시점 데이터 WACV 2025 [R-Dinh2025], KETI 한국수어 [R-Ko2019], AI-Hub 기반 국내 연구 [R-AIHubKSLR] | 고정 카메라만. 한국수어에서 **처음 보는 수어자 + 다른 추적기(OpenPose → MediaPipe)** 일반화를 명시적으로 보고한 것을 찾지 못함 |
+| E | 수어 아바타: 얼굴 표현 근거(Kacorri, Kipp), 강도 근거(Aonuki, Wilbur), 국내 AI 수어 아바타 서비스 [R-KoreaAvatarNews], 음성 → 아바타 앱 [R-Hu2022] | 국내 서비스는 FAQ·정해진 문장. 즉석 대화를 **한국수어 문법 + 강도**까지 실시간 반영한 시스템을 찾지 못함 |
+| F | 비착용형 양방향 번역: Ivanko & Ryumin [R-Ivanko2025](의료 84문장), 모바일 앱 [R-Buccellato2025] | 화면을 들여다봐야 해서 **얼굴·눈맞춤이 끊김** |
+
+**공백 → VoVi의 대응 (G1~G7)**
+
+| | 공백 | VoVi가 한 것 | 근거 | 남은 것 |
+|---|---|---|---|---|
+| G1 | 두 사람이 모두 쓰는 역할 분담형 양방향 안경 | 농인용 = 표시, 청인용 = 상대 촬영 + 표시, 노트북 1대가 두 안경 동시 연결 | 에뮬레이터로 두 안경 동시 연결, 카메라 15 fps 수신, 인식 → 청인 화면 전송 확인. 펌웨어 2종 컴파일 | 하드웨어 조립·착용·두 사람 대화 시험 |
+| G2 | 대화 상대 머리 카메라 시점의 수어 인식 | 처음 보는 수어자 영상으로 시점 재현, 조건별 분해 (E10) | 해상도·거리 각 −2.2%p < 흔들림 −14.8%p < 옆 15° −32.3%p. 손 검출률 그대로 → 좌표 변화가 원인 | 보정 모델 재평가, 실제 안경 카메라 영상, 옆 각도는 가림 미반영 |
+| G3 | 한국수어 인식: 처음 보는 수어자 + 다른 추적기 | AI-Hub(OpenPose) → MediaPipe 형식으로 학습, 공유마당(다른 수어자, MediaPipe)으로만 검증·시험. 학습 수어자 1/4/8/16명 설계 | 수어자 1명 300단어 1순위 29.9%, 5순위 45.9% (무작위 0.3%) (7.12) | 수어자 수 대비 정확도 곡선, 연속 수어 |
+| G4 | 실시간 음성 → 한국수어 아바타의 문법·강도 | 문장 유형 → 비수지 표지·적용 범위, 정도 부사 + 운율 → 멈춤·경로·볼 부풀림 | HOT 1.27 / 1.49 / 2.12 s, 강조 단어만 검출, 하강 추세 오검출 0 | 농인 모어 화자 검토·이해도 평가 |
+| G5 | 다자 대화: 누가, 어디서, 동시에 | 얼굴 + 목소리 화자, 방향 화살표, 겹칠 때만 분리 | 2 s EER 1.4%, 미등록자 오명명 0.00, gated cpCER 7.0% / 23~27% | 턴 배정에 정답 라벨, 실제 회의 녹음 |
+| G6 | 안경은 표시·촬영만, 계산은 노트북 1대 (저비용·오프라인) | XIAO ESP32-S3 + 1.69" LCD, 최신 프레임만 보내는 전송, 1.5 m 상 거리 광학 | RTF 0.064, 자막 0.39 s / 수어 0.55 s, 소음 제거기 미사용 근거. 안경 1개 부품비 약 3.3만(농인용) ~ 4.5만 원(청인용), 2026-11 구매가 추정 | 실측 초점·밝기·무게·무선 지연, v1 크기(한쪽 눈 약 150 g) → v2 |
+| G7 | 인식 결과를 농인에게 되돌려 주는 확인 고리 | 농인용 안경에 "내 수어 ▶ 인식 결과" 표시 | (확인한 문헌에서 명시적 사례를 찾지 못함, 단정 금지) | 대화 성공률 효과 평가 |
+
+**독창성 주장 (심사 발표용):** ① 서로 다른 기능의 두 안경 + 노트북 1대 양방향 구조 ② 대화 상대 머리 카메라 시점의 실패 원인 분해 → 카메라·보정 설계 ③ 한국수어 양방향(아바타 출력 + 인식), 인식은 처음 보는 수어자·실시간 추적기 조건 ④ 같은 조건 벤치마크로 설계 결정(소음 제거기가 해롭다는 반직관적 결과) ⑤ 안경 1개 약 3~4.5만 원, 클라우드 없이 동작.
+
+**표현 원칙:** "세계 최초", "유일한"은 쓰지 않습니다. "확인한 문헌과 제품에서는 ~를 찾지 못했다"로 씁니다. 수치에는 조건을 붙이고("처음 보는 수어자 11명, 500단어, 1순위 80.8%"), 시뮬레이션 결과에는 "시뮬레이션에서"를 붙입니다.
+
+**예상 질문 (답은 RESEARCH_GAP.md 6장):** SignGlass와 차이 / 자막 안경 제품과 차이 / KSL 29.9%가 낮지 않나 / 실제로 써 봤나 / 왜 선화 아바타인가.
+
 ### 3.3 이 연구의 기여 (사실 목록, 문장은 직접). **중심은 1번 양방향 안경 시스템이고, 2~4번은 각 안경의 기능입니다.**
 1. **양방향 안경 시스템:** 농인용 안경(표시)과 청인용 안경(카메라 + 표시)의 역할 분담, 노트북 1대가 두 안경을 다루는 구조, 최신 프레임만 보내는 Wi-Fi 화면·영상 전송, 접은 돋보기 + 하프 미러 광학 계산(상 거리 1.5 m = 대화 거리), 파라메트릭 3D 프린팅 부품
 2. **농인용 안경 ① 음성 → 화자별 자막:** STT 엔진, 소음 제거, 겹침 분리, 목소리 화자 인식을 **같은 조건에서 비교한 벤치마크**로 설계를 결정 (한국어·영어, 소음 2종, SNR 4단계)
@@ -467,11 +499,21 @@
 - 원본 82.3%가 E8의 80.8%와 다른 이유: 600개 표본만 썼고, 시뮬레이션은 영상을 다시 내려받아 추적했습니다.
 - 흔들림 대응(`--stabilize`, `--jitter-aug`, 5.9)을 적용한 모델의 같은 평가는 아직 없습니다.
 
-### 7.12 E11 KSL 인식 (진행 중)
+### 7.12 E11 KSL 인식 (수어자 1명 기준선 완료, 수어자 확장 진행 중) (`models/recog/ksl300_s01/metrics.json`)
 - 데이터: 단어 882개. AI-Hub REAL01 클립 5,020개, 공유마당 879개
 - 학습 묶음: `ksl_kp_100_s01`, `ksl_kp_300_s01`, `ksl_kp_880_s01`
-- 300단어·수어자 1명 묶음(train / val / test 영상 1,750 / 137 / 157)을 CPU에서 학습하고 있습니다(`logs/ksl_train300.log`). 에포크 43에서 공유마당 val top-1은 28.5%, top-5는 43.8%입니다. **중간값이므로 결과로 쓰지 마세요.**
-- 수어자 REAL02는 내려받는 중입니다.
+- **300단어, 학습 수어자 1명(AI-Hub REAL01, 5방향)** → 처음 보는 공유마당 수어자(MediaPipe 추적) 기준:
+
+  | | top-1 [95% Wilson CI] | top-5 | 영상 수 |
+  |---|---|---|---|
+  | test | **29.9%** [23.3, 37.5] | 45.9% [38.3, 53.7] | 157 |
+  | val | 30.7% | 46.0% | 137 |
+
+  - 무작위 추측은 1/300 = 0.3%입니다.
+  - 학습 설정: 얼굴 제외, `--stabilize`, 키포인트 노이즈 0.02, 옆 각도 증강(yaw_aug), 60 에포크(최고 val 에포크 54), CPU.
+  - 같은 모델 구조의 ASL(수어자가 많은 ASL Citizen)은 500단어 80.8%(7.9). 그래서 **수어자 다양성이 병목**이라는 기준선으로 씁니다(RESEARCH_GAP.md G3).
+  - ⚠ test 수어자는 공유마당 1명뿐입니다.
+- 다음: AI-Hub 수어자 1 / 4 / 8 / 16명으로 늘리며 "학습 수어자 수 대비 정확도" 곡선(다운로드·변환 진행 중).
 
 ---
 
@@ -613,6 +655,27 @@
 - R-Segye2023: 김나현·윤준호, 「한 달 800건 넘게 수어 통역도… 격무에 이직 빈번 농인만 속앓이」, 세계일보, 2023-05-31, <https://www.segye.com/newsView/20230530514742>
 - R-KSLAct: 한국수화언어법 (법률 제13978호, 2016년 제정), 국가법령정보센터 <https://www.law.go.kr/법령/한국수화언어법>
 
+**연구 공백 정리용 추가 문헌 (paper/RESEARCH_GAP.md [R1]~[R18], 2026-11-19)** ⚠ R-Jain2018, R-Mathew2022, R-Luo2022, R-Hu2022, R-Buccellato2025는 검색 결과의 서지로 정리한 것이라 논문 인용 전 원문 확인 필요
+- R-Jain2015 [R1]: D. Jain 외, "Head-Mounted Display Visualizations to Support Sound Awareness for the Deaf and Hard of Hearing," CHI 2015.
+- R-Jain2018 [R2]: D. Jain 외, "Exploring Augmented Reality Approaches to Real-Time Captioning: A Preliminary Autoethnographic Study," DIS 2018 Companion. ⚠ 제목은 PDF 첫 페이지로 확인
+- R-Guo2020HoloSound [R3]: R. Guo 외, "HoloSound: Combining Speech and Sound Identification for Deaf or Hard of Hearing Users on a Head-mounted Display," ASSETS 2020.
+- R-HearingTracker [R4]: HearingTracker, "Hear with Your Eyes: A Review of Live Captioning Glasses"; Scientific American, "New Glasses Can Transcribe Speech in Real Time."
+- R-Pataca2023 [R5]: C. de Lacerda Pataca 외, "Visualization of Speech Prosody and Emotion in Captions: Accessibility for Deaf and Hard-of-Hearing Users," CHI 2023. doi:10.1145/3544548.3581511
+- R-Berke2020 [R6]: L. Berke, W. Thies, D. Bragg, "Chat in the Hat: A Portable Interpreter for Sign Language Users," ASSETS 2020.
+- R-Mathew2022 [R7]: R. Mathew, B. Mak, W. Dannels, "Access on Demand: Real-time, Multi-modal Accessibility for the Deaf and Hard-of-Hearing based on Augmented Reality," ASSETS 2022 (Experience Report).
+- R-Luo2022 [R8]: Luo 외, "Avatar Interpreter: Improving Classroom Experiences for Deaf and Hard-of-Hearing People Based on Augmented Reality," CHI EA 2022.
+- R-Nguyen2021 [R9]: L. T. Nguyen, F. Schicktanz, A. Stankowski, E. Avramidis, "Evaluating the translation of speech to virtually-performed sign language on AR glasses," QoMEX 2021.
+- R-EgoSLD [R10]: Ego-SLD: A Video Dataset of Egocentric Action Recognition for Bengali Sign Language Detection, IEEE DataPort.
+- R-RPiGlasses [R11]: Raspberry Pi, "Sign language translation glasses" (메이커 프로젝트).
+- R-Dinh2025 [R12]: Dinh 외, "Sign Language Recognition: A Large-Scale Multi-View Dataset and Comprehensive Evaluation," WACV 2025.
+- R-Ko2019 [R13]: S.-K. Ko, C. J. Kim, H. Jung, C. Cho, "Neural Sign Language Translation Based on Human Keypoint Estimation," Applied Sciences 9(13), 2683, 2019.
+- R-AIHubKSLR [R14]: AI-Hub 수어 영상 기반 국내 연구 (예: "DNN 기반 수어 번역", 한국빅데이터학회지, 2024). ⚠ 데이터 분할 절 재확인 필요
+- R-KoreaAvatarNews [R15]: 국내 AI 수어 아바타 서비스 동향 (머니투데이 2025-01, 서울신문 2026-05)
+- R-Hu2022 [R16]: Hu 외, "A Speech-driven Sign Language Avatar Animation System for Hearing Impaired Applications," IJCAI 2022 (Demo).
+- R-Ivanko2025 [R17]: D. Ivanko, D. Ryumin, 수어↔음성 양방향 자동 번역 시스템, ISPRS Archives XLVIII-2-W9, 2025.
+- R-Buccellato2025 [R18]: Buccellato 외, 모바일 양방향 소통 앱, IEEE ISC2 2025. doi:10.1109/ISC266238.2025.11293256
+- URL은 RESEARCH_GAP.md 참고문헌 절에 있습니다.
+
 **규정·작성 방법 (논문 본문 인용용이 아니라 참고용)**
 - Society for Science, Generative AI Use Table (ISEF 2026)
 - KSEF National(국내분야) 대회요강, 논문양식 (붙임1, 붙임3)
@@ -624,7 +687,10 @@
 - [x] 공유마당 KSL 변환 최종 개수 → 3,152개, KSL 합계 6,174개 (5.3)
 - [x] ASL 단어 인식 키포인트 추출 → Colab 학습 → top-1/top-5 (7.9), 실시간 시뮬레이션 (7.10), 시점 시뮬레이션 (7.11)
 - [ ] 흔들림 대응 모델(t500_noface_jit, t500_noface_stab) Colab 2차 학습 → E10 재평가
-- [ ] KSL 인식: 300단어·수어자 1명 학습 완료, REAL02 이후 수어자 추가 → 학습 수어자 수별 정확도 (`notebooks/train_ksl_colab.ipynb`)
+- [x] KSL 인식 300단어·수어자 1명 기준선: test 1순위 29.9%, 5순위 45.9% (7.12)
+- [ ] KSL 인식: AI-Hub 수어자 4 / 8 / 16명 학습 → 학습 수어자 수별 정확도 (`notebooks/train_ksl_colab.ipynb`)
+- [x] 연구 공백 정리 반영 (paper/RESEARCH_GAP.md → 3.2-1, 참고문헌) (2026-11-19)
+- [ ] 논문 초안(docx)에 반영할 것: 2.4절에 RESEARCH_GAP.md의 한계 A~F 사례(Chat in the Hat, HoloSound 등)와 비교표, KSL 기준선 29.9%(5.2절·3.7절), 3.2절의 "에뮬레이터로 시험할 수 있게 하였다" → RESEARCH_GAP G1대로 "동작을 확인하였다"로 바꿀지 결정
 - [ ] CPU 경합이 없는 상태에서 지연 다시 측정 (SenseVoice / Whisper). 수어 인식 추출과 KSL 변환이 끝난 뒤에 측정
 - [ ] 강도 기능 수치 다시 측정 (멈춤 규칙 반영 후)
 - [ ] 안경: 벤치 지그 출력 → 초점 거리 실측 → 모듈 출력·조립 → 펌웨어 하드웨어 시험 → 화면 전송 지연·프레임 수 측정
