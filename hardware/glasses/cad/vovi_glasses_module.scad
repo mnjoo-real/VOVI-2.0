@@ -134,7 +134,7 @@ module carriage() {
             cube([disp_x - x0 + 1, board[0] + 0.4, board[1] + 0.4]);
         translate([disp_x - 0.1, ax_y - (disp_active[0] + 1) / 2, -(disp_active[1] + 1) / 2])   // window
             cube([lip + 1, disp_active[0] + 1, disp_active[1] + 1]);
-        translate([x0 + car_l / 2, ax_y, z_lo]) cylinder(d = 1.8, h = car_floor);       // M2 (tap / heat insert)
+        translate([x0 + car_l / 2, ax_y, z_lo]) cylinder(d = 1.8, h = car_floor);       // M2x8 self-tapping screw (1.8 mm pilot hole)
     }
 }
 
