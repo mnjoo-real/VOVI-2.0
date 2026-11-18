@@ -128,8 +128,8 @@ module bs_clamp() {
     zb = bs[1] / 2 + 2;
     difference() {
         union() {
-            translate([arm_x, leg2_end - 4, -zb]) cube([x1 - arm_x, py + 3 - leg2_end + 4, 2 * zb]);   // arm
-            translate([px - 2.5, py - 3, -zb]) cube([x1 - px + 2.5, 6, 2 * zb]);                    // edge holder
+            translate([arm_x, leg2_end - 4, -zb]) cube([x1 - arm_x, py + 5 - leg2_end + 4, 2 * zb]);   // arm
+            translate([px - 3.5, py - 5, -zb]) cube([x1 - px + 3.5, 10, 2 * zb]);                    // edge holder
         }
         translate([bs_x, 0, 0]) rotate([0, 0, -45])                                              // plate slot
             translate([-(bs[0] + 0.5) / 2, -(bs[2] + 2 * clear) / 2, -(bs[1] + 2 * clear) / 2])

@@ -12,7 +12,7 @@ lens_t = 5.5;                // lens slot: holds the lens EDGE (bought lens: 2 m
 // default: the minimum from optics.py rounded up + 2 mm - replace with the size you cut / buy
 mirror = [ceil(mirror_min[0]) + 2, ceil(mirror_min[1]) + 2, 2.4];   // FRONT-SURFACE mirror: width (along 45°), height,
                              // gap behind the 45° plane: 1-2 mm glass + foam tape behind it (reflecting face on the plane)
-bs = [ceil(bs_min[0]) + 2, ceil(bs_min[1]) + 2, 2.2];               // beam splitter plate (30R/70T); slot fits 1-2 mm, glue / tape
+bs = [ceil(bs_min[0]) + 2, ceil(bs_min[1]) + 2, 3.2];               // beam splitter plate: bought acrylic half-mirror 3 mm (slot fits 1-3 mm, glue)
 m2 = 2.4;                    // M2 screw clearance
 
 // ---------------------------------------------------------------- design choices

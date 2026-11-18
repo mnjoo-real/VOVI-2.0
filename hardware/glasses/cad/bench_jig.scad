@@ -13,7 +13,7 @@ PART = "assembly";
 
 lens_d   = 50;          // lens diameter (bought: 5 cm biconvex, f ~11 cm)
 lens_t   = 2.5;         // lens EDGE thickness (2 mm + clearance; the 7 mm centre sits in the aperture)
-bs       = [25, 19, 1.5];   // beam splitter plate (width, height, thickness)
+bs       = [25, 19, 3.2];   // beam splitter plate (width, height, thickness): 3 mm acrylic half-mirror
 board_max = 46;         // largest display board that fits the display holder
 
 rail     = [160, 20, 6];    // length (x), width, height
