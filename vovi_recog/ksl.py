@@ -427,7 +427,8 @@ def _half(g: str) -> str:
     return "val" if hashlib.md5(g.encode("utf-8")).digest()[0] % 2 == 0 else "test"
 
 
-def pack(n: int) -> Path:
+def pack(n: int, max_signers: int | None = None) -> Path:
+    """max_signers k: only AI-Hub signers REAL01..REALk (accuracy vs. number of training signers)."""
     gl = vocab(n)
     lab = {g: i for i, g in enumerate(gl)}
     cat, meta, off = defaultdict(list), defaultdict(list), 0
@@ -443,6 +444,8 @@ def pack(n: int) -> Path:
         cat["bs"].append(np.full((T, 52), np.nan, np.float16))
         cat["head"].append(np.full((T, 3), np.nan, np.float16))
         src = str(d["source"])
+        if max_signers and src == "aihub" and int(str(d["signer"])[4:]) > max_signers:
+            continue
         meta["label"].append(lab[g])
         meta["signer"].append(str(d["signer"]))
         meta["view"].append(str(d["view"]))
@@ -474,6 +477,8 @@ def main():
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--vocab", type=int, default=None, help="first N glosses only (default: all)")
     ap.add_argument("--pack", type=int, nargs="*")
+    ap.add_argument("--pack-signers", type=int, nargs="*", default=[0],
+                    help="also packs with only the first k AI-Hub signers, e.g. 1 4 8 16 (0 = all)")
     a = ap.parse_args()
     if a.index:
         build_index()
@@ -484,7 +489,8 @@ def main():
     if a.gongu:
         gongu(a.vocab, a.workers)
     for n in a.pack or []:
-        pack(n)
+        for k in a.pack_signers:
+            pack(n, k or None)
 
 
 if __name__ == "__main__":
