@@ -60,11 +60,28 @@ PRESETS: dict[str, Style] = {
 BG, CARD, EDGE = "#1e1e1e", "#262626", "#484848"
 INK, ACCENT = "#f5f5f5", "#4a90e2"
 HEAD_SCALE = 1.45
-# puffed cheeks (head frame, unit = head radius, y down): bulge from below the nose to above
-# the chin, widest at mouth height (the mouth line sits at y = 0.45). 0.155 r = 7.4 SVG units
+# puffed cheeks (head frame, unit = head radius, y down): the face widens from below the nose
+# down to the chin. The contour is scaled outward (x * (1 + k w)) rather than pushed by a fixed
+# amount, so the push fades toward the chin by itself and the lower face stays a round U
+# instead of turning a corner under the cheek (max curvature 5.1 / r vs 6.8 / r for a plain
+# push). CHEEK_PUFF_R = outline shift at mouth height (y = 0.45): 0.155 r = 7.4 SVG units
 # per side at full puff on the default 360 x 400 card (head radius ~48).
-CHEEK_Y = (0.10, 0.45, 0.85)
+CHEEK_Y = (0.10, 0.55, 1.0)      # start (below the nose), weight peak, end (chin)
 CHEEK_PUFF_R = 0.155
+MOUTH_Y = 0.45
+
+
+def _cheek_w(y: np.ndarray) -> np.ndarray:
+    """0..1 raised-cosine weight over CHEEK_Y (zero slope at both ends)."""
+    y0, ym, y1 = CHEEK_Y
+    w = np.zeros_like(y, dtype=np.float64)
+    up, lo = (y >= y0) & (y <= ym), (y > ym) & (y <= y1)
+    w[up] = 0.5 - 0.5 * np.cos(np.pi * (y[up] - y0) / (ym - y0))
+    w[lo] = 0.5 - 0.5 * np.cos(np.pi * (y1 - y[lo]) / (y1 - ym))
+    return w
+
+
+_CHEEK_K = CHEEK_PUFF_R / (math.sqrt(1 - MOUTH_Y ** 2) * float(_cheek_w(np.array([MOUTH_Y]))[0]))
 
 
 def _f(x: float) -> str:
@@ -163,22 +180,16 @@ class SvgRenderer:
         return N.empty(), (0.0, 0.0, 0.0)
 
     def _head_outline(self, c, r, puff: float, roll: float = 0.0):
-        """Head contour as one closed <path>. With puffed cheeks only the sides between
-        below the nose and above the chin move outward (horizontally, in the head frame);
-        forehead, temples and chin stay on the circle. The bulge is largest at mouth height
-        and eases to 0 above and below (raised cosine, zero slope at both ends).
+        """Head contour as one closed <path>. With puffed cheeks the sides from below the
+        nose down to the chin widen (horizontally, in the head frame); forehead, temples and
+        the chin tip stay on the circle (see CHEEK_Y / CHEEK_PUFF_R).
         The path is a Catmull-Rom spline through the outline samples, so it passes exactly
         through them: the drawn contour at mouth height moves by CHEEK_PUFF_R * r * puff."""
         n = 96
         ph = np.linspace(0, 2 * np.pi, n, endpoint=False)
         x, y = np.cos(ph), np.sin(ph)                     # head frame, y down, unit radius
         if puff > 0:
-            w = np.zeros(n)
-            up = (y >= CHEEK_Y[0]) & (y <= CHEEK_Y[1])
-            lo = (y > CHEEK_Y[1]) & (y <= CHEEK_Y[2])
-            w[up] = 0.5 - 0.5 * np.cos(np.pi * (y[up] - CHEEK_Y[0]) / (CHEEK_Y[1] - CHEEK_Y[0]))
-            w[lo] = 0.5 - 0.5 * np.cos(np.pi * (CHEEK_Y[2] - y[lo]) / (CHEEK_Y[2] - CHEEK_Y[1]))
-            x = x + np.sign(x) * CHEEK_PUFF_R * puff * w
+            x = x * (1 + _CHEEK_K * puff * _cheek_w(y))
         R = np.array([[math.cos(roll), -math.sin(roll)], [math.sin(roll), math.cos(roll)]])
         P = c + r * (np.stack([x, y], 1) @ R.T)
         d = [f"M{_f(P[0, 0])},{_f(P[0, 1])}"]
