@@ -5,14 +5,14 @@
 //  equals the folded path a + b in the glasses module).
 // Use: tape the display to its holder, put the lens and the beam splitter in theirs, look into the
 // beam splitter at something across the room and slide the display until the text is sharp.
-// Read the display-lens distance on the scale (compare with optics.py: f 100 -> 93.8 mm).
+// Read the display-lens distance on the scale (compare with optics.py: f 110 -> 102.5 mm).
 //
 // PART: "assembly" | "rail" | "display" | "lens" | "bs" | "coupon"   (print one of each + coupon)
 
 PART = "assembly";
 
-lens_d   = 30;          // lens diameter
-lens_t   = 4.5;         // lens edge thickness
+lens_d   = 50;          // lens diameter (bought: 5 cm biconvex, f ~11 cm)
+lens_t   = 2.5;         // lens EDGE thickness (2 mm + clearance; the 7 mm centre sits in the aperture)
 bs       = [25, 19, 1.5];   // beam splitter plate (width, height, thickness)
 board_max = 46;         // largest display board that fits the display holder
 
@@ -98,11 +98,11 @@ module bs_holder() {
 
 // tolerance coupon: holes for the lens and slots for the plates, printed sizes marked in mm
 module coupon() {
-    ds = [lens_d - 0.2, lens_d, lens_d + 0.2, lens_d + 0.4, lens_d + 0.6];
+    ds = [lens_d - 0.2, lens_d + 0.2, lens_d + 0.6];
     ts = [1.0, 1.2, 1.4, 1.6, 1.8, 2.0];
     difference() {
-        cube([5 * (lens_d + 6) + 4, lens_d + 26, 3]);
-        for (i = [0 : 4]) {
+        cube([max(len(ds) * (lens_d + 6) + 4, 6 * 28 + 10), lens_d + 26, 3]);
+        for (i = [0 : len(ds) - 1]) {
             translate([2 + (lens_d + 6) * (i + 0.5), lens_d / 2 + 4, -1]) cylinder(d = ds[i], h = 5);
             translate([2 + (lens_d + 6) * (i + 0.5), lens_d + 9, 2.4]) linear_extrude(1)
                 text(str(ds[i]), size = 3.5, halign = "center");
@@ -115,7 +115,7 @@ module coupon() {
 }
 
 // ---------------------------------------------------------------- layout
-d_disp = 93.8;          // optics.py: f 100 -> display 93.8 mm from the lens
+d_disp = 102.5;         // optics.py: f 110 -> display 102.5 mm from the lens
 x_lens = 120; x_bs = 145;
 if (PART == "assembly") {
     color("dimgray") rail();

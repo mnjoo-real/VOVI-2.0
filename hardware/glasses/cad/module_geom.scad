@@ -6,7 +6,8 @@
 board = [46, 46, 5];         // display board pocket: width (y), height (z), board + panel thickness (x).
                              // LOOSE by default: any board up to 45 x 45 x 4.5 fits; fill the gap with foam tape
 board_back = 8;              // room behind the board for pins / cable
-lens_t = 5.5;                // lens slot width: any edge thickness 3-5 mm, shim with tape
+lens_t = 5.5;                // lens slot: holds the lens EDGE (bought lens: 2 mm edge, tape shim);
+                             // the 7 mm biconvex centre bulges into the open cavity / exit hole
 // mirror / beam splitter must cover the ray bundle: mirror_min / bs_min come from optics.py
 // default: the minimum from optics.py rounded up + 2 mm - replace with the size you cut / buy
 mirror = [ceil(mirror_min[0]) + 2, ceil(mirror_min[1]) + 2, 2.4];   // FRONT-SURFACE mirror: width (along 45°), height,
