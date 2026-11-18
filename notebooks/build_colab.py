@@ -66,12 +66,18 @@ RUNS = [
     # round 2: head-worn camera robustness
     (500, "--no-face --jitter-aug", "t500_noface_jit"),
     (500, "--no-face --jitter-aug --stabilize", "t500_noface_stab"),
+    # round 3: larger vocabulary - 800 = 500 + 300 conversation words (by English word frequency),
+    # 2731 = all ASL Citizen glosses. Upload asl_kp_800.npz / asl_kp_2731.npz when they exist.
+    (800, "--no-face", "t800_noface"),
+    (800, "--no-face --jitter-aug --stabilize", "t800_noface_stab"),
+    (2731, "--no-face", "t2731_noface"),
 ]
 EPOCHS = 80
 for n in sorted({r[0] for r in RUNS}):    # local copy: much faster to read than Drive
     src = f'{DRIVE}/asl_kp_{n}.npz'
-    if not os.path.exists(f'asl_kp_{n}.npz'):
+    if not os.path.exists(f'asl_kp_{n}.npz') and os.path.exists(src):
         shutil.copy(src, '.')
+RUNS = [r for r in RUNS if os.path.exists(f'asl_kp_{r[0]}.npz')]   # packs not uploaded yet: skipped
 """),
     md("## Train"),
     py("""
