@@ -1,5 +1,8 @@
 // VoVi glasses display - ESP32-S3 receives JPEG frames from the laptop over Wi-Fi and shows them,
 // on one display (monocular) or two (binocular, one per eye).
+// Hearing person's glasses (XIAO ESP32S3 Sense, HAS_CAMERA 1): the same display + the camera streams
+// JPEG frames of the signer in front of the wearer to the laptop (port 3334), which recognises the
+// signs and sends the text back to this display.
 //
 // Board: Seeed XIAO ESP32S3 (PSRAM: Tools > PSRAM > "OPI PSRAM"). Libraries (Library Manager):
 //   "GFX Library for Arduino" (Arduino_GFX, moononournation)   "JPEGDEC" (bitbank2)
@@ -9,6 +12,8 @@
 // Protocol (vovi_hud/glasses_link.py), reply 'A' after drawing:
 //   "VG" + uint32 BE length + JPEG                         -> the (only) display
 //   "VB" + uint32 + JPEG left + uint32 + JPEG right        -> left / right display
+// Camera (vovi_hud/glasses_cam.py), port 3334, glasses -> laptop, laptop replies 'A' per frame:
+//   "VC" + uint32 BE length + JPEG                         (newest frame only: no lag builds up)
 // The laptop already applies each eye's alignment (convergence, calibration) and optical flip,
 // so the glasses just draw. Two displays share the SPI bus, DC, RST and backlight; each has its
 // own CS pin, driven here (the bus itself has no CS) - both CS low during init = same setup.
@@ -18,9 +23,17 @@
 #include <Arduino_GFX_Library.h>
 #include <JPEGDEC.h>
 #include "secrets.h"            // WIFI_SSID, WIFI_PASS
+#if HAS_CAMERA
+#include "esp_camera.h"
+#endif
 
 // ---- configuration -----------------------------------------------------------------------
 #define EYES 2                  // 1 = monocular, 2 = binocular
+#define HAS_CAMERA 0            // 1 = hearing person's glasses: XIAO ESP32S3 Sense (camera board attached)
+#define CAM_SIZE FRAMESIZE_VGA  // 640x480 (QVGA 320x240 if Wi-Fi is weak: recognition lost ~2 points on 320)
+#define CAM_QUALITY 14          // JPEG quality 0-63, lower = better (~25-40 KB per VGA frame)
+#define CAM_VFLIP 0             // set to 1 / 1 if the picture is upside down / mirrored in the camera pod
+#define CAM_HMIRROR 0
 #define DISPLAY_ST7789_280      // 1.69" 240x280 IPS LCD (bought)
 // #define DISPLAY_ST7789_240   // 1.54" 240x240 IPS LCD
 // #define DISPLAY_SSD1351_128  // 1.5" 128x128 RGB OLED
@@ -35,6 +48,7 @@
 #define PIN_CS_L   5   // D4  left display
 
 #define PORT      3333
+#define CAM_PORT  3334
 #define MAX_JPEG  (96 * 1024)
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_DC, GFX_NOT_DEFINED /* CS driven below */, PIN_SCK, PIN_MOSI,
@@ -105,6 +119,57 @@ void message(const String &s) {
   gfx->println(s);
 }
 
+#if HAS_CAMERA
+// ---- camera (XIAO ESP32S3 Sense camera connector; none of these pins is used by the displays) ----
+WiFiServer camServer(CAM_PORT);
+
+bool cameraBegin() {
+  camera_config_t c = {};
+  c.pin_pwdn = -1;  c.pin_reset = -1;  c.pin_xclk = 10;
+  c.pin_sccb_sda = 40;  c.pin_sccb_scl = 39;
+  c.pin_d7 = 48;  c.pin_d6 = 11;  c.pin_d5 = 12;  c.pin_d4 = 14;
+  c.pin_d3 = 16;  c.pin_d2 = 18;  c.pin_d1 = 17;  c.pin_d0 = 15;
+  c.pin_vsync = 38;  c.pin_href = 47;  c.pin_pclk = 13;
+  c.xclk_freq_hz = 20000000;
+  c.ledc_timer = LEDC_TIMER_0;  c.ledc_channel = LEDC_CHANNEL_0;
+  c.pixel_format = PIXFORMAT_JPEG;
+  c.frame_size = CAM_SIZE;
+  c.jpeg_quality = CAM_QUALITY;
+  c.fb_count = 2;
+  c.fb_location = CAMERA_FB_IN_PSRAM;
+  c.grab_mode = CAMERA_GRAB_LATEST;              // always the newest picture
+  if (esp_camera_init(&c) != ESP_OK) return false;
+  sensor_t *s = esp_camera_sensor_get();         // OV2640 / OV3660 / OV5640: all auto-detected
+  s->set_vflip(s, CAM_VFLIP);
+  s->set_hmirror(s, CAM_HMIRROR);
+  return true;
+}
+
+// runs on core 0 next to Wi-Fi; the display loop keeps core 1
+void cameraTask(void *) {
+  camServer.begin();
+  camServer.setNoDelay(true);
+  for (;;) {
+    WiFiClient c = camServer.available();
+    if (!c) { delay(20); continue; }
+    c.setNoDelay(true);
+    uint32_t n = 0, t0 = millis();
+    while (c.connected()) {
+      camera_fb_t *fb = esp_camera_fb_get();
+      if (!fb) { delay(5); continue; }
+      uint8_t hdr[6] = {'V', 'C', (uint8_t)(fb->len >> 24), (uint8_t)(fb->len >> 16), (uint8_t)(fb->len >> 8), (uint8_t)fb->len};
+      bool ok = c.write(hdr, 6) == 6 && c.write(fb->buf, fb->len) == fb->len;
+      esp_camera_fb_return(fb);
+      if (!ok) break;
+      uint8_t a = 0;                             // wait for the laptop's ack (one frame in flight)
+      if (!readExact(c, &a, 1, 3000) || a != 'A') break;
+      if (++n % 100 == 0) Serial.printf("camera: %lu frames, %.1f fps\n", n, n * 1000.0 / (millis() - t0));
+    }
+    c.stop();
+  }
+}
+#endif
+
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_CS_R, OUTPUT);
@@ -124,11 +189,16 @@ void setup() {
   WiFi.setSleep(false);                         // no power-save pauses: steady frame timing
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   while (WiFi.status() != WL_CONNECTED) delay(200);
-  MDNS.begin("vovi-glasses");                   // laptop can use vovi-glasses.local
+  MDNS.begin(HAS_CAMERA ? "vovi-hearing" : "vovi-glasses");   // laptop can use <name>.local
   server.begin();
   server.setNoDelay(true);
+#if HAS_CAMERA
+  if (cameraBegin()) xTaskCreatePinnedToCore(cameraTask, "camera", 8192, nullptr, 1, nullptr, 0);
+  else { message("no camera"); delay(2000); }
+#endif
   message(WiFi.localIP().toString());           // the laptop needs this address
-  Serial.printf("ready: %s:%d, %d display(s)\n", WiFi.localIP().toString().c_str(), PORT, EYES);
+  Serial.printf("ready: %s:%d, %d display(s)%s\n", WiFi.localIP().toString().c_str(), PORT, EYES,
+                HAS_CAMERA ? ", camera on port 3334" : "");
 }
 
 void loop() {

@@ -124,6 +124,19 @@ class App:
             from .glasses_link import PORT, GlassesLink
             host, _, port = args.glasses_host.partition(":")
             self.link = GlassesLink(host, int(port or PORT))
+        # hearing person's glasses (display + camera): --hearing-glasses. The camera sees the deaf
+        # signer; the recogniser's text goes to this display (the deaf user's glasses keep captions)
+        self.hlink = self.hcam = None
+        self._hcam_n = -1
+        self.recog_hist: deque[tuple[str, float, float]] = deque(maxlen=3)     # (text, prob, time)
+        if args.hearing_glasses:
+            from .glasses_cam import PORT as CPORT, GlassesCamera
+            from .glasses_link import PORT, GlassesLink
+            host, _, port = args.hearing_glasses.partition(":")
+            self.hlink = GlassesLink(host, int(port or PORT))
+            chost, _, cport = (args.hearing_cam or host).partition(":")
+            self.hcam = GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate)
+            args.recog = True
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -163,10 +176,14 @@ class App:
         self._recog_t = 0.0
         if args.recog:
             from vovi_recog.live import SignRecognizer
+            if args.recog_model is None:                  # KSL model for Korean, ASL otherwise
+                ksl = ROOT / "models" / "recog" / "ksl"
+                args.recog_model = str(ksl if args.lang == "ko" and (ksl / "model.onnx").exists()
+                                       else ROOT / "models" / "recog" / "t500_noface")
             self.recog = SignRecognizer(args.recog_model)
             self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
             print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
-                  f"camera {args.front_camera if self.front_cap else args.camera}")
+                  f"camera {'hearing glasses' if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
@@ -379,6 +396,10 @@ class App:
             else:
                 cv2.polylines(out, [pts], True, (60, 60, 60), 1, cv2.LINE_AA)
         top = a + int(3 * k)
+        if self.recog is not None and self.recog_shown and now < self.recog_shown[1]:   # "my sign was read as ..."
+            mb = td.text_box(self.recog_shown[0].split("  (")[0], int(round(10 * k)), S - 2 * a - 6,
+                             fg=(255, 200, 120, 255), bg=clear, pad=1, max_lines=1)
+            td.blend(out, mb, (S - mb.shape[1]) // 2, 1)
         # sign avatar (right half of the middle band)
         kp_frame, token, _ = self.player.tick()
         img, _ = self.glasses_renderer.draw(kp_frame, self.style)
@@ -426,6 +447,63 @@ class App:
         if self.link is not None:
             self.link.send((out["left"], out["right"]) if two else next(iter(out.values())))
         return out
+
+    def render_hearing(self, S: int) -> np.ndarray:
+        """The hearing person's glasses: what the deaf person in front of them signed, as text
+        (newest large in the middle, the two before it small above), black = see-through."""
+        k = S / 128
+        out = np.zeros((S, S, 3), np.uint8)
+        now = time.monotonic()
+        clear = (0, 0, 0, 0)
+        cam_ok = self.hcam is not None and self.hcam.latest()[2] < 1.0
+        lang = self.recog.lang if self.recog else "SIGN"
+        head = f"{lang} → {'글' if self.args.lang == 'ko' else 'text'}" if cam_ok else (
+            "카메라 연결 중…" if self.args.lang == "ko" else "camera…")
+        hb = td.text_box(head, int(round(10 * k)), S, fg=(140, 140, 140, 255), bg=clear, pad=1, max_lines=1)
+        td.blend(out, hb, (S - hb.shape[1]) // 2, 1)
+        if self.recog is not None and self.recog.active:          # signing now: three dots
+            for i in range(3):
+                on = int(now * 3) % 3 == i
+                cv2.circle(out, (S // 2 + int((i - 1) * 9 * k), S - int(8 * k)), max(1, int(2 * k)),
+                           (230, 230, 230) if on else (90, 90, 90), -1, cv2.LINE_AA)
+        hist = [h for h in self.recog_hist if now - h[2] < 30]
+        if not hist:
+            return out
+        *old, (text, prob, t) = hist
+        y = hb.shape[0] + int(2 * k)
+        for o in old[-2:]:                                         # earlier signs, small and dim
+            b = td.text_box(o[0], int(round(12 * k)), S - 4, fg=(150, 150, 150, 255), bg=clear, pad=1, max_lines=1)
+            td.blend(out, b, (S - b.shape[1]) // 2, y)
+            y += b.shape[0]
+        fade = 255 if now - t < 8 else 150
+        big = td.text_box(text, int(round(26 * k)), S - 4, fg=(fade, fade, fade, 255), bg=clear, pad=1, max_lines=2)
+        y_big = max(y + int(2 * k), (S - big.shape[0]) // 2 + int(6 * k))
+        td.blend(out, big, (S - big.shape[1]) // 2, min(y_big, S - big.shape[0] - int(14 * k)))
+        return out
+
+    def update_hearing(self) -> np.ndarray | None:
+        """Draw the hearing glasses' frame, flip it like the (same, right-eye) module and send it."""
+        if self.hlink is None:
+            return None
+        from .glasses_eyes import FLIP_CODE
+        img = self.render_hearing(self.args.glasses_res)
+        fl = self.args.flip
+        img = cv2.flip(img, FLIP_CODE[fl]) if fl != "none" else img
+        self.hlink.send(img)
+        return img
+
+    def show_hearing(self, sent: np.ndarray | None):
+        """Laptop window for the hearing glasses: its camera (with the recogniser's state) + its display."""
+        now = time.monotonic()
+        if sent is None or now - getattr(self, "_hshow_t", 0.0) < 0.1:
+            return
+        self._hshow_t = now
+        cam, _, age = self.hcam.latest()
+        cam = cv2.resize(cam, (480, 360)) if cam is not None and age < 2 else np.zeros((360, 480, 3), np.uint8)
+        disp = cv2.resize(sent, (360, 360), interpolation=cv2.INTER_NEAREST)
+        out = np.hstack([cam, np.full((360, 8, 3), 40, np.uint8), disp])
+        td.put_text(out, f"{self.hcam.status()} · {self.hlink.status()}", 6, 6, 13, bg=(0, 0, 0, 160))
+        cv2.imshow("VoVi hearing glasses", out)
 
     def show_glasses(self, frame) -> np.ndarray:
         """Laptop preview of the glasses display: the S x S image scaled up with visible pixels."""
@@ -664,7 +742,13 @@ class App:
         if now - self._recog_t < 1 / 15 - 0.005:
             return
         self._recog_t = now
-        img = self.front_frame if self.front_cap is not None else raw
+        if self.hcam is not None:                       # the hearing person's glasses camera
+            img, n, age = self.hcam.latest()
+            if img is None or n == self._hcam_n or age > 1.0:
+                return
+            self._hcam_n = n
+        else:
+            img = self.front_frame if self.front_cap is not None else raw
         if img is None:
             return
         _, res = self.recog_holistic.process(img)
@@ -673,6 +757,7 @@ class App:
             text = r.gloss if r.prob >= 0.5 else f"{r.gloss}?"
             self.recog_shown = (f"{self.recog.lang} ▶ {text}  ({r.prob * 100:.0f}%)", now + 4.0)
             self.history.append(f"[{self.recog.lang}] {text}")
+            self.recog_hist.append((text, r.prob, now))
             alts = ", ".join(f"{g} {p * 100:.0f}%" for g, p in r.top[1:])
             print(f"[recog] {r.gloss} {r.prob:.2f} ({r.frames} frames, {1000 * (r.t_done - r.t_end):.0f} ms) | {alts}")
 
@@ -798,6 +883,8 @@ class App:
                     show = frame
                 if self.link is not None and self.display != "glasses":     # glasses get their own frame
                     self.update_glasses(frame.shape[1])
+                if self.hlink is not None:                                  # hearing person's glasses
+                    self.show_hearing(self.update_hearing())
                 if self.args.flip != "none" and self.display != "glasses":   # beam splitter: the glass mirrors the screen
                     show = cv2.flip(show, {"h": 1, "v": 0, "hv": -1}[self.args.flip])
                 now = time.monotonic()
@@ -815,6 +902,10 @@ class App:
             if self.link is not None:
                 print(f"[glasses] {self.link.status()}, {self.link.bytes / max(1, self.link.sent):.0f} B/frame")
                 self.link.close()
+            if self.hlink is not None:
+                print(f"[hearing] {self.hlink.status()} · {self.hcam.status()}")
+                self.hlink.close()
+                self.hcam.close()
             if self.recog is not None:
                 self.recog_holistic.close()
             self.faces.close()
@@ -879,8 +970,17 @@ def main():
     ap.add_argument("--recog", action="store_true",
                     help="recognise the user's signs (isolated signs) and show them as text: ASL "
                          "(500-sign ASL Citizen model, default) or KSL (--recog-model models/recog/ksl...)")
-    ap.add_argument("--recog-model", default=str(ROOT / "models" / "recog" / "t500_noface"),
-                    help="model folder from vovi_recog.train (model.onnx + model_meta.npz)")
+    ap.add_argument("--recog-model", default=None,
+                    help="model folder from vovi_recog.train (model.onnx + model_meta.npz); default: "
+                         "models/recog/ksl for --lang ko if it exists, else models/recog/t500_noface (ASL)")
+    ap.add_argument("--hearing-glasses", default=None, metavar="IP[:PORT]",
+                    help="the hearing person's glasses (XIAO ESP32S3 Sense, firmware HAS_CAMERA 1): its camera "
+                         "feeds the sign recogniser, its display shows the recognised signs as text. Works "
+                         "together with --glasses-host (the deaf user's glasses). Test: "
+                         "python -m vovi_hud.glasses_cam --emulate + python -m vovi_hud.glasses_link --emulate --port 3335")
+    ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
+                    help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334)")
+    ap.add_argument("--hearing-cam-rotate", type=int, default=0, choices=[0, 90, 180, 270])
     ap.add_argument("--recog-camera", type=int, default=None, help="same as --front-camera")
     args = ap.parse_args()
     if args.recog_camera is not None and args.front_camera is None:

@@ -43,6 +43,24 @@
 움직여 하나로 겹치게 → `s` 저장 (`data/glasses_calib.json`), `y` 종료. `tab`으로 눈 전환, `f`로 반사 방향(flip) 변경.
 사람 눈은 좌우 어긋남은 어느 정도 맞춰 주지만 **상하 어긋남은 거의 못 맞추므로** 상하를 먼저 맞춘다.
 
+## 안경 2개 동시 사용 (농인용 + 청인용)
+노트북 1대가 두 안경을 함께 다룬다:
+| 안경 | 받는 것 | 보내는 것 |
+|---|---|---|
+| 농인용 (`--glasses-host`) | 자막 · 수어 아바타 · 화자 · 화자 방향 + 위쪽에 작게 "내 수어 ▶ (인식 결과)" | – |
+| 청인용 (`--hearing-glasses`) | 상대(농인)가 한 수어를 글자로: 최신 단어 크게, 이전 2개 작게, 수어 중이면 점 3개 | 카메라 영상 (포트 3334) → 수어 인식 |
+
+```bash
+python -m vovi_hud.app --display glasses --glasses-res 240 --glasses-host <농인용 IP> --hearing-glasses <청인용 IP>
+```
+- 인식 모델: `--lang ko`이면 `models/recog/ksl` (KSL)이 있으면 그것, 없으면 ASL 500 모델. `--recog-model`로 지정 가능.
+- 노트북에 "VoVi hearing glasses" 창이 열려 청인용 카메라 영상과 청인용 화면을 함께 보여준다.
+- **하드웨어 없이 시험** (터미널 3개):
+  `python -m vovi_hud.glasses_link --emulate` (농인용 화면) ·
+  `python -m vovi_hud.glasses_link --emulate --port 3335` (청인용 화면) ·
+  `python -m vovi_hud.glasses_cam --emulate --video <수어 영상.mp4>` (청인용 카메라; `--video` 없으면 웹캠)
+  → `python -m vovi_hud.app --display glasses --glasses-res 240 --glasses-host 127.0.0.1 --hearing-glasses 127.0.0.1:3335 --hearing-cam 127.0.0.1:3334`
+
 ## 폴더
 | 경로 | 내용 |
 |---|---|

@@ -50,3 +50,17 @@
   수신기가 프레임당 40 ms 걸린다고 가정하면 약 9~10 fps, 지연은 쌓이지 않음(오래된 프레임은 버림).
 - **펌웨어는 아직 컴파일·실기 테스트를 하지 않았다** (부품 도착 후). ESP32-S3의 JPEG 디코딩 + SPI 전송
   시간이 실제 fps를 정한다.
+
+## 청인용 안경 (카메라) — XIAO ESP32S3 Sense
+같은 스케치에서 맨 위 설정만 바꾼다:
+```cpp
+#define EYES 1          // 청인용은 오른쪽 모듈 1개
+#define HAS_CAMERA 1    // Sense 카메라 보드 사용
+```
+- 보드: Tools > Board > **XIAO_ESP32S3**, PSRAM > **OPI PSRAM** (카메라 프레임 버퍼가 PSRAM에 들어감).
+- 카메라 핀은 Sense 카메라 커넥터 전용(GPIO 10·11·12·13·14·15·16·17·18·38·39·40·47·48)이라 디스플레이 핀(D0~D4, D8, D10)과 겹치지 않는다. **SD 카드는 꽂지 않는다** (SPI 공유).
+- 카메라는 포트 **3334**로 JPEG(VGA 640×480, 약 25~40 KB)를 보내고, 노트북이 프레임마다 'A'로 응답 → 항상 최신 프레임만 (지연이 쌓이지 않음).
+- 그림이 거꾸로/좌우 반대로 나오면 `CAM_VFLIP` / `CAM_HMIRROR`를 1로 (또는 노트북에서 `--hearing-cam-rotate 180`).
+- Wi-Fi가 약하면 `CAM_SIZE FRAMESIZE_QVGA` (320×240: 인식 정확도 약 2 %p 감소).
+- mDNS 이름: 농인용 `vovi-glasses.local`, 청인용 `vovi-hearing.local`.
+- **아직 컴파일·실기 테스트 전** (부품 도착 후).
