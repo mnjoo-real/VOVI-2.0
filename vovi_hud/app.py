@@ -257,7 +257,7 @@ class App:
         return -1 if u < 0.4 else (1 if u > 0.6 else 0)
 
     def render_transparent(self, frame, faces):
-        """Layout of hardware/HUD Design.jpg on black (black = see-through on a transparent OLED or
+        """Layout of hardware/hud/HUD Design.jpg on black (black = see-through on a transparent OLED or
         a beam-splitter HUD): speaker-direction arrows at the top, the speaker's name bottom left,
         the sign avatar on the right, the caption at the bottom. No camera image: the real people
         are seen through the display."""
@@ -681,7 +681,7 @@ def main():
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
     ap.add_argument("--display", default="camera", choices=["camera", "transparent", "passthrough"],
-                    help="transparent: black background, no camera image, layout of hardware/HUD Design.jpg "
+                    help="transparent: black background, no camera image, layout of hardware/hud/HUD Design.jpg "
                          "(transparent OLED / beam-splitter HUD). passthrough: the screen looks transparent - "
                          "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
     ap.add_argument("--front-camera", type=int, default=None,

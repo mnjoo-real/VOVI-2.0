@@ -28,7 +28,7 @@ cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
 .venv/bin/python -m vovi_hud.app --lang ko                 # 기본값: 한국어 → KSL
 .venv/bin/python -m vovi_hud.app --lang en --recog         # + 사용자의 ASL 수어 인식 → 텍스트 (500단어, models/recog/)
 .venv/bin/python -m vovi_hud.app --recog --recog-camera 1  # 수어 인식은 사용자 쪽 두 번째 카메라로
-.venv/bin/python -m vovi_hud.app --display transparent --no-mirror --fullscreen   # 투명 디스플레이용 (검은 배경 = 투명, hardware/HUD Design.jpg 배치, w 키로 전환)
+.venv/bin/python -m vovi_hud.app --display transparent --no-mirror --fullscreen   # 투명 디스플레이용 (검은 배경 = 투명, hardware/hud/HUD Design.jpg 배치, w 키로 전환)
 .venv/bin/python -m vovi_hud.app --display transparent --no-mirror --flip v      # 빔 스플리터(45° 하프 미러): 반사되는 방향에 맞춰 h / v / hv
 .venv/bin/python -m vovi_hud.app --display passthrough --camera 1 --front-camera 0 --cam-hfov 78 --fullscreen   # 노트북이 투명해 보이게: 뒷면 카메라(1) 영상을 화면 각도만큼 잘라 배경으로, 내장 카메라(0)로 머리 위치 추적 (c: 정면 보정)
 ```
