@@ -63,4 +63,4 @@
 - 그림이 거꾸로/좌우 반대로 나오면 `CAM_VFLIP` / `CAM_HMIRROR`를 1로 (또는 노트북에서 `--hearing-cam-rotate 180`).
 - Wi-Fi가 약하면 `CAM_SIZE FRAMESIZE_QVGA` (320×240: 인식 정확도 약 2 %p 감소).
 - mDNS 이름: 농인용 `vovi-glasses.local`, 청인용 `vovi-hearing.local`.
-- **아직 컴파일·실기 테스트 전** (부품 도착 후).
+- 컴파일 확인 (2026-11-19, ESP32 Arduino core 3.3.11, GFX Library for Arduino 1.6.7, JPEGDEC 1.8.4, XIAO_ESP32S3 + OPI PSRAM): 농인용 양쪽 눈 978 KB (29 %), 청인용 1,039 KB (31 %). **실기 테스트는 부품 도착 후.**

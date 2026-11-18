@@ -23,9 +23,6 @@
 #include <Arduino_GFX_Library.h>
 #include <JPEGDEC.h>
 #include "secrets.h"            // WIFI_SSID, WIFI_PASS
-#if HAS_CAMERA
-#include "esp_camera.h"
-#endif
 
 // ---- configuration -----------------------------------------------------------------------
 #define EYES 2                  // 1 = monocular, 2 = binocular
@@ -34,6 +31,9 @@
 #define CAM_QUALITY 14          // JPEG quality 0-63, lower = better (~25-40 KB per VGA frame)
 #define CAM_VFLIP 0             // set to 1 / 1 if the picture is upside down / mirrored in the camera pod
 #define CAM_HMIRROR 0
+#if HAS_CAMERA
+#include "esp_camera.h"     // part of the ESP32 Arduino core (esp32-camera)
+#endif
 #define DISPLAY_ST7789_280      // 1.69" 240x280 IPS LCD (bought)
 // #define DISPLAY_ST7789_240   // 1.54" 240x240 IPS LCD
 // #define DISPLAY_SSD1351_128  // 1.5" 128x128 RGB OLED
@@ -112,8 +112,8 @@ void show(uint8_t *data, uint32_t n) {
 
 void message(const String &s) {
   select('B');
-  gfx->fillScreen(BLACK);
-  gfx->setTextColor(WHITE);
+  gfx->fillScreen(RGB565_BLACK);
+  gfx->setTextColor(RGB565_WHITE);
   gfx->setTextSize(gfx->width() >= 200 ? 2 : 1);
   gfx->setCursor(4, gfx->height() / 2 - 10);
   gfx->println(s);
@@ -206,7 +206,7 @@ void loop() {
   if (!c) { delay(10); return; }
   c.setNoDelay(true);
   select('B');
-  gfx->fillScreen(BLACK);                       // black = see-through
+  gfx->fillScreen(RGB565_BLACK);                       // black = see-through
   uint32_t frames = 0, t0 = millis();
   while (c.connected()) {
     uint8_t kind[2];
