@@ -176,7 +176,14 @@ class _Resume(io.RawIOBase):
                 if self.total is None:
                     self.total = int(self.r.headers.get("Content-Length") or 0)
                 if self.pos and self.r.status != 206:
-                    raise IOError(f"server ignored Range (HTTP {self.r.status})")
+                    # AI-Hub ignores Range: start over and throw away what we already have
+                    print(f"[ksl] server ignored Range: re-reading {self.pos / 1e9:.2f} GB to resume", flush=True)
+                    left, buf = self.pos, bytearray(1 << 20)
+                    while left:
+                        n = self.r.readinto(memoryview(buf)[: min(len(buf), left)])
+                        if not n:
+                            raise IOError("ended while skipping")
+                        left -= n
                 return
             except Exception as e:  # noqa: BLE001
                 print(f"[ksl] download: {e}; retry {attempt + 1}", flush=True)
