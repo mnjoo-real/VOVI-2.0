@@ -1,0 +1,89 @@
+# VoVi 안경 디스플레이 모듈
+
+한쪽 눈용, 접은 돋보기 + 하프 미러 방식 (참고 영상 "How To Make Smart Glasses DIY at Home" 구조).
+노트북이 화면을 그려 Wi-Fi로 보내고, 안경의 ESP32-S3가 OLED에 띄운다 (KCF 시제품의 무선 구조 확장).
+
+```
+[OLED] ──a──▶ [45° 거울] ──b──▶ [볼록렌즈 f] ──c──▶ [45° 하프 미러] ──s──▶ 눈
+ (안경다리를 따라)                                        ↑ 바깥 풍경은 그대로 통과
+```
+
+## 안경에 보이는 화면
+`python -m vovi_hud.app --display glasses --glasses-res 128|240`: `hardware/hud/HUD Design.jpg`의 front view
+(방향 화살표 · 화자 · 수어 아바타 · 자막)를 안경 해상도로 그린다 (노트북에서는 픽셀을 키워 미리보기).
+`display_128_vs_240.png`: 같은 순간 비교 — 자막·화살표·화자·표정은 둘 다 읽히지만, **손 모양은
+128×128에서 뭉개지고 240×240에서 손가락이 보인다** → 수어를 보여주려면 240급 해상도가 필요.
+
+## 한쪽 눈 / 양쪽 눈
+| | 한쪽 눈 | 양쪽 눈 |
+|---|---|---|
+| 모듈 | 오른쪽 1개 | 왼쪽 + 오른쪽 (같은 설계의 거울상) |
+| 실행 | `--glasses-eyes 1` | `--glasses-eyes 2 --ipd <내 IPD>` |
+| 정렬 | 필요 없음 | 두 화면이 1.5 m에서 겹치도록 각 화면을 코 쪽으로 이동 (IPD 63 mm → 1.2°, 240 px 화면에서 17 px) + 눈별 보정 |
+
+**양쪽 눈 보정** (`vovi_hud/glasses_eyes.py`): `python -m vovi_hud.app --display glasses --glasses-eyes 2 --glasses-calib`
+→ 두 눈에 십자선이 뜬다. 안경을 쓰고 먼 곳을 보며, 한쪽 눈의 십자선을 `j/l`(좌우) `i/k`(상하, 0.5 px) `u/o`(회전)로
+움직여 하나로 겹치게 → `s` 저장 (`data/glasses_calib.json`), `y` 종료. `tab`으로 눈 전환, `f`로 반사 방향(flip) 변경.
+사람 눈은 좌우 어긋남은 어느 정도 맞춰 주지만 **상하 어긋남은 거의 못 맞추므로** 상하를 먼저 맞춘다.
+
+## 폴더
+| 경로 | 내용 |
+|---|---|
+| `optics/optics.py` | 광학 계산: 거리 a·b·c, 시야각, 필요한 렌즈 지름, 거울/하프 미러 크기, 초점 민감도. `--write`로 `cad/params.scad` 생성 |
+| `cad/params.scad` | 계산 결과 (직접 고치지 말고 optics.py로 다시 생성) |
+| `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
+| `cad/stl/right/`, `cad/stl/left/` | 모듈 STL 4개씩 (오른쪽 눈 / 왼쪽 눈 = 거울상). 한쪽 눈 버전은 right만. 치수를 재서 바꾸면 다시 내보낼 것: `-D 'EYE="left"'` |
+| `cad/stl/jig/` | 벤치 테스트 지그 + 공차 테스트 판 |
+| `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |
+| `cad/bench_jig.scad` | **지금 출력할 것**: 벤치 테스트 지그 (눈금 레일 + 디스플레이·렌즈·하프 미러 받침) + 공차 테스트 판 |
+| `firmware/` | ESP32-S3: Wi-Fi로 JPEG 화면을 받아 LCD/OLED에 표시 (`firmware/README.md`) |
+| `PARTS.md` | 부품 사양·수량 |
+
+```bash
+.venv/bin/python hardware/glasses/optics/optics.py --f 75 100 --face 35       # 렌즈 비교
+.venv/bin/python hardware/glasses/optics/optics.py --face 35 --write           # 선택한 값으로 CAD 갱신
+```
+
+## 현재 설계 (기본값)
+| 항목 | 값 | 이유 |
+|---|---|---|
+| 디스플레이 | 1.5" RGB OLED 128×128 (SSD1351), 화면 27×27 mm | OLED = 검은색이 꺼짐 → 하프 미러에서 배경이 투명 |
+| 렌즈 | **f 100 mm, 지름 30 mm 평볼록** | 아래 "얼굴 간섭" 참고. 볼록면은 눈(하프 미러) 쪽 |
+| 상이 떠 보이는 거리 | 1.5 m | 대화 상대를 보면서 초점 이동 없이 읽기 |
+| OLED→렌즈 경로 a+b | 93.8 mm (a 70.8 + b 23) | d = f·V/(f+V) |
+| 시야각 | 16.4°, 7.8 px/° | 구글 글래스(약 15°) 수준 |
+| 거울 | 앞면 거울 ≥ 39×28 mm | 디스플레이 끝 → 렌즈 끝 광선 묶음을 모두 받음 |
+| 하프 미러 | 30R/70T, ≥ 23×17 mm, 눈 앞 30 mm | 안경알(눈 앞 약 12 mm)과 부딪히지 않게 |
+| 하프 미러 고정 | 바깥쪽 세로 모서리만 잡는 팔 | 위·아래에 막대가 있으면 정면 시야를 가림 (렌더링에서 확인 후 변경) |
+
+### 설계 중 찾은 제약 (중요)
+1. **초점 민감도**: OLED가 렌즈 쪽으로 1 mm만 움직여도 상의 거리가 1.3 m ↔ 1.8 m로 바뀐다
+   (f 75면 1.2 ↔ 2.1 m). → OLED 받침(carriage)이 ±10 mm 미끄러지고 M2 나사로 고정되게 설계.
+   계산값에 고정해서 출력하면 거의 확실히 초점이 안 맞는다.
+2. **얼굴 간섭**: 1.5" OLED 보드(약 40 mm)를 넣으면 하우징 폭이 약 48 mm. 하우징 안쪽 벽이
+   얼굴 옆면 바깥에 있으려면 광축이 눈에서 약 61 mm 옆(`--face 35` 기준)에 와야 하고, 그만큼
+   렌즈→눈 거리가 길어져 **f 75는 지름 32 mm 렌즈가 필요** (25 mm로는 화면 가장자리가 잘림).
+   f 100 / 지름 30이 필요 25.5 mm로 들어맞는다. `--face`는 본인 얼굴을 재서 넣을 것
+   (눈동자 → 눈꼬리 옆 피부까지 가로 거리).
+3. **하프 미러 위치**: 45°로 세운 판은 폭의 0.7배만큼 앞뒤로 차지한다 → 눈 앞 30 mm.
+
+## 구매 목록
+- 1.5" RGB OLED 모듈 (SSD1351, SPI) — 보드 크기를 재서 `.scad`의 `board`에 입력
+- 평볼록렌즈 f 100 mm, 지름 30 mm (비교용으로 f 75 하나 더 있으면 좋음)
+- 앞면 거울(front-surface mirror) 약 40×30 mm — 일반 거울은 유리 뒷면 반사로 상이 두 겹
+- 하프 미러 판 30R/70T, 두께 1~1.5 mm, 약 30×25 mm (프롬프터 유리를 잘라도 됨)
+- M2 나사 + 열압입 인서트(또는 탭)
+
+## 순서
+1. **벤치 테스트 (CAD 전에)**: 판 위에 자를 붙이고 OLED·거울·렌즈·하프 미러를 블루택으로 고정.
+   먼 곳을 보며 글자가 선명해질 때까지 OLED를 움직여 a를 실측 → `optics.py`의 값과 비교.
+   지금 가진 SSD1306(0.96")으로도 가능 (`--display 0.96`).
+2. 실측값으로 `params.scad` 수정 또는 `optics.py` 옵션 조정 후 `--write`.
+3. OpenSCAD에서 `PART = "assembly"`로 확인 (명령줄: `/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD -o stl/housing.stl -D 'PART="housing"' vovi_glasses_module.scad`) (빨간 선 = 중심 광선, 콘솔에 WARNING이 없어야 함),
+   부품별로 STL 내보내기 → 검은 무광 PLA/PETG, 0.2 mm 층, 렌즈·거울 홈은 +0.2~0.3 mm 공차.
+4. 화면 반전(거울 2번 반사)은 소프트웨어 `--flip`으로 맞춘다.
+
+## 아직 확인하지 않은 것
+- 부품은 OpenSCAD 2026.10.11로 렌더링·STL 내보내기까지 확인 (경고 없음). 실제 출력·조립은 아직.
+- 광학 값은 1차(얇은 렌즈) 근사: 실제 렌즈 두께·수차, OLED 밝기(하프 미러를 거친 밝기)는 벤치 테스트로 확인.
+- 하우징이 안경다리에 맞는지는 실제 안경의 다리 위치·굵기(`temple`, `temple_y`)를 재서 맞춰야 한다.

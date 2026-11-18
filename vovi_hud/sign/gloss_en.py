@@ -29,7 +29,7 @@ DROP = {"a", "an", "the", "is", "am", "are", "was", "were", "be", "been", "being
 TIME = {"today", "tomorrow", "yesterday", "now", "later", "tonight", "morning", "afternoon", "evening",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "next", "last",
         "week", "month", "year"}
-IRREGULAR = {"went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "have", "has": "have",
+IRREGULAR = {"going": "go", "went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "have", "has": "have",
              "saw": "see", "seen": "see", "said": "say", "made": "make", "took": "take", "taken": "take",
              "came": "come", "began": "begin", "begun": "begin", "got": "get", "gotten": "get", "gave": "give",
              "given": "give", "knew": "know", "known": "know", "thought": "think", "told": "tell",
@@ -37,6 +37,11 @@ IRREGULAR = {"went": "go", "gone": "go", "ate": "eat", "eaten": "eat", "had": "h
              "bought": "buy", "wrote": "write", "written": "write", "read": "read", "people": "person",
              "children": "child", "men": "man", "women": "woman", "us": "we", "me": "i", "him": "he",
              "her": "she", "them": "they", "my": "my", "your": "your"}
+# words whose -y is not an adjective suffix (every -> ever, early -> earl, ...)
+Y_KEEP = {"every", "early", "only", "very", "body", "story", "party", "carry", "worry", "hurry", "marry",
+          "study", "city", "pretty", "really", "ready", "money", "country", "family", "energy", "army"}
+SYNONYMS = {"those": "these", "everyone": "all", "everybody": "all", "glad": "happy", "pleased": "happy", "hi": "hello", "hey": "hello", "okay": "ok",
+            "wonderful": "great", "awesome": "great", "fantastic": "great", "excellent": "great"}
 MONTHS = {"january", "february", "march", "april", "may", "june", "july", "august", "september",
           "october", "november", "december"}
 NOT_NAMES = TIME | MONTHS | {"i"}            # capitalised but not fingerspelled as names
@@ -56,7 +61,20 @@ def lemmas(word: str) -> list[str]:
             out.append(stem)
             if len(stem) > 3 and stem[-1] == stem[-2] and suf in ("ing", "ed"):   # stopped -> stop
                 out.append(stem[:-1])
+    if w.endswith("y") and w not in Y_KEEP:          # rainy -> rain, sunny -> sun (adjective -y)
+        stem = w[:-1]
+        if len(stem) > 3 and stem[-1] == stem[-2]:
+            out.append(stem[:-1])
+        elif len(stem) >= 4:
+            out.append(stem)
+    if w in SYNONYMS:                                # no ASL Citizen sign: closest sign that exists
+        out.append(SYNONYMS[w])
     return list(dict.fromkeys(out))
+
+
+def display(gloss: str) -> str:
+    """'WHAT1' -> 'WHAT': the number only tells ASL Citizen variants apart."""
+    return re.sub(r"(?<=[A-Z])\d+$", "", gloss)
 
 
 def letters(word: str) -> list[str]:
@@ -68,6 +86,15 @@ class GlossTranslatorEn:
 
     def __init__(self, dictionary: SignDictionary):
         self.dic = dictionary
+        self._point: dict[str, object] | None = None
+
+    def _pointing(self) -> dict:
+        """he / she / him / her / it -> IX, this -> IX-HERE (pointing.py), built once from YOU."""
+        if self._point is None:
+            from .pointing import build
+            you = self.dic.lookup_word("you")
+            self._point = {w: c for c in (build(you) if you is not None else []) for w in c.words}
+        return self._point
 
     def _words(self, text: str) -> list[tuple[str, int, bool]]:
         """(word, char offset, capitalised mid-sentence) after expanding contractions."""
@@ -90,11 +117,28 @@ class GlossTranslatorEn:
         return out
 
     def _sign(self, word: str):
+        if word in self._pointing():                  # ASL pronouns are pointing, not words
+            return self._point[word]
         for lem in lemmas(word):
             clip = self.dic.lookup_word(lem)
             if clip is not None:
                 return clip
         return None
+
+    @staticmethod
+    def _dummy_it(text: str, words: list[tuple[str, int, bool]]) -> set[int]:
+        """Positions of the 'dummy' it ("It is hot", "It's late", "it seems ..."): clause-initial
+        it before a be / seem verb has no referent, and ASL does not sign it."""
+        out = set()
+        for i, (w, pos, _) in enumerate(words):
+            if w != "it":
+                continue
+            first = i == 0 or text[:pos].rstrip().endswith((",", ".", "!", "?"))
+            nxt = words[i + 1][0] if i + 1 < len(words) else ""
+            contracted = text[pos:pos + 4].lower() in ("it's", "it’s")
+            if first and (contracted or nxt in ("is", "was", "will", "seems", "looks", "be")):
+                out.add(pos)
+        return out
 
     def translate(self, text: str) -> list[GlossToken]:
         text = text.strip()
@@ -103,10 +147,11 @@ class GlossTranslatorEn:
         words = self._words(text)
         is_q = text.endswith("?") or (words and words[0][0] in WH)
         commas = [m.start() for m in re.finditer(",", text)]
+        dummy = self._dummy_it(text, words)
         # reorder inside each comma-separated clause, so an 'if' clause stays in front
         clauses: dict[int, tuple[list, list, list]] = {}
         for w, pos, proper in words:
-            if w in DROP:
+            if w in DROP or (w == "it" and pos in dummy):
                 continue
             time_toks, main, wh_toks = clauses.setdefault(sum(c < pos for c in commas), ([], [], []))
             if w == "not":
@@ -116,7 +161,7 @@ class GlossTranslatorEn:
             else:
                 clip = self._sign(w)
                 if clip is not None:
-                    toks = [GlossToken("sign", clip.gloss, clip, w, pos)]
+                    toks = [GlossToken("sign", display(clip.gloss), clip, w, pos)]
                 elif proper:
                     toks = [GlossToken("fs", c, self.dic.clips.get(self.FS_PREFIX + c), w, pos) for c in letters(w)]
                 else:

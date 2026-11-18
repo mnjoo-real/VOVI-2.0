@@ -29,7 +29,7 @@ try:
 except ImportError:  # pragma: no cover
     Kiwi = None
 
-WH = {"누구", "누가", "무엇", "뭐", "무슨", "언제", "어디", "왜", "어떻게", "얼마", "몇", "어느", "어떤", "어때"}
+WH = {"누구", "누가", "무엇", "뭐", "무슨", "언제", "어디", "왜", "어떻게", "얼마", "몇", "어느", "어떤", "어때", "어떻"}   # 어떻: 어때요 = 어떻(VA-I) + 어요
 NEG_FORMS = {("안", "MAG"), ("못", "MAG"), ("않", "VX"), ("못하", "VX"), ("말", "VX"), ("없", "VA"),
              ("아니", "VCN"), ("모르", "VV"), ("싫", "VA")}
 IMPERATIVE_EF = ("세요", "십시오", "어라", "아라", "라", "거라")
@@ -71,7 +71,7 @@ def classify(text: str) -> Grammar:
     ef = [x for x in toks if x.tag == "EF"]
     last_ef = ef[-1].form if ef else (toks[-1].form if toks and toks[-1].tag.startswith("E") else "")
     qmark = t.rstrip().endswith("?")
-    has_wh = any(x.form in WH and x.tag in ("NP", "MAG", "MM", "NR", "VA", "IC") for x in toks)
+    has_wh = any(x.form in WH and x.tag.split("-")[0] in ("NP", "MAG", "MM", "NR", "VA", "IC") for x in toks)
 
     # spoken questions often arrive without '?': a wh-word + an open polite/plain ending -> wh-question
     open_end = last_ef in ("어요", "아요", "요", "어", "아", "에요", "예요") and not t.endswith(".")
@@ -134,6 +134,13 @@ TEMPLATES = {
 #   conditional  brows raised + head tilt on the 'if' clause, then a pause
 # The wh-furrow is kept moderate and paired with the forward head tilt: a strong
 # lowered-brow face was read as anger in avatar tests (Huenerfauth et al. 2011).
+# Scope (ASL only; Vicars, Lifeprint grammar pages; Neidle et al. 2000):
+#   negation     the head shake starts on the negator (NOT, NEVER, ...) and runs to the end
+#                of its clause - not over a fronted time sign or an earlier clause
+#                ("COLLEGE ME (nod), NOT HS (shake)"); KSL keeps the lead-in before the signs.
+#   wh-question  the furrow sits on the end of medium/long questions, where the wh-sign is
+#                ("brows at the end", wh at the end of medium or longer sentences); a short
+#                question keeps it throughout. Also limits the anger reading above.
 TEMPLATES_ASL = {
     "wh_question": {"browDownLeft": 0.55, "browDownRight": 0.55, "eyeSquintLeft": 0.3, "eyeSquintRight": 0.3},
     "yn_question": {"browInnerUp": 0.7, "browOuterUpLeft": 0.8, "browOuterUpRight": 0.8,
@@ -150,10 +157,22 @@ COND_PAUSE_S = 0.35     # pause (휴지) after the conditional clause
 AMPLIFY = {"imperative": 1.2}
 
 
-def overlay(kind_or_g, u: float, t_abs: float, part: str = "main") -> tuple[dict, tuple[float, float, float], str | None]:
+def _env_from(u: float, start: float) -> float:
+    """Envelope over the stretch [start, 1] of a part (start = scope onset, 0..1)."""
+    if start <= 0:
+        return _env(u)
+    if u < start:
+        return 0.0
+    return _env((u - start) / max(1.0 - start, 1e-3), attack=0.25)
+
+
+def overlay(kind_or_g, u: float, t_abs: float, part: str = "main", kind_from: float = 0.0,
+            neg_from: float | None = 0.0) -> tuple[dict, tuple[float, float, float], str | None]:
     """NMM channels, head offset (yaw, pitch, roll) and head-motion cue at sentence progress u.
 
     part: "lead" (negation lead-in), "cond" (conditional clause), "main".
+    kind_from / neg_from: where in the part the sentence-type / negation markers begin
+    (0 = whole part, None = no negation in this part); set per item by the player.
     """
     g: Grammar = kind_or_g
     ch: dict = {}
@@ -168,8 +187,14 @@ def overlay(kind_or_g, u: float, t_abs: float, part: str = "main") -> tuple[dict
     T = TEMPLATES_ASL if asl else TEMPLATES
     if part == "cond":
         add(T["conditional"], _env(u))
-        return ch, (0.0, -0.12 * _env(u) if asl else 0.0, 0.0), None   # ASL: head tilted back
-    e = 1.0 if part == "lead" else _env(u)
+        pitch = -0.12 * _env(u) if asl else 0.0                          # ASL: head tilted back
+        if asl and g.negation and neg_from is not None:                  # "if you DON'T ..."
+            en = _env_from(u, neg_from)
+            add(T["negation"], en)
+            yaw += 0.28 * en * math.sin(2 * math.pi * 2.6 * t_abs)
+            cue = "shake" if en > 0 else None
+        return ch, (yaw, pitch, roll), cue
+    e = 1.0 if part == "lead" else _env_from(u, kind_from)
     if part != "lead":
         if g.kind in T:
             add(T[g.kind], e)
@@ -183,8 +208,10 @@ def overlay(kind_or_g, u: float, t_abs: float, part: str = "main") -> tuple[dict
             v = (u - 0.82) / 0.18                   # one small nod at the end
             pitch += 0.22 * math.sin(math.pi * v)
             cue = "nod"
-    if g.negation:
-        add(T["negation"], e)
-        yaw += 0.28 * e * math.sin(2 * math.pi * 2.6 * t_abs)  # head shake ~2.6 Hz
-        cue = "shake"
+    if g.negation and neg_from is not None:
+        en = 1.0 if part == "lead" else _env_from(u, neg_from)
+        add(T["negation"], en)
+        yaw += 0.28 * en * math.sin(2 * math.pi * 2.6 * t_abs)  # head shake ~2.6 Hz
+        if en > 0:
+            cue = "shake"
     return ch, (yaw, pitch, roll), cue

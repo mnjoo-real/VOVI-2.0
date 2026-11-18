@@ -60,7 +60,7 @@ class HttpFile(io.RawIOBase):
         import certifi
         self.url, self.pos = url, 0
         self.ctx = ssl.create_default_context(cafile=certifi.where())
-        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), context=self.ctx) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), context=self.ctx, timeout=60) as r:
             self.size = int(r.headers["Content-Length"])
             if r.headers.get("Accept-Ranges") != "bytes":
                 raise SystemExit("server does not support range requests; download the zip instead")
@@ -83,7 +83,7 @@ class HttpFile(io.RawIOBase):
             return 0
         end = min(self.pos + len(b), self.size) - 1
         req = urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{end}"})
-        with urllib.request.urlopen(req, context=self.ctx) as r:
+        with urllib.request.urlopen(req, context=self.ctx, timeout=60) as r:
             data = r.read()
         b[: len(data)] = data
         self.pos += len(data)
@@ -188,8 +188,11 @@ def build(src: str, glosses: list[str], candidates: int = 3, out: Path = OUT, fo
                     break
                 except Exception as e:  # noqa: BLE001
                     print(f"[asl] {g}: download retry {attempt + 1} ({e})")
-                    time.sleep(5 * (attempt + 1))
-                    z = open_zip(src)
+                    time.sleep(30 * (attempt + 1))        # long enough to ride out a Wi-Fi drop
+                    try:
+                        z = open_zip(src)
+                    except Exception as e2:  # noqa: BLE001
+                        print(f"[asl] {g}: reopen failed ({e2})")
             else:
                 continue
             frames, fps = track(vp)

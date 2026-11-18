@@ -1,0 +1,13 @@
+model,dataset,length,speakers,eer,threshold,top1,open_set_acc,sec_per_utt
+3dspeaker_speech_campplus_sv_zh_en,zeroth,2s,10,0.0143,0.476,1.0,0.9714,0.3152
+3dspeaker_speech_campplus_sv_zh_en,zeroth,4s,10,0.0,0.64,1.0,1.0,0.3986
+3dspeaker_speech_campplus_sv_zh_en,zeroth,full,10,0.0,0.706,1.0,1.0,1.203
+3dspeaker_speech_campplus_sv_zh_en,librispeech,2s,40,0.0135,0.323,0.9893,0.8571,0.3743
+3dspeaker_speech_campplus_sv_zh_en,librispeech,4s,40,0.0107,0.359,0.9964,0.9,0.3276
+3dspeaker_speech_campplus_sv_zh_en,librispeech,full,40,0.0036,0.408,0.9964,0.9607,0.641
+wespeaker_en_voxceleb_resnet34,zeroth,2s,10,0.1143,0.681,0.8143,0.6857,0.5982
+wespeaker_en_voxceleb_resnet34,zeroth,4s,10,0.0302,0.735,0.9429,0.8857,0.789
+wespeaker_en_voxceleb_resnet34,zeroth,full,10,0.0143,0.801,0.9857,0.9714,1.4489
+wespeaker_en_voxceleb_resnet34,librispeech,2s,40,0.0857,0.669,0.8036,0.5929,0.4464
+wespeaker_en_voxceleb_resnet34,librispeech,4s,40,0.0607,0.705,0.8929,0.6536,0.7965
+wespeaker_en_voxceleb_resnet34,librispeech,full,40,0.0571,0.719,0.9107,0.6821,1.2541

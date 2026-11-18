@@ -60,6 +60,30 @@ PRESETS: dict[str, Style] = {
 BG, CARD, EDGE = "#1e1e1e", "#262626", "#484848"
 INK, ACCENT = "#f5f5f5", "#4a90e2"
 HEAD_SCALE = 1.45
+# puffed cheeks (head frame, unit = head radius, y down): the face widens from eye level down
+# to the chin. Starting at the eyes lets the side bend out gently (starting below the nose left
+# a crease above the cheek); forehead and temples stay on the circle. The contour is scaled
+# outward (x * (1 + k w)) rather than pushed by a fixed amount, so the push fades toward the
+# chin by itself and the lower face stays a round U instead of turning a corner under the
+# cheek. Max curvature 3.5 / r (5.0 / r starting below the nose, 6.8 / r for a plain push).
+# CHEEK_PUFF_R = outline shift at mouth height (y = 0.45): 0.155 r = 7.4 SVG units per side
+# at full puff on the default 360 x 400 card (head radius ~48).
+CHEEK_Y = (-0.02, 0.55, 1.0)     # start (eye level), weight peak, end (chin tip)
+CHEEK_PUFF_R = 0.155
+MOUTH_Y = 0.45
+
+
+def _cheek_w(y: np.ndarray) -> np.ndarray:
+    """0..1 raised-cosine weight over CHEEK_Y (zero slope at both ends)."""
+    y0, ym, y1 = CHEEK_Y
+    w = np.zeros_like(y, dtype=np.float64)
+    up, lo = (y >= y0) & (y <= ym), (y > ym) & (y <= y1)
+    w[up] = 0.5 - 0.5 * np.cos(np.pi * (y[up] - y0) / (ym - y0))
+    w[lo] = 0.5 - 0.5 * np.cos(np.pi * (y1 - y[lo]) / (y1 - ym))
+    return w
+
+
+_CHEEK_K = CHEEK_PUFF_R / (math.sqrt(1 - MOUTH_Y ** 2) * float(_cheek_w(np.array([MOUTH_Y]))[0]))
 
 
 def _f(x: float) -> str:
@@ -71,8 +95,10 @@ def _pts(pts) -> str:
 
 
 class SvgRenderer:
-    def __init__(self, width: int = 360, height: int = 400, mirror: bool = False):
+    def __init__(self, width: int = 360, height: int = 400, mirror: bool = False, bare: bool = False):
         self.W, self.H = width, height
+        # bare: pure black background, no card / border - for a transparent display (black = see-through)
+        self.bare = bare
         self.mirror = mirror
         self.scale = width * 0.34
         self.origin = np.array([width / 2, height * 0.56])
@@ -85,6 +111,11 @@ class SvgRenderer:
         self.last_head = (0.0, 0.0, 0.0)
         self._n = 0
         self._el: list[str] = []
+
+    @property
+    def card(self) -> str:
+        """Fill colour used to mask lines (mouth inside, hand halo): the panel background."""
+        return "#000000" if self.bare else CARD
 
     def reset_motion(self):
         for k in self._trail:
@@ -144,8 +175,8 @@ class SvgRenderer:
             c = oval.mean(0)
             r = 0.5 * max(oval[:, 1].max() - oval[:, 1].min(), 1.0) * 0.92
         else:
-            c = self._px(pose[kp.NOSE]) + np.array([0, -0.05 * self.scale])
-            r = 0.30 * self.scale
+            c = self._px(pose[kp.NOSE]) + np.array([0, kp.HEAD_DY * self.scale])
+            r = kp.HEAD_R * self.scale
         chin = c + np.array([0, r])
         r *= HEAD_SCALE
         return chin - np.array([0, r]), r
@@ -157,10 +188,32 @@ class SvgRenderer:
             return N.from_geometry(geo.features(frame), self.neutral)
         return N.empty(), (0.0, 0.0, 0.0)
 
+    def _head_outline(self, c, r, puff: float, roll: float = 0.0):
+        """Head contour as one closed <path>. With puffed cheeks the sides from below the
+        nose down to the chin widen (horizontally, in the head frame); forehead, temples and
+        the chin tip stay on the circle (see CHEEK_Y / CHEEK_PUFF_R).
+        The path is a Catmull-Rom spline through the outline samples, so it passes exactly
+        through them: the drawn contour at mouth height moves by CHEEK_PUFF_R * r * puff."""
+        n = 96
+        ph = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        x, y = np.cos(ph), np.sin(ph)                     # head frame, y down, unit radius
+        if puff > 0:
+            x = x * (1 + _CHEEK_K * puff * _cheek_w(y))
+        R = np.array([[math.cos(roll), -math.sin(roll)], [math.sin(roll), math.cos(roll)]])
+        P = c + r * (np.stack([x, y], 1) @ R.T)
+        d = [f"M{_f(P[0, 0])},{_f(P[0, 1])}"]
+        for i in range(n):                                # Catmull-Rom -> cubic Bezier, closed
+            p0, p1, p2, p3 = P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n]
+            b1, b2 = p1 + (p2 - p0) / 6, p2 - (p3 - p1) / 6
+            d.append(f"C{_f(b1[0])},{_f(b1[1])} {_f(b2[0])},{_f(b2[1])} {_f(p2[0])},{_f(p2[1])}")
+        self._path(" ".join(d) + " Z")
+
     def _face(self, frame, st):
         pose = frame["pose"]
         c, r = self._head_geom(pose, frame.get("face"))
-        self._circle(c, r)
+        ch0, (_, _, roll0) = self._channels(frame) if st.face > 0 else (N.empty(), (0.0, 0.0, 0.0))
+        puff0 = float(np.clip(ch0.get("cheekPuff", 0.0) * st.nmm_gain, 0, 1)) if st.face > 0 else 0.0
+        self._head_outline(c, r, puff0, roll0 * min(st.nmm_gain, 1.5) * (-1.0 if self.mirror else 1.0))
         cue = frame.get("head_cue")
         if cue == "shake":            # dashed arcs on both sides: head shaking (negation)
             for s in (-1, 1):
@@ -240,6 +293,8 @@ class SvgRenderer:
         lc = (cx + width * mx, my - 0.16 * smile["Left"])    # signer's left corner
         rc = (cx - width * mx, my - 0.16 * smile["Right"])
         pressed = max(v("mouthRollLower"), v("mouthRollUpper"), 0.5 * (v("mouthPressLeft") + v("mouthPressRight")))
+        if v("cheekPuff") > 0.2:            # air held in the cheeks: the plain closed lip line
+            pressed = 0.0
         A, B = P(*rc), P(*lc)
         if max(funnel, pucker) > 0.45 and opening < 0.25:     # rounded "o"/"oo" mouth morpheme
             o_r = 0.05 + 0.10 * funnel
@@ -252,7 +307,7 @@ class SvgRenderer:
             up = P(cx, my - 0.10 * mid_curve - 0.30 * opening - 0.05 * v("mouthUpperUpLeft"))
             lo = P(cx, my - 0.10 * mid_curve + opening * 1.6)
             self._path(f"M{_f(A[0])},{_f(A[1])} Q{_f(up[0])},{_f(up[1])} {_f(B[0])},{_f(B[1])} "
-                       f"Q{_f(lo[0])},{_f(lo[1])} {_f(A[0])},{_f(A[1])} Z", w=w2, fill=CARD)
+                       f"Q{_f(lo[0])},{_f(lo[1])} {_f(A[0])},{_f(A[1])} Z", w=w2, fill=self.card)
             if v("teethShow") > 0.3:
                 t1, t2 = P(cx - width * 0.55, my - 0.02), P(cx + width * 0.55, my - 0.02)
                 self._path(f"M{_f(t1[0])},{_f(t1[1])} L{_f(t2[0])},{_f(t2[1])}", w=w2 * 0.6)
@@ -270,20 +325,14 @@ class SvgRenderer:
         if v("lipBite") > 0.4:                                # upper teeth over the lower lip
             tl, tr = P(cx - 0.16, my - 0.02), P(cx + 0.16, my + 0.09)
             self._add(f'<rect x="{_f(min(tl[0], tr[0]))}" y="{_f(min(tl[1], tr[1]))}" width="{_f(abs(tr[0] - tl[0]))}" '
-                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{CARD}" stroke="{INK}" stroke-width="{_f(w2 * 0.7)}"/>')
+                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{self.card}" stroke="{INK}" stroke-width="{_f(w2 * 0.7)}"/>')
         if v("tongueOut") > 0.3:                              # tongue protrudes below the mouth
             L = 0.10 + 0.16 * v("tongueOut")
             a, b = P(cx - 0.09, mouth_bottom - 0.02), P(cx + 0.09, mouth_bottom - 0.02)
             t1, t2 = P(cx - 0.11, mouth_bottom + L), P(cx + 0.11, mouth_bottom + L)
             self._path(f"M{_f(a[0])},{_f(a[1])} C{_f(t1[0])},{_f(t1[1])} {_f(t2[0])},{_f(t2[1])} {_f(b[0])},{_f(b[1])}",
-                       w=w2, fill=CARD)
-        # ---- puffed cheeks: brackets beside the mouth (only when active)
-        puff = v("cheekPuff")
-        if puff > 0.2:
-            for s in (1, -1):
-                bx = cx + s * (width + 0.10 + 0.10 * puff)
-                a, m, b = P(cx + s * (width + 0.10), my - 0.15), P(bx + s * 0.06, my), P(cx + s * (width + 0.10), my + 0.15)
-                self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}", w=w2)
+                       w=w2, fill=self.card)
+        # puffed cheeks are drawn by the head outline (_head_outline), not by marks on the face
 
     # ----------------------------------------------------------------- hands
     def _hand(self, pose, hand, side, st):
@@ -335,7 +384,7 @@ class SvgRenderer:
         # face or body (where the hand is - chin, cheek, chest - is part of the sign)
         if st.halo:
             for ln in lines:
-                self._poly(ln, color=CARD, w=lw + 2 * self.sw * 0.55)
+                self._poly(ln, color=self.card, w=lw + 2 * self.sw * 0.55)
         # palm orientation: filled palm = palm faces the viewer, empty = back of the hand
         # (2-D winding of wrist -> index base -> pinky base; edge-on hands stay empty)
         if st.palm:
@@ -367,10 +416,14 @@ class SvgRenderer:
                 if st.hand > 0:
                     self._hand(pose, frame.get(side), side, st)
         m = 10
-        head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
-                f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="{BG}"/>'
-                f'<rect x="{m}" y="{m}" width="{self.W - 2 * m}" height="{self.H - 2 * m}" rx="18" '
-                f'fill="{CARD}" stroke="{EDGE}" stroke-width="2"/>')
+        if self.bare:
+            head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
+                    f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="#000000"/>')
+        else:
+            head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
+                    f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="{BG}"/>'
+                    f'<rect x="{m}" y="{m}" width="{self.W - 2 * m}" height="{self.H - 2 * m}" rx="18" '
+                    f'fill="{CARD}" stroke="{EDGE}" stroke-width="2"/>')
         return head + "".join(self._el) + "</svg>"
 
     def draw(self, frame: dict | None, st: Style) -> tuple[np.ndarray, dict]:
@@ -380,7 +433,7 @@ class SvgRenderer:
             raise RuntimeError("pip install resvg-py")
         png = resvg_py.svg_to_bytes(svg_string=svg)
         img = cv2.imdecode(np.frombuffer(bytes(png), np.uint8), cv2.IMREAD_COLOR)
-        card = np.array([0x26, 0x26, 0x26], np.int16)
+        card = np.zeros(3, np.int16) if self.bare else np.array([0x26, 0x26, 0x26], np.int16)
         inner = img[12:-12, 12:-12].astype(np.int16)
         ink = float((np.abs(inner - card).sum(2) > 30).mean())
         self.last_svg = svg

@@ -12,3 +12,19 @@ data/signs/
 data/signs_asl/
 data/aslcitizen/
 data/aihub_raw/
+data/aslc_recog/
+data/asl_recog_vocab.txt
+
+# reference papers (copyrighted PDFs, local only)
+참고문헌/
+
+# 공유마당 sign videos (CC BY, downloaded) and their title list
+data/gongu_raw/
+data/gongu/
+
+# enrolled voice embeddings (biometric data, local only)
+data/speakers/
+
+# glasses firmware Wi-Fi credentials
+hardware/glasses/firmware/**/secrets.h
+data/glasses_calib.json

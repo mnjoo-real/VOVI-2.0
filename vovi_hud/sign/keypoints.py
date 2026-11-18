@@ -20,6 +20,11 @@ import numpy as np
 NOSE, L_SH, R_SH, L_EL, R_EL, L_WR, R_WR, L_HIP, R_HIP = 0, 11, 12, 13, 14, 15, 16, 23, 24
 
 # Hand topology (MediaPipe Hands)
+# head drawn when a frame has no face points (rest pose, face not tracked): centre offset
+# from the nose and radius, shoulder-normalised; medians over ASL Citizen + AI-Hub clips
+HEAD_DY, HEAD_R = -0.01, 0.27
+REST_NOSE_Y = -0.6
+
 FINGERS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]
 PALM = [0, 1, 5, 9, 13, 17]
 HAND_EDGES = [(0, 1), (0, 5), (5, 9), (9, 13), (13, 17), (0, 17)] + [

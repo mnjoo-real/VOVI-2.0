@@ -1,0 +1,22 @@
+{
+ "args": {
+  "dataset": [
+   "zeroth",
+   "librispeech"
+  ],
+  "per_speaker": 8,
+  "seed": 20261118,
+  "name": "spk_v1"
+ },
+ "started": "2026-11-18 00:19:41",
+ "datasets": {
+  "zeroth": {
+   "speakers": 10,
+   "utterances": 80
+  },
+  "librispeech": {
+   "speakers": 40,
+   "utterances": 320
+  }
+ }
+}

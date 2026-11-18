@@ -16,27 +16,37 @@ python3.12 -m venv .venv
 
 ```bash
 cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
-.venv/bin/python -m vovi_hud.app                # 카메라 + 마이크 (STT: whisper small)
+.venv/bin/python -m vovi_hud.app                # 카메라 + 마이크 (STT: 한국어 SenseVoice, 영어 Whisper small.en)
 .venv/bin/python -m vovi_hud.app --no-mic       # 카메라만, SPACE로 테스트 문장 입력
-.venv/bin/python -m vovi_hud.app --stt-model base --partials   # 더 빠르게 + 말하는 중 중간 자막
+.venv/bin/python -m vovi_hud.app --partials                     # 말하는 중 중간 자막 (SenseVoice라 부담 적음)
 ```
 ### 언어 전환: 한국어→KSL / 영어→ASL (`--lang`)
 
 ```bash
 .venv/bin/python -m vovi_hud.app --lang en                 # 영어 음성 → ASL (영어 시연용)
-.venv/bin/python -m vovi_hud.app --lang en --stt-model small.en   # 영어 전용 Whisper (더 정확)
+.venv/bin/python -m vovi_hud.app --lang en --stt-model sensevoice # 원어민 영어는 더 빠름 (한국어 억양 영어는 인식 실패 - 아래)
 .venv/bin/python -m vovi_hud.app --lang ko                 # 기본값: 한국어 → KSL
+.venv/bin/python -m vovi_hud.app --lang en --recog         # + 사용자의 ASL 수어 인식 → 텍스트 (500단어, models/recog/)
+.venv/bin/python -m vovi_hud.app --recog --recog-camera 1  # 수어 인식은 사용자 쪽 두 번째 카메라로
+.venv/bin/python -m vovi_hud.app --display transparent --no-mirror --fullscreen   # 투명 디스플레이용 (검은 배경 = 투명, hardware/hud/HUD Design.jpg 배치, w 키로 전환)
+.venv/bin/python -m vovi_hud.app --display transparent --no-mirror --flip v      # 빔 스플리터(45° 하프 미러): 반사되는 방향에 맞춰 h / v / hv
+.venv/bin/python -m vovi_hud.app --display passthrough --camera 1 --front-camera 0 --cam-hfov 78 --fullscreen   # 노트북이 투명해 보이게: 뒷면 카메라(1) 영상을 화면 각도만큼 잘라 배경으로, 내장 카메라(0)로 머리 위치 추적 (c: 정면 보정)
+.venv/bin/python -m vovi_hud.app --display glasses --glasses-res 240 --flip h   # 안경 디스플레이 화면 미리보기 (HUD Design front view를 안경 해상도로, 실제 픽셀 확대)
 ```
 
+**STT 기본값 근거** (`results/stt/`): 한국어는 SenseVoice가 깨끗한 음성(Zeroth CER 1.9% vs Whisper small 11%)과 회의 소음 0 dB(22% vs 48%) 모두에서 가장 정확하고 약 5배 빠르다. 영어는 원어민 음성(FLEURS/LibriSpeech)에서 SenseVoice가 소음에 더 강했지만, 한국어 억양 영어(macOS Yuna 음성으로 읽은 영어)에서는 아무것도 인식하지 못했고 Whisper small.en은 거의 정확했다. 발표자가 한국어 화자이므로 영어 기본값은 Whisper small.en이다. SenseVoice 한국어 출력은 조사·어미가 띄어져 나와("회의 는 3 시에 시작 합니다") Kiwi로 띄어쓰기를 다시 한다.
+
 렌더러·플레이어·키포인트 형식은 공통이고, 언어별로 바뀌는 것은 `vovi_hud/lang.py` 한 곳에 모여 있다.
+
+ASL 규칙 근거 (Vicars, *Lifeprint ASL University* 문법 페이지): 기본 어순은 SVO이고 'STORE I GO'식 OSV가 기본이라는 것은 잘못 알려진 것이라 주제화는 하지 않는다. 시간어는 문장 앞(문장 끝은 권장하지 않음), 관사·be동사·-ed/-ing 생략, 의문사는 중간 이상 길이 문장에서 끝, 의문사를 앞뒤로 반복하지 않음, 예/아니오 의문문은 눈썹 올림 + 고개 앞으로, 고개 젓기는 부정되는 부분에 얹힌다(`ME NOT HS (젓기), ME COLLEGE (끄덕)`). 과거는 FINISH를 넣지 않고 시간어·문맥으로 나타낸다.
 
 | | 한국어 → KSL | 영어 → ASL |
 |---|---|---|
 | 문장 분석 | kiwipiepy 형태소 (`grammar.py`, `gloss.py`) | 규칙 기반, 모델 다운로드 없음 (`grammar_en.py`, `gloss_en.py`) |
 | 어순 | 한국어 어순 그대로 | 시간어 앞으로, 의문사 문장 끝으로, 관사·be동사·조동사 do 생략 (절 단위) |
-| wh-의문문 | 눈썹 **올림** + 눈 크게 | 눈썹 **내림** + 고개 앞으로 (화난 표정으로 안 보이게 약하게) |
+| wh-의문문 | 눈썹 **올림** + 눈 크게 | 눈썹 **내림** + 고개 앞으로 (화난 표정으로 안 보이게 약하게). 수어 4개 이상이면 의문사가 있는 **마지막 두 수어에만** |
 | 예/아니오 의문문 | 눈썹 올림 + 턱 당김 | 눈썹 올림 + 고개 앞으로 |
-| 부정 | 고개 젓기 + 눈썹·입꼬리 내림 | 고개 젓기 + 약한 눈썹 내림 |
+| 부정 | 고개 젓기 + 눈썹·입꼬리 내림 (수어보다 먼저 시작) | 고개 젓기 + 약한 눈썹 내림, **부정어(NOT·NEVER…)부터 그 절 끝까지만** |
 | 조건 | 눈썹 올림 → 휴지 | 눈썹 올림 + 고개 뒤로 → 휴지 |
 | 입모양 | 한글 음절 → 열림/둥긂/펴짐/닫힘 | 영어 철자 모음 → 같은 4종 |
 | 지문자 | 한글 자모 (`지문자:ㄱ`) | A–Z (`fs:A`) |

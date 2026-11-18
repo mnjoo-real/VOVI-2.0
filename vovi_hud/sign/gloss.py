@@ -31,6 +31,19 @@ VOWEL_SPLIT = {"ㅘ": "ㅗㅏ", "ㅙ": "ㅗㅐ", "ㅝ": "ㅜㅓ", "ㅞ": "ㅜㅔ
 
 CONTENT_TAGS = {"NNG", "NNP", "NP", "NR", "VV", "VA", "MAG", "IC", "XR", "SL", "SN", "MM"}
 FINGERSPELL_TAGS = {"NNP", "SL"}
+# Words with no clip of their own that KSL signs with another dictionary sign (same hand
+# movement, the Korean mouthing tells them apart). Only tried when the word itself is missing,
+# so a recorded clip always wins. Keep this to real shared signs, not loose synonyms.
+SYNONYMS = {
+    "끝나다": "끝", "끝내다": "끝", "마치다": "끝",
+    "질문": "묻다", "질문하다": "묻다", "물어보다": "묻다",
+    "말씀": "말하다", "말씀하다": "말하다", "이야기하다": "말하다",
+    "식사": "밥",
+}
+
+
+# no text card for these when they have no sign: politeness 좀 ("좀 도와주세요"), not content
+NO_CARD = {"좀", "제발"}
 
 
 def to_jamo(text: str) -> list[str]:
@@ -57,6 +70,7 @@ class GlossToken:
     clip: SignClip | None = None
     source: str = ""   # surface text this token came from
     pos: int = 0       # character offset in the sentence (for clause-level grammar)
+    intensity: float = 1.0   # movement size / hold (intensity.py: degree words + voice emphasis)
 
 
 class GlossTranslator:
@@ -105,17 +119,21 @@ class GlossTranslator:
 
         if self.kiwi is not None:
             for t in self.kiwi.tokenize(text):
-                if covered(t.start) or t.tag not in CONTENT_TAGS:
+                tag = t.tag.split("-")[0]          # VA-I / VV-R: irregular 덥다, 돕다, 묻다 -> VA / VV
+                if covered(t.start) or tag not in CONTENT_TAGS:
                     continue
-                lemma = t.form + "다" if t.tag in ("VV", "VA") else t.form
-                clip = self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
-                if clip is not None:
-                    items.append((t.start, GlossToken("sign", clip.gloss, clip, t.form, t.start)))
-                elif t.tag in FINGERSPELL_TAGS or (self.fs_unknown and t.tag == "NNG"):
+                lemma = t.form + "다" if tag in ("VV", "VA") else t.form
+                clip = (self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
+                        or self.dic.lookup_word(SYNONYMS.get(lemma, SYNONYMS.get(t.form, ""))))
+                if clip is not None:   # label with the word said when the clip lists it ([정말], not [사실])
+                    label = lemma if lemma in clip.words else t.form if t.form in clip.words else clip.gloss
+                    items.append((t.start, GlossToken("sign", label, clip, t.form, t.start)))
+                elif tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG"):
                     self._pos = t.start
                     items.append((t.start, self._fingerspell(t.form)))
-                elif t.tag in ("NNG", "NR", "SN", "XR"):
-                    items.append((t.start, GlossToken("text", t.form, None, t.form, t.start)))
+                elif tag in ("NNG", "NR", "SN", "XR", "NP", "VV", "VA", "MAG", "MM") and t.form not in NO_CARD:
+                    # no sign: a text card, so the word is never silently dropped (verbs as lemma: 치우다)
+                    items.append((t.start, GlossToken("text", lemma, None, t.form, t.start)))
         else:  # fallback: longest dictionary prefix of each eojeol
             pos = 0
             for word in text.split():

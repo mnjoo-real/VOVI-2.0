@@ -37,9 +37,13 @@ import cv2
 import numpy as np
 
 from . import lang as LANG
+
+# default STT per language (see --stt-model help and README)
+STT_DEFAULT = {"ko": "sensevoice", "en": "small.en"}
 from . import textdraw as td
 from .sign.dictionary import SignDictionary
 from .sign.player import SignPlayer
+from .sign import intensity
 from .sign import nonmanual as nm
 from .sign.svgrender import PRESETS, SvgRenderer, cycle
 from .vision import FaceTracker, HolisticTracker
@@ -105,6 +109,21 @@ class App:
         self.player.on_start = self.log.sign_started
 
         self.captions: dict[int | None, tuple[str, float]] = {}
+        self.last_who: tuple[str | None, int | None, float] | None = None   # (speaker label, face id, until)
+        self.display = args.display
+        self.renderer.bare = self.display in ("transparent", "glasses")
+        self._head_t = 0.0
+        self.glasses_img = None                  # last S x S frame for the glasses (flipped as sent)
+        self.glasses_renderer = SvgRenderer(PANEL_W, PANEL_H, bare=True)   # own motion state
+        from .glasses_eyes import EyeCalib
+        self.eye_cal = EyeCalib(args.glasses_res, args.ipd, flip_right=args.flip)
+        self.calib_mode = args.glasses_calib
+        self.calib_eye = "right"
+        self.link = None
+        if args.glasses_host:
+            from .glasses_link import PORT, GlassesLink
+            host, _, port = args.glasses_host.partition(":")
+            self.link = GlassesLink(host, int(port or PORT))
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -122,22 +141,49 @@ class App:
             prompt = self.L.stt_prompt if args.prompt else None
             self.audio = AudioPipeline(args.stt_model, cpu_threads=args.stt_threads,
                                        partials=args.partials, initial_prompt=prompt,
-                                       language=self.L.code, hallucinations=self.L.hallucinations)
+                                       language=self.L.code, hallucinations=self.L.hallucinations,
+                                       prosody=args.prosody, speaker_id=args.speaker_id)
             self.audio.start()
         print(f"[sign] {self.L.sign_language} dictionary: {len(self.dic.clips)} clips from {self.dic.root}")
+
+        # sign recognition (ASL, the user's own signing -> text): --recog
+        self.recog = None
+        # front camera (cam 1, facing the user: sign recognition + head tracking for passthrough)
+        self.front_cap = None
+        self.front_frame = None
+        if args.front_camera is not None and args.front_camera != args.camera:
+            self.front_cap = cv2.VideoCapture(args.front_camera, cv2.CAP_AVFOUNDATION)
+            if not self.front_cap.isOpened():
+                raise SystemExit(f"front camera {args.front_camera} not found")
+        from .passthrough import PassthroughView
+        self.view = PassthroughView(args.screen_cm, args.eye_cm, args.cam_hfov, args.cam_offset_cm,
+                                    args.scene_m, args.front_hfov)
+        self.head_faces = FaceTracker(max_faces=1) if self.front_cap is not None and args.parallax else None
+        self.recog_shown: tuple[str, float] | None = None      # (text, until)
+        self._recog_t = 0.0
+        if args.recog:
+            from vovi_recog.live import SignRecognizer
+            self.recog = SignRecognizer(args.recog_model)
+            self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
+            print(f"[recog] ASL sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
+                  f"camera {args.front_camera if self.front_cap else args.camera}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
         tokens = self.translator.translate(text)
+        pro = (info or {}).get("prosody") or {}
+        tokens = intensity.apply(text, tokens, self.L.code, pro.get("words"), pro.get("level", 1.0))
         gram = self.L.classify(text)
-        self.captions[face_id] = (text, time.monotonic() + CAPTION_TTL)
+        who = (info or {}).get("speaker")
+        self.captions[face_id] = ((f"{who}: " if who else "") + text, time.monotonic() + CAPTION_TTL)
+        self.last_who = (who, face_id, time.monotonic() + CAPTION_TTL)
         self.history.append(text)
         self.player.amplify = self.style.amplify
         self.player.enqueue(tokens, seg_id, gram)
         self.log.final(seg_id, text, info or {}, len(tokens))
-        seq = " ".join(f"[{t.label}]" if t.kind == "sign" else (t.label if t.kind == "fs" else f"'{t.label}'")
-                       for t in tokens)
-        print(f"[text] {text}\n[gloss] {seq}\n[grammar] {gram.label}  {' '.join(gram.cues)}")
+        seq = " ".join((f"[{t.label}]" if t.kind == "sign" else (t.label if t.kind == "fs" else f"'{t.label}'"))
+                       + (f"x{t.intensity:.2f}" if abs(t.intensity - 1) > 0.01 else "") for t in tokens)
+        print(f"[text] {(info or {}).get('speaker') or ''}{': ' if (info or {}).get('speaker') else ''}{text}\n[gloss] {seq}\n[grammar] {gram.label}  {' '.join(gram.cues)}")
 
     def poll_audio(self):
         if self.audio is None:
@@ -177,7 +223,7 @@ class App:
     def draw_captions(self, frame, faces):
         now = time.monotonic()
         H, W = frame.shape[:2]
-        by_id = {f.id: f for f in faces}
+        by_id = dict(self.faces.faces)        # incl. faces lost for a moment: caption stays put
         for fid, (text, until) in list(self.captions.items()):
             if now > until:
                 del self.captions[fid]
@@ -204,6 +250,346 @@ class App:
                 td.blend(frame, box, max(8, int(sp.center[0] - box.shape[1] / 2)), min(H - box.shape[0] - 8, y1 + 10))
             else:
                 td.blend(frame, box, 24, H - box.shape[0] - 24)
+
+    # ------------------------------------------------- transparent display
+    def speaker_side(self, frame_w: int) -> int:
+        """-1 left / 0 centre / +1 right / None, from the talking face's position in the
+        camera image (back camera facing the others: use --no-mirror)."""
+        fid = None
+        if self.speaking:
+            sp = self.faces.speaker()
+            fid = sp.id if sp else None
+        elif self.last_who and time.monotonic() < self.last_who[2]:
+            fid = self.last_who[1]
+        face = dict(self.faces.faces).get(fid) if fid is not None else None
+        if face is None:
+            return None
+        u = face.center[0] / frame_w
+        return -1 if u < 0.4 else (1 if u > 0.6 else 0)
+
+    def render_transparent(self, frame, faces):
+        """Layout of hardware/hud/HUD Design.jpg on black (black = see-through on a transparent OLED or
+        a beam-splitter HUD): speaker-direction arrows at the top, the speaker's name bottom left,
+        the sign avatar on the right, the caption at the bottom. No camera image: the real people
+        are seen through the display."""
+        H, W = frame.shape[:2]
+        out = np.zeros_like(frame)
+        now = time.monotonic()
+        clear = (0, 0, 0, 0)
+        # speaker direction arrows
+        side = self.speaker_side(W)
+        ay, ah, aw = int(0.18 * H), int(0.07 * H), int(0.09 * W)
+        for d, x0 in ((-1, int(0.04 * W)), (1, int(0.96 * W) - aw)):
+            on = side == d
+            col = (245, 245, 245) if on else (55, 55, 55)
+            head = aw // 3
+            if d < 0:
+                pts = [(x0, ay), (x0 + head, ay - ah // 2), (x0 + head, ay - ah // 4), (x0 + aw, ay - ah // 4),
+                       (x0 + aw, ay + ah // 4), (x0 + head, ay + ah // 4), (x0 + head, ay + ah // 2)]
+            else:
+                pts = [(x0 + aw, ay), (x0 + aw - head, ay - ah // 2), (x0 + aw - head, ay - ah // 4), (x0, ay - ah // 4),
+                       (x0, ay + ah // 4), (x0 + aw - head, ay + ah // 4), (x0 + aw - head, ay + ah // 2)]
+            pts = np.array(pts, np.int32)
+            if on:
+                cv2.fillPoly(out, [pts], col, cv2.LINE_AA)
+            else:
+                cv2.polylines(out, [pts], True, col, 2, cv2.LINE_AA)
+        # sign avatar, right
+        kp_frame, token, _ = self.player.tick()
+        img, self.last_metric = self.renderer.draw(kp_frame, self.style)
+        if token is not None and token.clip is None:
+            size = 120 if token.kind == "fs" else 44
+            card = td.text_box(token.label, size, PANEL_W - 40, bg=(60, 60, 60, 255), max_lines=2)
+            td.blend(img, card, (PANEL_W - card.shape[1]) // 2, int(PANEL_H * 0.86) - card.shape[0])
+        px, py = W - PANEL_W - int(0.03 * W), int(0.36 * H)
+        py = min(py, H - PANEL_H - 70)
+        out[py:py + PANEL_H, px:px + PANEL_W] = img
+        if token is not None and token.kind == "sign":
+            td.put_text(out, token.label, px + 8, py + PANEL_H + 4, 22, fg=(200, 200, 200, 255), bg=clear)
+        # caption, bottom (left of the avatar)
+        area = px - int(0.03 * W)
+        live = [(u, t) for t, u in self.captions.values() if u > now]
+        text = max(live)[1] if live else None
+        who = self.last_who[0] if self.last_who else None
+        if text and who and text.startswith(f"{who}: "):      # the name is in the speaker box
+            text = text[len(who) + 2:]
+        if self.partial:
+            text = self.partial[1] + " …"
+        y_cap = H - 24
+        if text:
+            box = td.text_box(text, 32, min(900, area - 20), bg=clear, max_lines=2)
+            y_cap = H - box.shape[0] - 18
+            td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap)
+        # recognised sign of the user (text for the user to check)
+        if self.recog is not None:
+            if self.recog.active:
+                rt = "ASL ▶ …"
+            elif self.recog_shown and now < self.recog_shown[1]:
+                rt = self.recog_shown[0]
+            else:
+                rt = None
+            if rt:
+                box = td.text_box(rt, 24, area - 20, fg=(255, 200, 120, 255), bg=clear, max_lines=1)
+                td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap - box.shape[0] - 6)
+        # speaker, bottom left
+        if self.last_who and now < self.last_who[2] and self.last_who[0]:
+            box = td.text_box(self.last_who[0], 26, 300, bg=clear, max_lines=1)
+            bx, by = int(0.03 * W), int(0.66 * H)
+            td.blend(out, box, bx, by)
+            cv2.rectangle(out, (bx - 4, by - 4), (bx + box.shape[1] + 4, by + box.shape[0] + 4), (200, 200, 200), 2,
+                          cv2.LINE_AA)
+        # dim status (reads as a faint line on the glass)
+        mic = "●" if self.speaking else "○"
+        td.put_text(out, f"VoVi {mic} {self.fps:.0f} fps", 8, 6, 14, fg=(90, 90, 90, 255), bg=clear)
+        return out
+
+    # ------------------------------------------------------- glasses
+    def render_glasses(self, S: int, frame_w: int | None = None) -> np.ndarray:
+        """The front view of hardware/hud/HUD Design.jpg as seen through the glasses display
+        (one small OLED behind a beam splitter, black = see-through): S x S pixels, laid out
+        like the design - speaker-direction arrows in the top corners, the speaker's name on
+        the left, the sign avatar on the right, the caption across the bottom. Sizes scale with S
+        (128: 2 caption lines of ~10 Korean characters; 240: 3 lines)."""
+        k = S / 128
+        out = np.zeros((S, S, 3), np.uint8)
+        now = time.monotonic()
+        clear = (0, 0, 0, 0)
+        # caption (bottom, full width)
+        live = [(u, t) for t, u in self.captions.values() if u > now]
+        text = max(live)[1] if live else None
+        who = self.last_who[0] if self.last_who and now < self.last_who[2] else None
+        if text and who and text.startswith(f"{who}: "):
+            text = text[len(who) + 2:]
+        if self.partial:
+            text = self.partial[1] + " …"
+        cap_top = S
+        if text:
+            box = td.text_box(text, int(round(15 * k)), S, bg=clear, pad=1, max_lines=2 if S < 200 else 3)
+            cap_top = S - box.shape[0]
+            td.blend(out, box, (S - box.shape[1]) // 2, cap_top)
+        # direction arrows (top corners): filled = the speaker is on that side
+        side = self.speaker_side(frame_w) if frame_w else None
+        a = int(round(12 * k))
+        for d, x0 in ((-1, 1), (1, S - 2 - a)):
+            tip = (x0, a // 2 + 1) if d < 0 else (x0 + a, a // 2 + 1)
+            base = x0 + a if d < 0 else x0
+            pts = np.array([tip, (base, 1), (base, a + 1)], np.int32)
+            if side == d:
+                cv2.fillPoly(out, [pts], (245, 245, 245), cv2.LINE_AA)
+            else:
+                cv2.polylines(out, [pts], True, (60, 60, 60), 1, cv2.LINE_AA)
+        top = a + int(3 * k)
+        # sign avatar (right half of the middle band)
+        kp_frame, token, _ = self.player.tick()
+        img, _ = self.glasses_renderer.draw(kp_frame, self.style)
+        img = img[30:PANEL_H - 10]                                   # drop empty margins above the head
+        img = cv2.dilate(img, np.ones((3, 3), np.uint8), iterations=max(0, int(round(3 / k)) - 1))  # keep lines visible
+        mh = max(8, cap_top - top - 2)
+        aw = int(S * 0.55)
+        sc = min(aw / img.shape[1], mh / img.shape[0])
+        av = cv2.resize(img, (max(1, int(img.shape[1] * sc)), max(1, int(img.shape[0] * sc))), interpolation=cv2.INTER_AREA)
+        ax0 = S - av.shape[1] - 1
+        out[top:top + av.shape[0], ax0:ax0 + av.shape[1]] = np.maximum(out[top:top + av.shape[0], ax0:ax0 + av.shape[1]], av)
+        if token is not None and token.clip is None:                 # no sign: the word as a card
+            card = td.text_box(token.label, int(round(14 * k)), aw, bg=(60, 60, 60, 255), pad=2, radius=3, max_lines=1)
+            td.blend(out, card, ax0 + max(0, (av.shape[1] - card.shape[1]) // 2), top + max(0, (av.shape[0] - card.shape[0]) // 2))
+        # speaker (left of the avatar)
+        if who:
+            box = td.text_box(who, int(round(12 * k)), ax0 - 4, bg=clear, pad=2, max_lines=2)
+            y = top + max(0, (mh - box.shape[0]) // 2)
+            td.blend(out, box, 2, y)
+            cv2.rectangle(out, (1, y), (2 + box.shape[1], y + box.shape[0]), (200, 200, 200), 1)
+        return out
+
+    def eye_views(self, frame_w: int) -> dict:
+        """What each eye should see (view space, before per-eye alignment and optical flip)."""
+        from .glasses_eyes import pattern
+        S = self.args.glasses_res
+        eyes = ["left", "right"] if self.args.glasses_eyes == 2 else [self.args.glasses_eye]
+        if self.calib_mode:
+            return {e: pattern(S, e, e == self.calib_eye) for e in eyes}
+        m = 0
+        if self.args.glasses_eyes == 2:                       # leave room for the inward shift
+            m = int(np.ceil(self.eye_cal.converge_px() + max(abs(self.eye_cal.eyes[e]["dx"]) for e in eyes)))
+            m = min(m, S // 4)
+        g = self.render_glasses(S - 2 * m, frame_w)
+        if m:
+            g = cv2.copyMakeBorder(g, m, m, m, m, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+        return {e: g for e in eyes}
+
+    def update_glasses(self, frame_w: int) -> dict:
+        """Draw, align per eye (convergence + calibration), flip for the optics and send."""
+        two = self.args.glasses_eyes == 2
+        views = self.eye_views(frame_w)
+        out = {e: self.eye_cal.apply(v, e, two) for e, v in views.items()}
+        self.glasses_img = out
+        if self.link is not None:
+            self.link.send((out["left"], out["right"]) if two else next(iter(out.values())))
+        return out
+
+    def show_glasses(self, frame) -> np.ndarray:
+        """Laptop preview of the glasses display: the S x S image scaled up with visible pixels."""
+        S = self.args.glasses_res
+        imgs = self.update_glasses(frame.shape[1])            # as sent to the displays (flipped)
+        H, W = frame.shape[:2]
+        n = len(imgs)
+        z = max(1, min((H - 80) // S, (W - 40 * n) // (S * n)))
+        out = np.zeros_like(frame)
+        gap = 30
+        x = (W - n * S * z - (n - 1) * gap) // 2
+        y0 = (H - S * z) // 2
+        for e in ("left", "right"):
+            if e not in imgs:
+                continue
+            big = cv2.resize(imgs[e], (S * z, S * z), interpolation=cv2.INTER_NEAREST)
+            out[y0:y0 + S * z, x:x + S * z] = big
+            cv2.rectangle(out, (x - 1, y0 - 1), (x + S * z, y0 + S * z),
+                          (80, 200, 255) if self.calib_mode and e == self.calib_eye else (70, 70, 70), 1)
+            c = self.eye_cal.eyes[e]
+            td.put_text(out, f"{e}  dx {c['dx']:+.1f} dy {c['dy']:+.1f} rot {c['rot']:+.1f}°  flip {c['flip']}",
+                        x, y0 + S * z + 6, 14, fg=(150, 150, 150, 255), bg=(0, 0, 0, 0))
+            x += S * z + gap
+        link = f" · {self.link.status()}" if self.link else ""
+        conv = f" · converge {self.eye_cal.converge_px():.1f} px/eye" if n == 2 else ""
+        td.put_text(out, f"glasses {S}x{S} x{n} (as sent: flipped for the optics) · black = see-through{conv}{link}",
+                    8, 6, 14, fg=(150, 150, 150, 255), bg=(0, 0, 0, 0))
+        if self.calib_mode:
+            td.put_text(out, "CALIBRATE: tab = other eye · j/l left/right · i/k up/down (0.5 px) · u/o rotate · "
+                             "f flip · s save · y done", 8, H - 30, 15, fg=(80, 200, 255, 255), bg=(0, 0, 0, 0))
+        return out
+
+    def calib_key(self, k) -> bool:
+        """Keys while calibrating the eyes; True if the key was used."""
+        e = self.eye_cal.eyes[self.calib_eye]
+        step = 0.5
+        if k == 9:                                            # tab
+            self.calib_eye = "left" if self.calib_eye == "right" else "right"
+        elif k == ord("j"):
+            e["dx"] -= step
+        elif k == ord("l"):
+            e["dx"] += step
+        elif k == ord("i"):
+            e["dy"] -= step
+        elif k == ord("k"):
+            e["dy"] += step
+        elif k == ord("u"):
+            e["rot"] -= 0.2
+        elif k == ord("o"):
+            e["rot"] += 0.2
+        elif k == ord("f"):
+            order = ["none", "h", "v", "hv"]
+            e["flip"] = order[(order.index(e["flip"]) + 1) % 4]
+        elif k == ord("s"):
+            print(f"[glasses] calibration saved: {self.eye_cal.save()}")
+        elif k == ord("y"):
+            self.calib_mode = False
+        else:
+            return False
+        return True
+
+    # ------------------------------------------------------- passthrough
+    def render_passthrough(self, frame, faces):
+        """Back-camera view cropped to the screen's angle (the screen looks like a window, see
+        passthrough.py) + the HUD on top: captions next to the real faces, an arrow when the
+        speaker is outside the screen, the sign avatar on the right."""
+        H, W = frame.shape[:2]
+        out = self.view.render(frame, W, H)
+        now = time.monotonic()
+        by_id = dict(self.faces.faces)
+
+        def vbox(face):
+            x0, y0 = self.view.to_view(face.bbox[0], face.bbox[1])
+            x1, y1 = self.view.to_view(face.bbox[2], face.bbox[3])
+            return int(x0), int(y0), int(x1), int(y1)
+
+        for f in faces:                                          # face corners, green = talking
+            x0, y0, x1, y1 = vbox(f)
+            if x1 < 0 or x0 > W:
+                continue
+            col = (80, 220, 120) if self.speaking and f.motion > 0.004 else (200, 200, 200)
+            L = int(0.18 * (x1 - x0))
+            for (cx, cy, dx, dy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+                cv2.line(out, (cx, cy), (cx + dx * L, cy), col, 2, cv2.LINE_AA)
+                cv2.line(out, (cx, cy), (cx, cy + dy * L), col, 2, cv2.LINE_AA)
+        # avatar panel (normal dark card: readable over video)
+        kp_frame, token, _ = self.player.tick()
+        img, self.last_metric = self.renderer.draw(kp_frame, self.style)
+        if token is not None and token.clip is None:
+            size = 120 if token.kind == "fs" else 44
+            card = td.text_box(token.label, size, PANEL_W - 40, bg=(70, 60, 50, 230), max_lines=2)
+            td.blend(img, card, (PANEL_W - card.shape[1]) // 2, int(PANEL_H * 0.86) - card.shape[0])
+        px, py = W - PANEL_W - 20, min(int(0.36 * H), H - PANEL_H - 70)
+        out[py:py + PANEL_H, px:px + PANEL_W] = img
+        if token is not None and token.kind == "sign":
+            td.put_text(out, token.label, px + 8, py + PANEL_H + 4, 22)
+        # captions: on the real face when it is on screen, else at the bottom + direction arrow
+        area = px - 20
+        bottom = None
+        off_side = None
+        for fid, (text, until) in list(self.captions.items()):
+            if now > until:
+                continue
+            face = by_id.get(fid)
+            if face is not None:
+                x0, y0, x1, y1 = vbox(face)
+                cx = (x0 + x1) / 2
+                if 0 <= cx <= area:
+                    box = td.text_box(text, 28, 440, tail="left", max_lines=4)
+                    x = min(x1 + 12, area - box.shape[1])
+                    td.blend(out, box, max(8, x), int(np.clip((y0 + y1) / 2 - box.shape[0] / 2, 8, H - box.shape[0] - 8)))
+                    continue
+                off_side = -1 if cx < 0 else 1
+            if bottom is None or until > bottom[1]:
+                bottom = (text, until)
+        if self.speaking:                                        # live: arrow toward an off-screen talker
+            sp = self.faces.speaker()
+            if sp is not None:
+                cx = (vbox(sp)[0] + vbox(sp)[2]) / 2
+                off_side = -1 if cx < 0 else (1 if cx > W else None)
+        if off_side:
+            ay, ah, aw = int(0.18 * H), int(0.08 * H), int(0.09 * W)
+            x0 = int(0.03 * W) if off_side < 0 else int(0.97 * W) - aw
+            tip, base = (x0, x0 + aw // 3) if off_side < 0 else (x0 + aw, x0 + aw - aw // 3)
+            tail = x0 + aw if off_side < 0 else x0
+            pts = np.array([(tip, ay), (base, ay - ah // 2), (base, ay - ah // 4), (tail, ay - ah // 4),
+                            (tail, ay + ah // 4), (base, ay + ah // 4), (base, ay + ah // 2)], np.int32)
+            cv2.fillPoly(out, [pts], (245, 245, 245), cv2.LINE_AA)
+            cv2.polylines(out, [pts], True, (40, 40, 40), 2, cv2.LINE_AA)
+        if self.partial:
+            bottom = (self.partial[1] + " …", now + 1)
+        y_cap = H - 24
+        if bottom:
+            box = td.text_box(bottom[0], 30, min(900, area - 20), max_lines=2)
+            y_cap = H - box.shape[0] - 18
+            td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap)
+        if self.recog is not None:
+            rt = "ASL ▶ …" if self.recog.active else (
+                self.recog_shown[0] if self.recog_shown and now < self.recog_shown[1] else None)
+            if rt:
+                box = td.text_box(rt, 24, area - 20, fg=(255, 200, 120, 255), bg=(0, 0, 0, 170), max_lines=1)
+                td.blend(out, box, max(8, (area - box.shape[1]) // 2), y_cap - box.shape[0] - 6)
+        mic = "●" if self.speaking else "○"
+        par = "head" if self.head_faces is not None else "fixed"
+        td.put_text(out, f"VoVi passthrough · {self.view.crop_fraction() * 100:.0f}% crop · {par} · {mic} {self.fps:.0f} fps",
+                    8, 6, 14, bg=(0, 0, 0, 120))
+        return out
+
+    def step_front(self):
+        """Read the front camera once per loop; head tracking for the passthrough window."""
+        if self.front_cap is None:
+            return
+        ok, img = self.front_cap.read()
+        self.front_frame = img if ok else None
+        if not ok or self.head_faces is None or self.display != "passthrough":
+            return
+        now = time.monotonic()
+        if now - self._head_t < 1 / 15:
+            return
+        self._head_t = now
+        fs = self.head_faces.process(img)
+        if fs:
+            f = max(fs, key=lambda f: f.bbox[2] - f.bbox[0])
+            self.view.update_head(f.center, img.shape[1], img.shape[0])
 
     def draw_faces(self, frame, faces):
         for f in faces:
@@ -270,6 +656,36 @@ class App:
                 lines.insert(0, f"{self.ui['calib']} {len(self.calib)}/30")
             td.put_text(frame, "\n".join(lines), x - 330, y, 15, bg=(0, 0, 0, 150), max_w=320)
 
+    def step_recog(self, raw):
+        """Run the recogniser on ~15 fps of the signer camera (unmirrored image)."""
+        if self.recog is None:
+            return
+        now = time.monotonic()
+        if now - self._recog_t < 1 / 15 - 0.005:
+            return
+        self._recog_t = now
+        img = self.front_frame if self.front_cap is not None else raw
+        if img is None:
+            return
+        _, res = self.recog_holistic.process(img)
+        r = self.recog.feed_holistic(res, now)
+        if r is not None:
+            text = r.gloss if r.prob >= 0.5 else f"{r.gloss}?"
+            self.recog_shown = (f"ASL ▶ {text}  ({r.prob * 100:.0f}%)", now + 4.0)
+            self.history.append(f"[ASL] {text}")
+            alts = ", ".join(f"{g} {p * 100:.0f}%" for g, p in r.top[1:])
+            print(f"[recog] {r.gloss} {r.prob:.2f} ({r.frames} frames, {1000 * (r.t_done - r.t_end):.0f} ms) | {alts}")
+
+    def draw_recog(self, frame):
+        if self.recog is None:
+            return
+        H = frame.shape[0]
+        now = time.monotonic()
+        if self.recog.active:
+            td.put_text(frame, "ASL ▶ …", 16, H - 64, 26, bg=(40, 40, 40, 170))
+        elif self.recog_shown and now < self.recog_shown[1]:
+            td.put_text(frame, self.recog_shown[0], 16, H - 64, 30, bg=(120, 70, 20, 210))
+
     def draw_status(self, frame):
         db, floor = self.level
         mic = "●" if self.speaking else "○"
@@ -287,6 +703,11 @@ class App:
     def on_key(self, k):
         if k in (ord("q"), 27):
             return False
+        if self.calib_mode and self.calib_key(k):
+            return True
+        if k == ord("y"):                                    # eye calibration for the glasses
+            self.calib_mode = True
+            return True
         if k == ord("m"):
             self.mode = "MIRROR" if self.mode == "HUD" else "HUD"
             if self.mode == "MIRROR" and self.holistic is None:
@@ -327,11 +748,19 @@ class App:
             self.player.mouthing_on = not self.player.mouthing_on
         elif k == ord("x"):
             self.player.clear()
+        elif k == ord("w"):                              # camera HUD -> transparent -> passthrough
+            order = ["camera", "transparent", "passthrough", "glasses"]
+            self.display = order[(order.index(self.display) + 1) % len(order)]
+            self.renderer.bare = self.display in ("transparent", "glasses")
+        elif k == ord("c"):                              # passthrough: head is now centred
+            self.view.calibrate()
         return True
 
     # --------------------------------------------------------------- loop
     def run(self):
         cv2.namedWindow("VoVi HUD", cv2.WINDOW_NORMAL)
+        if self.args.fullscreen:
+            cv2.setWindowProperty("VoVi HUD", cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
         t_prev = time.monotonic()
         try:
             while True:
@@ -339,30 +768,55 @@ class App:
                 if not ok:
                     print(self.ui["no_frame"])
                     break
-                frame = cv2.flip(raw, 1) if self.args.mirror else raw.copy()
+                # passthrough: the back camera image as is (it looks the same way as the user)
+                mirror = self.args.mirror and self.display != "passthrough"
+                frame = cv2.flip(raw, 1) if mirror else raw.copy()
+                self.step_front()
                 self.poll_audio()
                 live_kp = None
                 if self.mode == "HUD":
                     faces = self.faces.process(frame)
                     if self.speaking:
                         self.faces.accumulate_talk()
-                    self.draw_faces(frame, faces)
-                    self.draw_captions(frame, faces)
+                    if self.display == "camera":
+                        self.draw_faces(frame, faces)
+                        self.draw_captions(frame, faces)
                 else:
                     faces = []
                     live_kp, _ = self.holistic.process(raw)  # un-flipped: true left/right
-                self.sign_panel(frame, live_kp)
-                self.draw_status(frame)
+                self.step_recog(raw)
+                if self.display == "transparent" and self.mode == "HUD":
+                    show = self.render_transparent(frame, faces)
+                elif self.display == "passthrough" and self.mode == "HUD":
+                    show = self.render_passthrough(frame, faces)
+                elif self.display == "glasses" and self.mode == "HUD":
+                    show = self.show_glasses(frame)
+                else:
+                    self.sign_panel(frame, live_kp)
+                    self.draw_status(frame)
+                    self.draw_recog(frame)
+                    show = frame
+                if self.link is not None and self.display != "glasses":     # glasses get their own frame
+                    self.update_glasses(frame.shape[1])
+                if self.args.flip != "none" and self.display != "glasses":   # beam splitter: the glass mirrors the screen
+                    show = cv2.flip(show, {"h": 1, "v": 0, "hv": -1}[self.args.flip])
                 now = time.monotonic()
                 self.fps = 0.9 * self.fps + 0.1 / max(now - t_prev, 1e-3)
                 t_prev = now
-                cv2.imshow("VoVi HUD", frame)
+                cv2.imshow("VoVi HUD", show)
                 if not self.on_key(cv2.waitKey(1) & 0xFF):
                     break
         finally:
             if self.audio:
                 self.audio.stop()
             self.cap.release()
+            if self.front_cap is not None:
+                self.front_cap.release()
+            if self.link is not None:
+                print(f"[glasses] {self.link.status()}, {self.link.bytes / max(1, self.link.sent):.0f} B/frame")
+                self.link.close()
+            if self.recog is not None:
+                self.recog_holistic.close()
             self.faces.close()
             self.log.close()
             cv2.destroyAllWindows()
@@ -377,7 +831,14 @@ def main():
     ap.add_argument("--no-mirror", dest="mirror", action="store_false",
                     help="do not flip the image (use for a rear/external camera facing others)")
     ap.add_argument("--no-mic", action="store_true")
-    ap.add_argument("--stt-model", default="small", help="tiny/base/small/medium or a local path")
+    ap.add_argument("--no-speaker-id", dest="speaker_id", action="store_false",
+                    help="no voice speaker labels (enroll voices: python -m vovi_hud.speaker --enroll NAME)")
+    ap.add_argument("--no-prosody", dest="prosody", action="store_false",
+                    help="no voice emphasis (skips Whisper word timestamps, slightly faster STT)")
+    ap.add_argument("--stt-model", default=None,
+                    help="default per language: ko -> sensevoice (lowest CER in clean and noisy Korean, "
+                         "~5x faster, results/stt/), en -> small.en (Whisper; SenseVoice returned nothing "
+                         "on Korean-accented English). Or any faster-whisper model: tiny/base/small/medium")
     ap.add_argument("--stt-threads", type=int, default=3)
     ap.add_argument("--partials", action="store_true",
                     help="show interim captions while speaking (extra CPU; best with --stt-model base)")
@@ -386,7 +847,47 @@ def main():
     ap.add_argument("--lang", default="ko", choices=list(LANG.PROFILES),
                     help="ko: Korean speech -> KSL, en: English speech -> ASL")
     ap.add_argument("--max-lag", type=float, default=8.0, help="max seconds of queued signing")
-    App(ap.parse_args()).run()
+    ap.add_argument("--display", default="camera", choices=["camera", "transparent", "passthrough", "glasses"],
+                    help="transparent: black background, no camera image, layout of hardware/hud/HUD Design.jpg "
+                         "(transparent OLED / beam-splitter HUD). passthrough: the screen looks transparent - "
+                         "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
+    ap.add_argument("--glasses-res", type=int, default=128, choices=[128, 240],
+                    help="glasses display: 128 (1.5-inch RGB OLED) or 240 (240x240 LCD); --display glasses previews it")
+    ap.add_argument("--glasses-eyes", type=int, default=1, choices=[1, 2],
+                    help="1: one display module (monocular), 2: one per eye (binocular, converged at 1.5 m)")
+    ap.add_argument("--glasses-eye", default="right", choices=["left", "right"], help="monocular: which eye")
+    ap.add_argument("--ipd", type=float, default=63.0, help="interpupillary distance, mm (binocular convergence)")
+    ap.add_argument("--glasses-calib", action="store_true",
+                    help="start in eye calibration (crosshairs; key y toggles it any time)")
+    ap.add_argument("--glasses-host", default=None, metavar="IP[:PORT]",
+                    help="send the glasses frame over Wi-Fi to the glasses (ESP32-S3, port 3333); "
+                         "test with: python -m vovi_hud.glasses_link --emulate")
+    ap.add_argument("--front-camera", type=int, default=None,
+                    help="camera facing the user (built-in webcam): sign recognition + head tracking")
+    ap.add_argument("--screen-cm", type=float, default=31.0, help="passthrough: screen width (14-inch: 31)")
+    ap.add_argument("--eye-cm", type=float, default=55.0, help="passthrough: eyes to screen distance")
+    ap.add_argument("--cam-hfov", type=float, default=78.0, help="passthrough: back camera horizontal FOV (deg)")
+    ap.add_argument("--front-hfov", type=float, default=78.0, help="front camera horizontal FOV (deg)")
+    ap.add_argument("--cam-offset-cm", type=float, default=10.0,
+                    help="passthrough: back camera height above the screen centre (cm; top edge of a 14-inch lid: ~10)")
+    ap.add_argument("--scene-m", type=float, default=1.5, help="passthrough: typical distance of the others (m)")
+    ap.add_argument("--no-parallax", dest="parallax", action="store_false",
+                    help="passthrough: fixed window (no head tracking with the front camera)")
+    ap.add_argument("--flip", default="none", choices=["none", "h", "v", "hv"],
+                    help="flip the output for a beam splitter (the 45-degree glass mirrors the screen)")
+    ap.add_argument("--fullscreen", action="store_true")
+    ap.add_argument("--recog", action="store_true",
+                    help="recognise the user's ASL signs (isolated signs, 500-sign ASL Citizen model) and "
+                         "show them as text")
+    ap.add_argument("--recog-model", default=str(ROOT / "models" / "recog" / "t500_noface"),
+                    help="model folder from vovi_recog.train (model.onnx + model_meta.npz)")
+    ap.add_argument("--recog-camera", type=int, default=None, help="same as --front-camera")
+    args = ap.parse_args()
+    if args.recog_camera is not None and args.front_camera is None:
+        args.front_camera = args.recog_camera
+    if args.stt_model is None:
+        args.stt_model = STT_DEFAULT.get(args.lang, "small")
+    App(args).run()
 
 
 if __name__ == "__main__":

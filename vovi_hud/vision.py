@@ -61,7 +61,9 @@ class FaceTracker:
             mouth = np.linalg.norm(pts[UPPER_LIP] - pts[LOWER_LIP]) / face_h
             dets.append(((int(x0), int(y0), int(x1), int(y1)), float(mouth)))
         self._associate(dets, diag=np.hypot(W, H))
-        return list(self.faces.values())
+        # only faces seen in this frame are drawn; a face lost for a few frames stays in
+        # self.faces (for re-association and its caption) but is not drawn at its old spot
+        return [f for f in self.faces.values() if f.missed == 0]
 
     def _associate(self, dets, diag):
         unmatched = set(self.faces)
@@ -72,6 +74,13 @@ class FaceTracker:
                 d = np.linalg.norm(self.faces[fid].center - c)
                 if d < best_d:
                     best, best_d = fid, d
+            if best is None and unmatched:
+                # nothing close: a fast head turn moves the face further than the gate in one
+                # (low-fps) frame. A face that vanished in the same frame is almost always the
+                # same person, so keep its id instead of starting a second track beside it.
+                best = min(unmatched, key=lambda fid: np.linalg.norm(self.faces[fid].center - c))
+                if self.faces[best].missed > 5:
+                    best = None
             if best is None:
                 best = self._next_id
                 self._next_id += 1
