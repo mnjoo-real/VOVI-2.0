@@ -27,3 +27,4 @@ data/speakers/
 
 # glasses firmware Wi-Fi credentials
 hardware/glasses/firmware/**/secrets.h
+data/glasses_calib.json

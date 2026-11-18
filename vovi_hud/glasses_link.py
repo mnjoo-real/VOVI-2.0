@@ -3,7 +3,8 @@
 The laptop draws the glasses frame (App.render_glasses) and sends it; the glasses only decode
 and show it (hardware/glasses/firmware/vovi_glasses_display). Protocol, TCP (glasses = server):
 
-    per frame:  b"VG" | uint32 big-endian length | JPEG bytes
+    one eye:   b"VG" | uint32 big-endian length | JPEG
+    two eyes:  b"VB" | uint32 length | JPEG left | uint32 length | JPEG right
     glasses -> laptop, once per shown frame: one byte b"A" (ack)
 
 Only the newest frame is kept: if the glasses are still busy, older frames are dropped, so lag
@@ -26,6 +27,7 @@ import numpy as np
 
 PORT = 3333
 MAGIC = b"VG"
+MAGIC2 = b"VB"
 
 
 class GlassesLink:
@@ -43,8 +45,9 @@ class GlassesLink:
         self._t = threading.Thread(target=self._run, daemon=True)
         self._t.start()
 
-    def send(self, img_bgr: np.ndarray) -> None:
-        """Queue the newest frame (non-blocking; replaces an unsent one)."""
+    def send(self, img_bgr) -> None:
+        """Queue the newest frame: one image, or a (left, right) pair for two displays.
+        Non-blocking; replaces an unsent frame."""
         with self._cv:
             if self._frame is not None:
                 self.dropped += 1
@@ -80,12 +83,14 @@ class GlassesLink:
                         wait = self.min_dt - (time.monotonic() - last)
                         if wait > 0:
                             time.sleep(wait)
-                        ok, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
-                        if not ok:
-                            continue
-                        b = jpg.tobytes()
+                        parts = []
+                        for im in (img if isinstance(img, tuple) else (img,)):
+                            ok, jpg = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
+                            parts.append(jpg.tobytes())
+                        msg = (MAGIC2 if len(parts) == 2 else MAGIC) + b"".join(struct.pack(">I", len(b)) + b for b in parts)
+                        b = msg
                         t0 = time.monotonic()
-                        s.sendall(MAGIC + struct.pack(">I", len(b)) + b)
+                        s.sendall(msg)
                         if s.recv(1) != b"A":
                             raise ConnectionError("no ack")
                         last = time.monotonic()
@@ -112,11 +117,14 @@ def emulate(port: int = PORT, scale: int = 2, decode_ms: float = 0.0):
         n, t0 = 0, time.monotonic()
         try:
             while True:
-                hdr = _recv(c, 6)
-                if hdr[:2] != MAGIC:
+                kind = _recv(c, 2)
+                if kind not in (MAGIC, MAGIC2):
                     raise ConnectionError("bad header")
-                jpg = _recv(c, struct.unpack(">I", hdr[2:])[0])
-                img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
+                imgs = []
+                for _ in range(2 if kind == MAGIC2 else 1):
+                    jpg = _recv(c, struct.unpack(">I", _recv(c, 4))[0])
+                    imgs.append(cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR))
+                img = np.hstack([imgs[0], np.zeros((imgs[0].shape[0], 8, 3), np.uint8), imgs[1]]) if len(imgs) == 2 else imgs[0]
                 if decode_ms:
                     time.sleep(decode_ms / 1000)
                 c.sendall(b"A")

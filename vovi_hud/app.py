@@ -115,6 +115,10 @@ class App:
         self._head_t = 0.0
         self.glasses_img = None                  # last S x S frame for the glasses (flipped as sent)
         self.glasses_renderer = SvgRenderer(PANEL_W, PANEL_H, bare=True)   # own motion state
+        from .glasses_eyes import EyeCalib
+        self.eye_cal = EyeCalib(args.glasses_res, args.ipd, flip_right=args.flip)
+        self.calib_mode = args.glasses_calib
+        self.calib_eye = "right"
         self.link = None
         if args.glasses_host:
             from .glasses_link import PORT, GlassesLink
@@ -397,29 +401,91 @@ class App:
             cv2.rectangle(out, (1, y), (2 + box.shape[1], y + box.shape[0]), (200, 200, 200), 1)
         return out
 
-    def update_glasses(self, frame_w: int) -> np.ndarray:
-        """Draw the glasses frame, flip it for the optics and send it (if --glasses-host)."""
-        g = self.render_glasses(self.args.glasses_res, frame_w)
-        self.glasses_img = cv2.flip(g, {"h": 1, "v": 0, "hv": -1}[self.args.flip]) if self.args.flip != "none" else g
+    def eye_views(self, frame_w: int) -> dict:
+        """What each eye should see (view space, before per-eye alignment and optical flip)."""
+        from .glasses_eyes import pattern
+        S = self.args.glasses_res
+        eyes = ["left", "right"] if self.args.glasses_eyes == 2 else [self.args.glasses_eye]
+        if self.calib_mode:
+            return {e: pattern(S, e, e == self.calib_eye) for e in eyes}
+        m = 0
+        if self.args.glasses_eyes == 2:                       # leave room for the inward shift
+            m = int(np.ceil(self.eye_cal.converge_px() + max(abs(self.eye_cal.eyes[e]["dx"]) for e in eyes)))
+            m = min(m, S // 4)
+        g = self.render_glasses(S - 2 * m, frame_w)
+        if m:
+            g = cv2.copyMakeBorder(g, m, m, m, m, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+        return {e: g for e in eyes}
+
+    def update_glasses(self, frame_w: int) -> dict:
+        """Draw, align per eye (convergence + calibration), flip for the optics and send."""
+        two = self.args.glasses_eyes == 2
+        views = self.eye_views(frame_w)
+        out = {e: self.eye_cal.apply(v, e, two) for e, v in views.items()}
+        self.glasses_img = out
         if self.link is not None:
-            self.link.send(self.glasses_img)
-        return g
+            self.link.send((out["left"], out["right"]) if two else next(iter(out.values())))
+        return out
 
     def show_glasses(self, frame) -> np.ndarray:
         """Laptop preview of the glasses display: the S x S image scaled up with visible pixels."""
         S = self.args.glasses_res
-        g = self.update_glasses(frame.shape[1])
+        imgs = self.update_glasses(frame.shape[1])            # as sent to the displays (flipped)
         H, W = frame.shape[:2]
-        z = max(1, (min(H, W) - 60) // S)
-        big = cv2.resize(g, (S * z, S * z), interpolation=cv2.INTER_NEAREST)
+        n = len(imgs)
+        z = max(1, min((H - 80) // S, (W - 40 * n) // (S * n)))
         out = np.zeros_like(frame)
-        y0, x0 = (H - S * z) // 2, (W - S * z) // 2
-        out[y0:y0 + S * z, x0:x0 + S * z] = big
-        cv2.rectangle(out, (x0 - 1, y0 - 1), (x0 + S * z, y0 + S * z), (70, 70, 70), 1)
+        gap = 30
+        x = (W - n * S * z - (n - 1) * gap) // 2
+        y0 = (H - S * z) // 2
+        for e in ("left", "right"):
+            if e not in imgs:
+                continue
+            big = cv2.resize(imgs[e], (S * z, S * z), interpolation=cv2.INTER_NEAREST)
+            out[y0:y0 + S * z, x:x + S * z] = big
+            cv2.rectangle(out, (x - 1, y0 - 1), (x + S * z, y0 + S * z),
+                          (80, 200, 255) if self.calib_mode and e == self.calib_eye else (70, 70, 70), 1)
+            c = self.eye_cal.eyes[e]
+            td.put_text(out, f"{e}  dx {c['dx']:+.1f} dy {c['dy']:+.1f} rot {c['rot']:+.1f}°  flip {c['flip']}",
+                        x, y0 + S * z + 6, 14, fg=(150, 150, 150, 255), bg=(0, 0, 0, 0))
+            x += S * z + gap
         link = f" · {self.link.status()}" if self.link else ""
-        td.put_text(out, f"glasses {S}x{S} (x{z}) · black = see-through{link}", 8, 6, 14, fg=(150, 150, 150, 255),
-                    bg=(0, 0, 0, 0))
+        conv = f" · converge {self.eye_cal.converge_px():.1f} px/eye" if n == 2 else ""
+        td.put_text(out, f"glasses {S}x{S} x{n} (as sent: flipped for the optics) · black = see-through{conv}{link}",
+                    8, 6, 14, fg=(150, 150, 150, 255), bg=(0, 0, 0, 0))
+        if self.calib_mode:
+            td.put_text(out, "CALIBRATE: tab = other eye · j/l left/right · i/k up/down (0.5 px) · u/o rotate · "
+                             "f flip · s save · y done", 8, H - 30, 15, fg=(80, 200, 255, 255), bg=(0, 0, 0, 0))
         return out
+
+    def calib_key(self, k) -> bool:
+        """Keys while calibrating the eyes; True if the key was used."""
+        e = self.eye_cal.eyes[self.calib_eye]
+        step = 0.5
+        if k == 9:                                            # tab
+            self.calib_eye = "left" if self.calib_eye == "right" else "right"
+        elif k == ord("j"):
+            e["dx"] -= step
+        elif k == ord("l"):
+            e["dx"] += step
+        elif k == ord("i"):
+            e["dy"] -= step
+        elif k == ord("k"):
+            e["dy"] += step
+        elif k == ord("u"):
+            e["rot"] -= 0.2
+        elif k == ord("o"):
+            e["rot"] += 0.2
+        elif k == ord("f"):
+            order = ["none", "h", "v", "hv"]
+            e["flip"] = order[(order.index(e["flip"]) + 1) % 4]
+        elif k == ord("s"):
+            print(f"[glasses] calibration saved: {self.eye_cal.save()}")
+        elif k == ord("y"):
+            self.calib_mode = False
+        else:
+            return False
+        return True
 
     # ------------------------------------------------------- passthrough
     def render_passthrough(self, frame, faces):
@@ -637,6 +703,11 @@ class App:
     def on_key(self, k):
         if k in (ord("q"), 27):
             return False
+        if self.calib_mode and self.calib_key(k):
+            return True
+        if k == ord("y"):                                    # eye calibration for the glasses
+            self.calib_mode = True
+            return True
         if k == ord("m"):
             self.mode = "MIRROR" if self.mode == "HUD" else "HUD"
             if self.mode == "MIRROR" and self.holistic is None:
@@ -782,6 +853,12 @@ def main():
                          "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
     ap.add_argument("--glasses-res", type=int, default=128, choices=[128, 240],
                     help="glasses display: 128 (1.5-inch RGB OLED) or 240 (240x240 LCD); --display glasses previews it")
+    ap.add_argument("--glasses-eyes", type=int, default=1, choices=[1, 2],
+                    help="1: one display module (monocular), 2: one per eye (binocular, converged at 1.5 m)")
+    ap.add_argument("--glasses-eye", default="right", choices=["left", "right"], help="monocular: which eye")
+    ap.add_argument("--ipd", type=float, default=63.0, help="interpupillary distance, mm (binocular convergence)")
+    ap.add_argument("--glasses-calib", action="store_true",
+                    help="start in eye calibration (crosshairs; key y toggles it any time)")
     ap.add_argument("--glasses-host", default=None, metavar="IP[:PORT]",
                     help="send the glasses frame over Wi-Fi to the glasses (ESP32-S3, port 3333); "
                          "test with: python -m vovi_hud.glasses_link --emulate")

@@ -14,13 +14,26 @@
 `display_128_vs_240.png`: 같은 순간 비교 — 자막·화살표·화자·표정은 둘 다 읽히지만, **손 모양은
 128×128에서 뭉개지고 240×240에서 손가락이 보인다** → 수어를 보여주려면 240급 해상도가 필요.
 
+## 한쪽 눈 / 양쪽 눈
+| | 한쪽 눈 | 양쪽 눈 |
+|---|---|---|
+| 모듈 | 오른쪽 1개 | 왼쪽 + 오른쪽 (같은 설계의 거울상) |
+| 실행 | `--glasses-eyes 1` | `--glasses-eyes 2 --ipd <내 IPD>` |
+| 정렬 | 필요 없음 | 두 화면이 1.5 m에서 겹치도록 각 화면을 코 쪽으로 이동 (IPD 63 mm → 1.2°, 240 px 화면에서 17 px) + 눈별 보정 |
+
+**양쪽 눈 보정** (`vovi_hud/glasses_eyes.py`): `python -m vovi_hud.app --display glasses --glasses-eyes 2 --glasses-calib`
+→ 두 눈에 십자선이 뜬다. 안경을 쓰고 먼 곳을 보며, 한쪽 눈의 십자선을 `j/l`(좌우) `i/k`(상하, 0.5 px) `u/o`(회전)로
+움직여 하나로 겹치게 → `s` 저장 (`data/glasses_calib.json`), `y` 종료. `tab`으로 눈 전환, `f`로 반사 방향(flip) 변경.
+사람 눈은 좌우 어긋남은 어느 정도 맞춰 주지만 **상하 어긋남은 거의 못 맞추므로** 상하를 먼저 맞춘다.
+
 ## 폴더
 | 경로 | 내용 |
 |---|---|
 | `optics/optics.py` | 광학 계산: 거리 a·b·c, 시야각, 필요한 렌즈 지름, 거울/하프 미러 크기, 초점 민감도. `--write`로 `cad/params.scad` 생성 |
 | `cad/params.scad` | 계산 결과 (직접 고치지 말고 optics.py로 다시 생성) |
 | `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
-| `cad/stl/` | 현재 기본값으로 내보낸 STL 4개 (치수를 재서 바꾸면 다시 내보낼 것) |
+| `cad/stl/right/`, `cad/stl/left/` | 모듈 STL 4개씩 (오른쪽 눈 / 왼쪽 눈 = 거울상). 한쪽 눈 버전은 right만. 치수를 재서 바꾸면 다시 내보낼 것: `-D 'EYE="left"'` |
+| `cad/stl/jig/` | 벤치 테스트 지그 + 공차 테스트 판 |
 | `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |
 | `cad/bench_jig.scad` | **지금 출력할 것**: 벤치 테스트 지그 (눈금 레일 + 디스플레이·렌즈·하프 미러 받침) + 공차 테스트 판 |
 | `firmware/` | ESP32-S3: Wi-Fi로 JPEG 화면을 받아 LCD/OLED에 표시 (`firmware/README.md`) |
