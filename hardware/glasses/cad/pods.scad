@@ -13,7 +13,7 @@
 
 PART = "assembly";
 
-xiao     = [21.0, 17.5, 1.2];   // board
+xiao     = [21.0, 17.8, 1.2];   // board (Seeed wiki: 21 x 17.8 mm; with Sense board 21 x 17.8 x 15)
 xiao_h   = 4.5;                 // board + parts
 sense_h  = 16;                  // XIAO + Sense board stack incl. camera connector - MEASURE
 battery  = [35, 25, 6.5];       // LiPo incl. wires bend room
