@@ -49,14 +49,26 @@ print(sorted(os.listdir(DRIVE)))
     py("%%writefile train.py\n" + code),
     md("""
 ## Settings
-`TIERS`: vocabulary sizes to train. `FACE`: `[True, False]` runs the face ablation too
-(two runs per tier). Rough time on a T4 (data loading bound): tier 100 ~10 min, tier 500 ~50 min per run, all six ~2.5 h. A CPU check gave 71 % test top-1 on tier 100 after 25 epochs.
+`RUNS`: (signs, extra train.py options, run name). Runs already in `MyDrive/VoVi/recog/` are skipped.
+
+**Round 2 (head-worn camera)**: the hearing-viewpoint simulation (`vovi_eval/recog_viewpoint.py`) lost
+15 points of top-1 when the camera shakes with the wearer's head. Two fixes, trained separately so their
+effects can be told apart: `--jitter-aug` (train with per-frame camera shake) and `--stabilize` (per-frame
+shoulder tracking: the input is re-aligned every frame). Round 1 runs (t100/300/500 with / without face)
+are kept for reference. Time on a T4: ~10 min per 500-sign run.
 """),
     py("""
-TIERS = [100, 300, 500]
-FACE = [True, False]
+RUNS = [
+    # round 1 (done): accuracy vs vocabulary, with / without face
+    (100, "", "t100_face"), (100, "--no-face", "t100_noface"),
+    (300, "", "t300_face"), (300, "--no-face", "t300_noface"),
+    (500, "", "t500_face"), (500, "--no-face", "t500_noface"),
+    # round 2: head-worn camera robustness
+    (500, "--no-face --jitter-aug", "t500_noface_jit"),
+    (500, "--no-face --jitter-aug --stabilize", "t500_noface_stab"),
+]
 EPOCHS = 80
-for n in TIERS:                      # local copy: much faster to read than Drive
+for n in sorted({r[0] for r in RUNS}):    # local copy: much faster to read than Drive
     src = f'{DRIVE}/asl_kp_{n}.npz'
     if not os.path.exists(f'asl_kp_{n}.npz'):
         shutil.copy(src, '.')
@@ -64,19 +76,18 @@ for n in TIERS:                      # local copy: much faster to read than Driv
     md("## Train"),
     py("""
 import subprocess
-for n in TIERS:
-    for face in FACE:
-        out = f"{DRIVE}/recog/t{n}_{'face' if face else 'noface'}"
-        if os.path.exists(f'{out}/metrics.json'):
-            print('done already:', out); continue
-        cmd = f"python train.py --data asl_kp_{n}.npz --out {out} --epochs {EPOCHS}" + ('' if face else ' --no-face')
-        print('>>', cmd, flush=True)
-        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        for line in p.stdout:              # show the script's log (incl. ONNX export) in this cell
-            if line.startswith('[train]'):
-                print(line, end='', flush=True)
-        if p.wait() != 0:
-            raise RuntimeError(f'training failed: {cmd}')
+for n, opts, name in RUNS:
+    out = f"{DRIVE}/recog/{name}"
+    if os.path.exists(f'{out}/metrics.json'):
+        print('done already:', out); continue
+    cmd = f"python train.py --data asl_kp_{n}.npz --out {out} --epochs {EPOCHS} {opts}"
+    print('>>', cmd, flush=True)
+    p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in p.stdout:              # show the script's log (incl. ONNX export) in this cell
+        if line.startswith('[train]'):
+            print(line, end='', flush=True)
+    if p.wait() != 0:
+        raise RuntimeError(f'training failed: {cmd}')
 """),
     md("## Results"),
     py("""
@@ -86,6 +97,7 @@ rows = []
 for f in sorted(glob.glob(f'{DRIVE}/recog/*/metrics.json')):
     m = json.load(open(f))
     rows.append({'run': f.split('/')[-2], 'signs': m['glosses'], 'face': m['face'],
+                 'jitter_aug': m['args'].get('jitter_aug', False), 'stabilize': m['args'].get('stabilize', False),
                  'test_top1': m['test_top1'], 'test_top5': m['test_top5'],
                  'val_top1': m['val_top1'], 'best_epoch': m['best_epoch'], 'minutes': m['minutes']})
 df = pd.DataFrame(rows).sort_values(['signs', 'face'])
@@ -95,12 +107,13 @@ df
     py("""
 import matplotlib.pyplot as plt
 fig, ax = plt.subplots(figsize=(5, 3.5))
+base = df[~df.jitter_aug & ~df.stabilize]          # round 1 runs only
 for face, style in ((True, 'o-'), (False, 's--')):
-    d = df[df.face == face]
+    d = base[base.face == face]
     if len(d):
         ax.plot(d.signs, d.test_top1 * 100, style, label='with face' if face else 'hands + body only')
 ax.set_xlabel('vocabulary size (signs)'); ax.set_ylabel('test top-1 accuracy (%)')
-ax.set_xticks(sorted(df.signs.unique())); ax.grid(alpha=.3); ax.legend()
+ax.set_xticks(sorted(base.signs.unique())); ax.grid(alpha=.3); ax.legend()
 plt.tight_layout(); plt.savefig(f'{DRIVE}/recog/accuracy_vs_vocab.png', dpi=200)
 """),
     md("""

@@ -45,7 +45,7 @@ L = 64                      # frames per sample after resampling
 
 
 # ---------------------------------------------------------------- data
-def load(path: str | Path):
+def load(path: str | Path, stabilize: bool = False):
     z = np.load(path)
     d = {k: z[k] for k in z.files}          # NpzFile re-reads an array on every access
     vids = []
@@ -54,27 +54,64 @@ def load(path: str | Path):
         sl = slice(s, s + n)
         vids.append(normalise(d["pose"][sl].astype(np.float32), d["lh"][sl].astype(np.float32),
                               d["rh"][sl].astype(np.float32), d["bs"][sl].astype(np.float32),
-                              d["head"][sl].astype(np.float32)))
+                              d["head"][sl].astype(np.float32), stabilize))
     return vids, d["label"].astype(np.int64), d["split"], d["signer"], [str(g) for g in d["glosses"]]
 
 
-def normalise(pose, lh, rh, bs, head):
-    """Shoulder frame + dominant hand first. Returns dict of float32 arrays (NaN = missing)."""
+def _smooth_track(x: np.ndarray, k: int = 5) -> np.ndarray:
+    """Fill missing frames (nearest valid) and take a running median: a steady per-frame track."""
+    x = x.astype(np.float64).copy()
+    ok = np.isfinite(x)
+    if not ok.any():
+        return x
+    idx = np.arange(len(x))
+    x[~ok] = np.interp(idx[~ok], idx[ok], x[ok])
+    pad = np.pad(x, (k // 2, k // 2), mode="edge")
+    return np.array([np.median(pad[i:i + k]) for i in range(len(x))])
+
+
+def normalise(pose, lh, rh, bs, head, stabilize: bool = False):
+    """Shoulder frame + dominant hand first. Returns dict of float32 arrays (NaN = missing).
+
+    stabilize: per frame instead of per clip - the shoulder midpoint, the shoulder-line angle and
+    width are tracked (smoothed) and every frame is shifted, rotated and scaled to them. A camera
+    that moves with the wearer's head (hearing person's glasses) then gives the same input as a
+    fixed webcam (the head shake in vovi_eval.recog_viewpoint cost 15 points without it)."""
     sh = pose[:, [11, 12], :2]
-    c = np.nanmedian(sh.mean(1), 0)
-    w = np.nanmedian(np.linalg.norm(sh[:, 0] - sh[:, 1], axis=1))
-    if not np.isfinite(w) or w < 1e-3:
-        w = 0.25
-    if not np.all(np.isfinite(c)):
-        c = np.array([0.5, 0.5], np.float32)
-    body = (pose[:, POSE, :2] - c) / w
+    T = len(pose)
+    vsh = sh[:, 0] - sh[:, 1]                                  # signer's left - right shoulder
+    if stabilize and np.isfinite(vsh[:, 0]).any():
+        mid = np.stack([_smooth_track(sh[:, :, i].mean(1)) for i in range(2)], 1)
+        ang = _smooth_track(np.arctan2(vsh[:, 1], vsh[:, 0]))      # ~0 for an upright signer: no wrap-around
+        wd = _smooth_track(np.linalg.norm(vsh, axis=1))
+        wd = np.where(wd > 1e-3, wd, 0.25)
+        cs, sn = np.cos(-ang), np.sin(-ang)
+
+        def tf(p):                                             # p (T, N, 2) -> stabilised
+            q = p - mid[:, None, :]
+            x = cs[:, None] * q[..., 0] - sn[:, None] * q[..., 1]
+            y = sn[:, None] * q[..., 0] + cs[:, None] * q[..., 1]
+            return np.stack([x, y], -1) / wd[:, None, None]
+        zs = wd[:, None]
+    else:
+        c = np.nanmedian(sh.mean(1), 0)
+        w = np.nanmedian(np.linalg.norm(vsh, axis=1))
+        if not np.isfinite(w) or w < 1e-3:
+            w = 0.25
+        if not np.all(np.isfinite(c)):
+            c = np.array([0.5, 0.5], np.float32)
+
+        def tf(p):
+            return (p - c) / w
+        zs = np.full((T, 1), w)
+    body = tf(pose[:, POSE, :2])
     vis = pose[:, POSE, 3:4]
     body = np.where(vis > 0.3, body, np.nan)
     hands = []
     for h in (lh, rh):
         h = h.copy()
-        h[..., :2] = (h[..., :2] - c) / w
-        h[..., 2] = h[..., 2] / w
+        h[..., :2] = tf(h[..., :2])
+        h[..., 2] = h[..., 2] / zs
         hands.append(h)
     # MediaPipe "left" is the signer's left hand in a non-mirrored video; dominant = found more often
     found = [np.isfinite(h[:, 0, 0]).sum() for h in hands]
@@ -118,7 +155,34 @@ def _mirror_index():
 _BS_MIRROR = _mirror_index()
 
 
-def augment(v, rng):
+def _lowpass(n, sd, rng, k=8):
+    x = np.convolve(rng.normal(0, 1, n + 2 * k), np.ones(k) / k, mode="same")[k:k + n]
+    return x / (x.std() + 1e-9) * sd if n > 1 else np.zeros(n)
+
+
+def frame_jitter(v, rng):
+    """Per-frame camera shake in the shoulder frame (head-worn camera): slow random roll (sd 2 deg),
+    shift (sd 0.07 shoulder widths ~ 2 % of the image) and zoom (sd 3 %)."""
+    n = len(v["body"])
+    a = np.radians(_lowpass(n, 2.0, rng))
+    t = np.stack([_lowpass(n, 0.07, rng), _lowpass(n, 0.07, rng)], 1)
+    z = 1 + _lowpass(n, 0.03, rng)
+    c, s_ = np.cos(a)[:, None], np.sin(a)[:, None]
+
+    def tf(p):
+        x = (c * p[..., 0] - s_ * p[..., 1]) * z[:, None] + t[:, None, 0]
+        y = (s_ * p[..., 0] + c * p[..., 1]) * z[:, None] + t[:, None, 1]
+        return np.stack([x, y], -1)
+    out = dict(v)
+    out["body"] = tf(v["body"]).astype(np.float32)
+    for k in ("dom", "non"):
+        h = v[k].copy()
+        h[..., :2] = tf(h[..., :2])
+        out[k] = h
+    return out
+
+
+def augment(v, rng, jitter: bool = False):
     ang = math.radians(rng.uniform(-15, 15))
     s = rng.uniform(0.85, 1.15)
     R = s * np.array([[math.cos(ang), -math.sin(ang)], [math.sin(ang), math.cos(ang)]], np.float32)
@@ -132,7 +196,7 @@ def augment(v, rng):
         drop = rng.random(len(h)) < 0.08
         h[drop] = np.nan
         out[k] = h
-    return out
+    return frame_jitter(out, rng) if jitter else out
 
 
 def features(v, face: bool = True) -> np.ndarray:
@@ -170,15 +234,16 @@ def resample(x: np.ndarray, rng=None) -> tuple[np.ndarray, int]:
 
 
 class Data(torch.utils.data.Dataset):
-    def __init__(self, vids, labels, mean, std, face, train):
+    def __init__(self, vids, labels, mean, std, face, train, jitter=False):
         self.v, self.y, self.mean, self.std, self.face, self.train = vids, labels, mean, std, face, train
+        self.jitter = jitter
         self.rng = np.random.default_rng()
 
     def __len__(self):
         return len(self.v)
 
     def __getitem__(self, i):
-        v = augment(self.v[i], self.rng) if self.train else self.v[i]
+        v = augment(self.v[i], self.rng, self.jitter) if self.train else self.v[i]
         x = (features(v, self.face) - self.mean) / self.std
         x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0).clip(-8, 8)
         x, n = resample(x, self.rng if self.train else None)
@@ -233,7 +298,7 @@ def export_checkpoint(ckpt: Path) -> Path:
     model.load_state_dict(ck["model"])
     out = export_onnx(model, ck["f_in"], Path(ckpt).with_suffix(".onnx"))
     np.savez(Path(ckpt).with_name("model_meta.npz"), mean=ck["mean"], std=ck["std"],   # for the HUD (no torch)
-             glosses=np.array(ck["glosses"]), face=np.bool_(ck["face"]))
+             glosses=np.array(ck["glosses"]), face=np.bool_(ck["face"]), stabilize=np.bool_(ck.get("stabilize", False)))
     try:
         import onnxruntime as ort
         x = torch.randn(3, L, ck["f_in"])
@@ -276,6 +341,9 @@ def main():
     ap.add_argument("--batch", type=int, default=128)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--no-face", action="store_true")
+    ap.add_argument("--stabilize", action="store_true",
+                    help="per-frame shoulder tracking (steady input from a moving, head-worn camera)")
+    ap.add_argument("--jitter-aug", action="store_true", help="augment with per-frame camera shake")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, help="smoke test: only this many videos")
@@ -292,7 +360,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     t0 = time.time()
-    vids, y, split, signer, glosses = load(a.data)
+    vids, y, split, signer, glosses = load(a.data, a.stabilize)
     if a.limit:
         keep = np.random.default_rng(0).permutation(len(y))[: a.limit]
         vids, y, split, signer = [vids[i] for i in keep], y[keep], split[keep], signer[keep]
@@ -308,7 +376,7 @@ def main():
           f"face={face}, {dev}, loaded in {time.time() - t0:.0f} s", flush=True)
 
     def loader(idx, train):
-        ds = Data([vids[i] for i in idx], y[idx], mean, std, face, train)
+        ds = Data([vids[i] for i in idx], y[idx], mean, std, face, train, a.jitter_aug)
         return torch.utils.data.DataLoader(ds, a.batch, shuffle=train, num_workers=a.workers,
                                            worker_init_fn=ds.worker_init, drop_last=train and len(idx) > a.batch,
                                            persistent_workers=a.workers > 0)
@@ -343,6 +411,7 @@ def main():
         if v1 > best:
             best = v1
             torch.save({"model": model.state_dict(), "mean": mean, "std": std, "glosses": glosses,
+                        "stabilize": a.stabilize, "jitter_aug": a.jitter_aug,
                         "face": face, "f_in": X.shape[1], "epoch": ep + 1}, out / "model.pt")
     ck = torch.load(out / "model.pt", weights_only=False)
     model.load_state_dict(ck["model"])
@@ -355,7 +424,8 @@ def main():
            "minutes": round((time.time() - t0) / 60, 1), "log": log}
     (out / "metrics.json").write_text(json.dumps(res, indent=1))
     np.save(out / "confusion.npy", conf)
-    np.savez(out / "model_meta.npz", mean=mean, std=std, glosses=np.array(glosses), face=np.bool_(face))
+    np.savez(out / "model_meta.npz", mean=mean, std=std, glosses=np.array(glosses), face=np.bool_(face),
+             stabilize=np.bool_(a.stabilize))
     try:
         export_onnx(model, X.shape[1], out / "model.onnx")
     except Exception as e:  # noqa: BLE001

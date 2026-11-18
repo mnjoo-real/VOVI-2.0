@@ -177,9 +177,9 @@ def yaw(pose, lh, rh, deg, aspect):
 
 
 # ---------------------------------------------------------------- evaluation
-def evaluate(rows, seed: int):
-    from vovi_recog.live import SignRecognizer
-    rec = SignRecognizer()
+def evaluate(rows, seed: int, model: str | None = None, name: str = "summary"):
+    from vovi_recog.live import DEFAULT, SignRecognizer
+    rec = SignRecognizer(model or DEFAULT)
     gi = {g: i for i, g in enumerate(rec.glosses)}
     nb = np.full(52, np.nan, np.float32)
     nh = np.full(3, np.nan, np.float32)
@@ -227,11 +227,12 @@ def evaluate(rows, seed: int):
         out.append({"condition": c, "videos": len(a1), "top1": round(a1.mean(), 4), "top1_ci95": f"{lo:.3f}-{hi:.3f}",
                     "top5": round(a5.mean(), 4), "hand_frames": round(float(np.mean(s["hands"])), 3),
                     "top1_drop_pts": round(100 * (np.mean(stats["original"]["top1"]) - a1.mean()), 1)})
-    with open(RES / "summary.csv", "w", newline="") as f:
+    with open(RES / f"{name}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(out[0]))
         w.writeheader()
         w.writerows(out)
-    (RES / "metadata.json").write_text(json.dumps({"videos": n, "seed": seed, "model": rec.name,
+    (RES / f"{name}_metadata.json").write_text(json.dumps({"videos": n, "seed": seed, "model": rec.name,
+                                                    "stabilize": rec.stabilize,
                                                     "date": time.strftime("%Y-%m-%d %H:%M")}, indent=1))
     for o in out:
         print(o)
@@ -254,13 +255,15 @@ def main():
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--track", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--model", help="model folder (default models/recog/t500_noface)")
+    ap.add_argument("--name", default="summary", help="results file name in results/recog_viewpoint/")
     a = ap.parse_args()
     rows = select(a.n, a.seed)
     print(f"[viewpoint] {len(rows)} test videos (unseen signers)", flush=True)
     if a.track:
         run_tracking(rows, a.workers)
     if a.report:
-        evaluate(rows, a.seed)
+        evaluate(rows, a.seed, a.model, a.name)
 
 
 if __name__ == "__main__":

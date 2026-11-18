@@ -69,6 +69,7 @@ class SignRecognizer:
         self.mean, self.std = meta["mean"], meta["std"]
         self.glosses = [str(g) for g in meta["glosses"]]
         self.face = bool(meta["face"])
+        self.stabilize = bool(meta["stabilize"]) if "stabilize" in meta.files else False   # per-frame shoulder frame
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
         self.sess = ort.InferenceSession(str(d / "model.onnx"), so, providers=["CPUExecutionProvider"])
@@ -127,7 +128,7 @@ class SignRecognizer:
     def classify_arrays(self, pose, lh, rh, bs, head) -> np.ndarray:
         """Softmax over glosses for one clip (T frames)."""
         v = normalise(pose.astype(np.float32), lh.astype(np.float32), rh.astype(np.float32),
-                      bs.astype(np.float32), head.astype(np.float32))
+                      bs.astype(np.float32), head.astype(np.float32), self.stabilize)
         x = (features(v, self.face) - self.mean) / self.std
         x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0).clip(-8, 8)
         x, n = resample(x)
