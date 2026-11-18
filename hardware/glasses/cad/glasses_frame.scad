@@ -11,7 +11,7 @@
 //
 // PART: "assembly" | "front" | "temple_right" | "temple_left"
 // Print: front upright with supports (or on its back), temples flat on their side (no supports).
-// Joint: each temple screws to the front with one M2x8 self-tapping screw.
+// Joint: each temple screws to the front with one M2x6 flat-head self-tapping screw (countersunk).
 
 include <params.scad>
 include <module_geom.scad>
