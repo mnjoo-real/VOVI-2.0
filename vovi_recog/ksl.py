@@ -496,15 +496,15 @@ def pack(n: int, max_signers: int | None = None) -> Path:
         g = str(d["gloss"])
         if g not in lab or len(d["pose"]) == 0:
             continue
+        src = str(d["source"])
+        if max_signers and src == "aihub" and int(str(d["signer"])[4:]) > max_signers:
+            continue                                    # skip before appending frames, or start/offsets go wrong
         T = len(d["pose"])
         cat["pose"].append(d["pose"])
         cat["lh"].append(d["lh"])
         cat["rh"].append(d["rh"])
         cat["bs"].append(np.full((T, 52), np.nan, np.float16))
         cat["head"].append(np.full((T, 3), np.nan, np.float16))
-        src = str(d["source"])
-        if max_signers and src == "aihub" and int(str(d["signer"])[4:]) > max_signers:
-            continue
         meta["label"].append(lab[g])
         meta["signer"].append(str(d["signer"]))
         meta["view"].append(str(d["view"]))
