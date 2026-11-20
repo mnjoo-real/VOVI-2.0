@@ -58,6 +58,8 @@ unseen signer / tracker / head-worn camera: `--kp-noise 0.02` (keypoint noise), 
     py("""
 OPTS = "--no-face --stabilize --kp-noise 0.02 --yaw-aug"
 EPOCHS = 80
+WORKERS = max(2, (os.cpu_count() or 2) - 1)   # data loading (augmentation) is the bottleneck, not the GPU
+print('CPU cores:', os.cpu_count(), '-> data workers:', WORKERS)
 """),
     md("## Train"),
     py("""
@@ -69,7 +71,7 @@ for src in PACKS:
         print('done already:', out); continue
     if not os.path.exists(os.path.basename(src)):
         shutil.copy(src, '.')                    # local copy: faster than Drive
-    cmd = f"python train.py --data {os.path.basename(src)} --out {out} --epochs {EPOCHS} {OPTS}"
+    cmd = f"python train.py --data {os.path.basename(src)} --out {out} --epochs {EPOCHS} --workers {WORKERS} {OPTS}"
     print('>>', cmd, flush=True)
     p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     for line in p.stdout:
