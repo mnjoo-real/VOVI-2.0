@@ -45,16 +45,22 @@ L = 64                      # frames per sample after resampling
 
 
 # ---------------------------------------------------------------- data
-def load(path: str | Path, stabilize: bool = False):
+def load(path: str | Path, stabilize: bool = False, face: bool = True):
+    """Clips are kept as float16 (the packs store float16 anyway) and, without face, with no
+    blendshape / head columns: the 16-signer KSL packs (4-8 M frames) otherwise ran Colab out of RAM."""
     z = np.load(path)
-    d = {k: z[k] for k in z.files}          # NpzFile re-reads an array on every access
+    d = {k: z[k] for k in z.files if face or k not in ("bs", "head")}   # NpzFile re-reads on every access
     vids = []
     for i in range(len(d["label"])):
         s, n = int(d["start"][i]), int(d["length"][i])
         sl = slice(s, s + n)
-        vids.append(normalise(d["pose"][sl].astype(np.float32), d["lh"][sl].astype(np.float32),
-                              d["rh"][sl].astype(np.float32), d["bs"][sl].astype(np.float32),
-                              d["head"][sl].astype(np.float32), stabilize))
+        bs = d["bs"][sl].astype(np.float32) if face else np.full((n, 52), np.nan, np.float32)
+        head = d["head"][sl].astype(np.float32) if face else np.full((n, 3), np.nan, np.float32)
+        v = normalise(d["pose"][sl].astype(np.float32), d["lh"][sl].astype(np.float32),
+                      d["rh"][sl].astype(np.float32), bs, head, stabilize)
+        if not face:
+            v["bs"], v["head"] = v["bs"][:, :0], v["head"][:, :0]
+        vids.append({k: a.astype(np.float16) for k, a in v.items()})
     load.zero_z = bool(d["zero_z"]) if "zero_z" in d else False      # KSL packs: 2-D keypoints (hand z = 0)
     return vids, d["label"].astype(np.int64), d["split"], d["signer"], [str(g) for g in d["glosses"]]
 
@@ -240,6 +246,10 @@ def resample(x: np.ndarray, rng=None) -> tuple[np.ndarray, int]:
     return out, n
 
 
+def f32(v):
+    return {k: a.astype(np.float32) for k, a in v.items()}
+
+
 class Data(torch.utils.data.Dataset):
     def __init__(self, vids, labels, mean, std, face, train, jitter=False, noise=0.0, yaw=False):
         self.v, self.y, self.mean, self.std, self.face, self.train = vids, labels, mean, std, face, train
@@ -250,7 +260,8 @@ class Data(torch.utils.data.Dataset):
         return len(self.v)
 
     def __getitem__(self, i):
-        v = augment(self.v[i], self.rng, self.jitter, self.noise, self.yaw) if self.train else self.v[i]
+        v = f32(self.v[i])
+        v = augment(v, self.rng, self.jitter, self.noise, self.yaw) if self.train else v
         x = (features(v, self.face) - self.mean) / self.std
         x = np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0).clip(-8, 8)
         x, n = resample(x, self.rng if self.train else None)
@@ -373,22 +384,24 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     t0 = time.time()
-    vids, y, split, signer, glosses = load(a.data, a.stabilize)
+    face = not a.no_face
+    vids, y, split, signer, glosses = load(a.data, a.stabilize, face)
     if a.limit:
         keep = np.random.default_rng(0).permutation(len(y))[: a.limit]
         vids, y, split, signer = [vids[i] for i in keep], y[keep], split[keep], signer[keep]
-    face = not a.no_face
     zero_z = getattr(load, "zero_z", False)
     lang = a.lang or ("KSL" if zero_z else "ASL")
     tr = [i for i in range(len(y)) if split[i] == "train"]
     va = [i for i in range(len(y)) if split[i] == "val"]
     te = [i for i in range(len(y)) if split[i] == "test"]
-    X = np.concatenate([features(vids[i], face) for i in tr])
+    st = tr if len(tr) <= 60000 else sorted(np.random.default_rng(0).choice(tr, 60000, replace=False))
+    X = np.concatenate([features(f32(vids[i]), face) for i in st])     # normalisation stats (sample if huge)
     mean = np.nanmean(X, 0).astype(np.float32)
     std = (np.nanstd(X, 0) + 1e-3).astype(np.float32)
     mean, std = np.nan_to_num(mean), np.nan_to_num(std, nan=1.0)
     print(f"[train] {len(tr)}/{len(va)}/{len(te)} videos, {len(glosses)} glosses, {X.shape[1]} features, "
           f"face={face}, {dev}, loaded in {time.time() - t0:.0f} s", flush=True)
+    X = X[:1].copy()                        # only the feature count is needed from here on (frees GBs)
 
     def loader(idx, train):
         ds = Data([vids[i] for i in idx], y[idx], mean, std, face, train, a.jitter_aug, a.kp_noise, a.yaw_aug)
