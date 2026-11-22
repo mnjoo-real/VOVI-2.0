@@ -36,3 +36,4 @@ hardware/glasses/print_package/
 
 # KSL recognition clips / packs (AI-Hub licence: local only)
 data/ksl_recog/
+data/colab_results/
