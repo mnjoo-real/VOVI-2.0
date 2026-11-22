@@ -125,10 +125,15 @@ module bs_clamp() {
     px = bs_x + e; py = -e;                       // outer edge of the plate
     arm_x = max(px + 4, bs_x + lens_d / 2 - 1);   // arm stays outside the bundle
     x1 = bs_x + leg2_w / 2 + wall;                // outer face of the lens leg
+    xf = bs_x + in_w / 2 + 2 * wall;              // housing front face
     zb = bs[1] / 2 + 2;
     difference() {
         union() {
-            translate([arm_x, leg2_end - 4, -zb]) cube([x1 - arm_x, py + 5 - leg2_end + 4, 2 * zb]);   // arm
+            // arm: butts against the nose-side end of the lens leg (y = leg2_end); it used to start
+            // 4 mm earlier and ran into the housing
+            translate([arm_x, leg2_end, -zb]) cube([xf + wall - arm_x, py + 5 - leg2_end, 2 * zb]);
+            // glue tab that laps 4 mm onto the housing front face (all there is before the 45° wall)
+            translate([xf, leg2_end - 4, -zb]) cube([wall, 4 + 0.01, 2 * zb]);
             translate([px - 3.5, py - 5, -zb]) cube([x1 - px + 3.5, 10, 2 * zb]);                    // edge holder
         }
         translate([bs_x, 0, 0]) rotate([0, 0, -45])                                              // plate slot
