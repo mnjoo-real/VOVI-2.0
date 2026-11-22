@@ -5,6 +5,8 @@
     AIHUB_APIKEY=... python -m vovi_recog.ksl --fetch 02 03 04   # download (AI-Hub API) -> clips -> delete, per signer
     python -m vovi_recog.ksl --gongu --workers 3     # 공유마당 videos -> MediaPipe -> clips (other signers)
     python -m vovi_recog.ksl --pack 100 300 880      # -> data/ksl_recog/ksl_kp_<N>_s<signers>.npz (train.py input)
+    python -m vovi_recog.ksl --sentences             # demo words missing from WORD, cut out of AI-Hub sentences
+    python -m vovi_recog.ksl --pack 2771 --with-sen  # -> ksl_kp_2771_s16_sen.npz (2771 + those glosses)
     python -m vovi_recog.train --data data/ksl_recog/ksl_kp_300.npz --no-face --stabilize --jitter-aug \
         --out models/recog/ksl300
 
@@ -482,22 +484,91 @@ def gongu(n: int | None, workers: int):
 
 
 # ---------------------------------------------------------------- pack
+# ---------------------------------------------------------------- AI-Hub SEN (words cut out of sentences)
+# The WORD set lacks everyday words (안녕하세요, 감사합니다, 오늘, 왜, 누구 ...); the SENTENCE set has them,
+# with per-gloss start / end times in its morpheme labels. Each labelled segment (+ PAD frames) becomes
+# one training clip (source "aihub_sen"). Only signers whose sentence keypoint zip is on disk.
+SEN = AIHUB.parent / "SEN"
+SEN_CAP = 200                                        # clips per gloss at most (다음 / 무엇 have thousands)
+
+
+def sentence_targets() -> list[str]:
+    """Demo-conversation glosses the word vocabulary does not have."""
+    have = set(index()["glosses"])
+    return [g for g in (ln.split("#")[0].split("|")[0].strip() for ln in DEMO.read_text(encoding="utf-8").splitlines())
+            if g and g not in have]
+
+
+def sentences(targets: list[str] | None = None, cap: int = SEN_CAP):
+    targets = set(targets or sentence_targets())
+    mz = zipfile.ZipFile(SEN / "01_real_sen_morpheme.zip")
+    segs = defaultdict(list)                         # gloss -> [(sen id, signer, view, k, start s, end s)]
+    for name in mz.namelist():
+        m = re.search(r"NIA_SL_SEN(\d+)_REAL(\d+)_([A-Z])_morpheme\.json$", name)
+        if not m:
+            continue
+        for k, s in enumerate(json.loads(mz.read(name)).get("data") or []):
+            g = (s.get("attributes") or [{}])[0].get("name", "").strip()
+            if g in targets:
+                segs[g].append((int(m.group(1)), m.group(2), m.group(3), k, float(s["start"]), float(s["end"])))
+    zips = {p.name[:2]: zipfile.ZipFile(p) for p in SEN.glob("*_real_sen_keypoint.zip")}
+    print(f"[ksl] sentences: keypoints for REAL{', REAL'.join(sorted(zips))}; "
+          f"{len(segs)}/{len(targets)} target glosses labelled", flush=True)
+    files = {s: {} for s in zips}                    # signer -> {(sen, view): [frame names]}
+    for s, z in zips.items():
+        for n in z.namelist():
+            m = re.search(r"NIA_SL_SEN(\d+)_REAL\d+_([A-Z])_(\d+)_keypoints\.json$", n)
+            if m:
+                files[s].setdefault((int(m.group(1)), m.group(2)), []).append((int(m.group(3)), n))
+    rng = random.Random(0)
+    total = 0
+    for g in sorted(segs):
+        have = [x for x in segs[g] if x[1] in zips and (x[0], x[2]) in files[x[1]]]
+        rng.shuffle(have)
+        n = 0
+        for sid, signer, view, k, st, en in sorted(have[:cap]):
+            out = CLIPS / "aihub_sen" / f"SEN{sid:04d}_{k}_REAL{signer}_{view}.npz"
+            if out.exists():
+                n += 1
+                continue
+            fr = dict(files[signer][(sid, view)])
+            a, b = max(0, int(st * 30) - PAD * STEP), int(en * 30) + PAD * STEP
+            P, Lh, Rh = [], [], []
+            for f in range(a, b + 1, STEP):
+                if f in fr:
+                    p, l, r = openpose_frame(json.loads(zips[signer].read(fr[f])))
+                    P.append(p), Lh.append(l), Rh.append(r)
+            if len(P) < 5:
+                continue
+            save(out, {"pose": np.stack(P), "lh": np.stack(Lh), "rh": np.stack(Rh)},
+                 gloss=g, word=sid, signer=f"REAL{signer}", view=view, source="aihub_sen")
+            n += 1
+        total += n
+        print(f"[ksl] sentences: {g}: {n} clips (of {len(segs[g])} labelled, any signer)", flush=True)
+    missing = sorted(targets - set(segs))
+    print(f"[ksl] sentences: {total} clips; not in the sentence labels either: {' '.join(missing)}", flush=True)
+
+
 def _half(g: str) -> str:
     return "val" if hashlib.md5(g.encode("utf-8")).digest()[0] % 2 == 0 else "test"
 
 
-def pack(n: int, max_signers: int | None = None) -> Path:
-    """max_signers k: only AI-Hub signers REAL01..REALk (accuracy vs. number of training signers)."""
+def pack(n: int, max_signers: int | None = None, with_sen: bool = False) -> Path:
+    """max_signers k: only AI-Hub signers REAL01..REALk (accuracy vs. number of training signers).
+    with_sen: also the words cut out of sentences (--sentences); their new glosses go after the first n."""
     gl = vocab(n)
+    files = sorted(p for p in CLIPS.glob("*/*.npz") if with_sen or p.parent.name != "aihub_sen")
+    if with_sen:
+        gl = gl + sorted({str(np.load(p)["gloss"]) for p in files if p.parent.name == "aihub_sen"} - set(gl))
     lab = {g: i for i, g in enumerate(gl)}
     cat, meta, off = defaultdict(list), defaultdict(list), 0
-    for p in sorted(CLIPS.glob("*/*.npz")):
+    for p in files:
         d = np.load(p)
         g = str(d["gloss"])
         if g not in lab or len(d["pose"]) == 0:
             continue
         src = str(d["source"])
-        if max_signers and src == "aihub" and int(str(d["signer"])[4:]) > max_signers:
+        if max_signers and src.startswith("aihub") and int(str(d["signer"])[4:]) > max_signers:
             continue                                    # skip before appending frames, or start/offsets go wrong
         T = len(d["pose"])
         cat["pose"].append(d["pose"])
@@ -508,12 +579,12 @@ def pack(n: int, max_signers: int | None = None) -> Path:
         meta["label"].append(lab[g])
         meta["signer"].append(str(d["signer"]))
         meta["view"].append(str(d["view"]))
-        meta["split"].append("train" if src == "aihub" else _half(g))
+        meta["split"].append("train" if src.startswith("aihub") else _half(g))
         meta["start"].append(off)
         meta["length"].append(T)
         off += T
     k = len({sg for sg, sp in zip(meta["signer"], meta["split"]) if sp == "train"})
-    out = OUT / f"ksl_kp_{n}_s{k:02d}.npz"             # vocabulary size + number of AI-Hub signers
+    out = OUT / f"ksl_kp_{n}_s{k:02d}{'_sen' if with_sen else ''}.npz"   # vocabulary size + number of AI-Hub signers
     np.savez_compressed(out, glosses=np.array(gl), fps=np.float32(30 / STEP), zero_z=True,
                         **{k: np.concatenate(v) for k, v in cat.items()},
                         label=np.array(meta["label"], np.int16), signer=np.array(meta["signer"]),
@@ -538,7 +609,10 @@ def main():
     ap.add_argument("--gongu", action="store_true")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--vocab", type=int, default=None, help="first N glosses only (default: all)")
+    ap.add_argument("--sentences", action="store_true",
+                    help="cut the demo words the WORD set lacks out of AI-Hub sentences (clips/aihub_sen)")
     ap.add_argument("--pack", type=int, nargs="*")
+    ap.add_argument("--with-sen", action="store_true", help="packs include the sentence clips (+ their glosses)")
     ap.add_argument("--pack-signers", type=int, nargs="*", default=[0],
                     help="also packs with only the first k AI-Hub signers, e.g. 1 4 8 16 (0 = all)")
     a = ap.parse_args()
@@ -552,9 +626,11 @@ def main():
         fetch_convert(a.fetch, a.vocab, a.keep_parts, a.all_words)
     if a.gongu:
         gongu(a.vocab, a.workers)
+    if a.sentences:
+        sentences()
     for n in a.pack or []:
         for k in a.pack_signers:
-            pack(n, k or None)
+            pack(n, k or None, a.with_sen)
 
 
 if __name__ == "__main__":
