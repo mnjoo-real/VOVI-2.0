@@ -75,6 +75,8 @@ python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-h
 - 다른 카메라(예: iPhone 연속성 카메라를 머리 높이에)를 청인 쪽 카메라로: `--hearing-local 1` (카메라 번호).
 - 안경 없이 미리 해 보기: `python -m vovi_hud.glasses_link --emulate` 를 먼저 켜고 `--glasses-host 127.0.0.1`.
 - 인식 단어를 대화 단어로 좁히기: `--recog-vocab demo`.
+- 청인 쪽 창의 카메라 화면에 **MediaPipe가 추적하는 몸(상체)·양손 뼈대**가 실시간으로 그려진다
+  (파랑 = 몸, 초록 = 왼손, 주황 = 오른손, 아래에 "손 n개 · 수어 중/대기"). 끄기: `--no-skeleton`.
 
 ## 폴더
 | 경로 | 내용 |

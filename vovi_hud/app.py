@@ -513,11 +513,44 @@ class App:
             return
         self._hshow_t = now
         cam, _, age = self.hcam.latest()
-        cam = cv2.resize(cam, (480, 360)) if cam is not None and age < 2 else np.zeros((360, 480, 3), np.uint8)
+        if cam is not None and age < 2:
+            cam = cam.copy()
+            if not self.args.no_skeleton:
+                self.draw_skeleton(cam)
+            cam = cv2.resize(cam, (480, 360))
+        else:
+            cam = np.zeros((360, 480, 3), np.uint8)
         disp = cv2.resize(sent, (360, 360), interpolation=cv2.INTER_NEAREST)
         out = np.hstack([cam, np.full((360, 8, 3), 40, np.uint8), disp])
         td.put_text(out, f"{self.hcam.status()} · {self.hlink.status()}", 6, 6, 13, bg=(0, 0, 0, 160))
         cv2.imshow("VoVi hearing glasses", out)
+
+    def draw_skeleton(self, img):
+        """What the recogniser sees: MediaPipe Holistic body (upper) + both hands on the camera image."""
+        res, t = getattr(self, "recog_res", (None, 0.0))
+        if res is None or time.monotonic() - t > 0.5:
+            return
+        import mediapipe as mp
+        H = mp.solutions.holistic
+        h, w = img.shape[:2]
+
+        def draw(lm, conns, keep, col, r):
+            pts = {i: (int(p.x * w), int(p.y * h)) for i, p in enumerate(lm.landmark)
+                   if i in keep and getattr(p, "visibility", 1.0) > 0.3}
+            for a, b in conns:
+                if a in pts and b in pts:
+                    cv2.line(img, pts[a], pts[b], col, 2, cv2.LINE_AA)
+            for q in pts.values():
+                cv2.circle(img, q, r, col, -1, cv2.LINE_AA)
+        if res.pose_landmarks:                                          # upper body only (no legs)
+            draw(res.pose_landmarks, H.POSE_CONNECTIONS, set(range(23)), (80, 200, 255), 3)
+        for lm, col in ((res.left_hand_landmarks, (90, 230, 90)), (res.right_hand_landmarks, (255, 140, 60))):
+            if lm:
+                draw(lm, H.HAND_CONNECTIONS, set(range(21)), col, 3)
+        hands = sum(x is not None for x in (res.left_hand_landmarks, res.right_hand_landmarks))
+        state = "수어 중" if self.recog is not None and self.recog.active else "대기"
+        td.put_text(img, f"MediaPipe Holistic · 손 {hands}개 · {state}", 8, img.shape[0] - 34, 18,
+                    bg=(0, 0, 0, 160))
 
     def show_glasses(self, frame) -> np.ndarray:
         """Laptop preview of the glasses display: the S x S image scaled up with visible pixels."""
@@ -766,6 +799,7 @@ class App:
         if img is None:
             return
         _, res = self.recog_holistic.process(img)
+        self.recog_res = (res, now)                     # for the skeleton overlay (show_hearing)
         r = self.recog.feed_holistic(res, now)
         if r is not None:
             text = r.gloss if r.prob >= 0.5 else f"{r.gloss}?"
@@ -1000,6 +1034,8 @@ def main():
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
                     help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334)")
     ap.add_argument("--hearing-cam-rotate", type=int, default=0, choices=[0, 90, 180, 270])
+    ap.add_argument("--no-skeleton", action="store_true",
+                    help="hearing window: do not draw the tracked body / hands over the camera image")
     ap.add_argument("--hearing-local", type=int, nargs="?", const=-1, default=None, metavar="CAMERA",
                     help="no hearing glasses: the hearing side runs on the laptop - a camera (default: the "
                          "laptop webcam, shared; or another index, e.g. an iPhone) feeds the sign recogniser "
