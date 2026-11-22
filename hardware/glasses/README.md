@@ -61,6 +61,21 @@ python -m vovi_hud.app --display glasses --glasses-res 240 --glasses-host <농�
   `python -m vovi_hud.glasses_cam --emulate --video <수어 영상.mp4>` (청인용 카메라; `--video` 없으면 웹캠)
   → `python -m vovi_hud.app --display glasses --glasses-res 240 --glasses-host 127.0.0.1 --hearing-glasses 127.0.0.1:3335 --hearing-cam 127.0.0.1:3334`
 
+## 면접·시연용: 농인용 안경 1개 + 노트북 (청인용 안경 없이)
+XIAO가 1개뿐일 때. 농인용 안경은 실제 하드웨어, 청인용 안경은 노트북이 대신한다 (양방향 그대로):
+| 방향 | 입력 | 출력 |
+|---|---|---|
+| 청인 → 농인 | 노트북 마이크 (청인의 말) | **농인용 안경**: 자막 · 수어 아바타 |
+| 농인 → 청인 | **노트북 웹캠** (농인의 수어, 청인용 안경 카메라 대신) | 노트북 "VoVi hearing glasses" 창 (왼쪽: 카메라, 오른쪽: 청인용 안경에 보일 화면) |
+
+```bash
+python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host <농인용 안경 IP> --hearing-local
+```
+- 웹캠 1개를 두 쪽이 함께 쓴다. 웹캠이 농인(수어하는 사람)을 보도록 노트북을 놓는다.
+- 다른 카메라(예: iPhone 연속성 카메라를 머리 높이에)를 청인 쪽 카메라로: `--hearing-local 1` (카메라 번호).
+- 안경 없이 미리 해 보기: `python -m vovi_hud.glasses_link --emulate` 를 먼저 켜고 `--glasses-host 127.0.0.1`.
+- 인식 단어를 대화 단어로 좁히기: `--recog-vocab demo`.
+
 ## 폴더
 | 경로 | 내용 |
 |---|---|

@@ -30,6 +30,73 @@ MAGIC = b"VC"
 ROTATE = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
+class LocalCamera:
+    """Stand-in for the hearing glasses' camera on the laptop (no XIAO Sense): the same .latest() /
+    .status() / .close() as GlassesCamera. index None: the app pushes the frames of its own camera
+    (one webcam does both jobs); otherwise this opens camera <index> (e.g. an iPhone via Continuity
+    Camera worn at head height) and reads it in the background."""
+
+    def __init__(self, index: int | None = None, width: int = 640, height: int = 480):
+        self._lock = threading.Lock()
+        self._frame: np.ndarray | None = None
+        self._t = 0.0
+        self.n = 0
+        self.fps = 0.0
+        self.index = index
+        self.connected = True
+        self._stop = False
+        if index is not None:
+            self.cap = cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION)
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+            if not self.cap.isOpened():
+                raise SystemExit(f"hearing camera {index} not found")
+            threading.Thread(target=self._run, daemon=True).start()
+
+    def push(self, img):
+        now = time.monotonic()
+        with self._lock:
+            self.fps = 0.9 * self.fps + 0.1 / max(now - self._t, 1e-3) if self.n else 0.0
+            self._frame, self._t = img, now
+            self.n += 1
+
+    def latest(self):
+        with self._lock:
+            return self._frame, self.n, (time.monotonic() - self._t) if self._frame is not None else 1e9
+
+    def status(self) -> str:
+        src = "laptop camera" if self.index is None else f"camera {self.index}"
+        return f"{src} (hearing side): {self.fps:.0f} fps"
+
+    def close(self):
+        self._stop = True
+
+    def _run(self):
+        while not self._stop:
+            ok, img = self.cap.read()
+            if ok:
+                self.push(img)
+            else:
+                time.sleep(0.05)
+        self.cap.release()
+
+
+class LocalDisplay:
+    """Stand-in for the hearing glasses' display: keeps the frame; the app shows it in its window."""
+
+    def __init__(self):
+        self.sent = 0
+
+    def send(self, img):
+        self.sent += 1
+
+    def status(self) -> str:
+        return "display: laptop window"
+
+    def close(self):
+        pass
+
+
 class GlassesCamera:
     """Background receiver: .latest() -> (frame BGR or None, frame number, age in s)."""
 

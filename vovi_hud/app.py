@@ -137,6 +137,12 @@ class App:
             chost, _, cport = (args.hearing_cam or host).partition(":")
             self.hcam = GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate)
             args.recog = True
+        elif args.hearing_local is not None:            # no second board: hearing side on the laptop
+            from .glasses_cam import LocalCamera, LocalDisplay
+            idx = args.hearing_local
+            self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height)
+            self.hlink = LocalDisplay()
+            args.recog = True
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -190,7 +196,7 @@ class App:
                 print(f"[recog] vocabulary limited to {int(self.recog.allowed.sum())} signs ({args.recog_vocab})")
             self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
             print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
-                  f"camera {'hearing glasses' if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
+                  f"camera {('laptop (hearing side)' if self.args.hearing_local is not None else 'hearing glasses') if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
@@ -495,7 +501,8 @@ class App:
         from .glasses_eyes import FLIP_CODE
         img = self.render_hearing(self.args.glasses_res)
         fl = self.args.flip
-        img = cv2.flip(img, FLIP_CODE[fl]) if fl != "none" else img
+        if fl != "none" and self.args.hearing_local is None:      # laptop window: not through a mirror
+            img = cv2.flip(img, FLIP_CODE[fl])
         self.hlink.send(img)
         return img
 
@@ -860,6 +867,8 @@ class App:
                 if not ok:
                     print(self.ui["no_frame"])
                     break
+                if self.hcam is not None and getattr(self.hcam, "index", 0) is None:
+                    self.hcam.push(raw)                  # --hearing-local: one webcam for both sides
                 # passthrough: the back camera image as is (it looks the same way as the user)
                 mirror = self.args.mirror and self.display != "passthrough"
                 frame = cv2.flip(raw, 1) if mirror else raw.copy()
@@ -991,6 +1000,10 @@ def main():
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
                     help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334)")
     ap.add_argument("--hearing-cam-rotate", type=int, default=0, choices=[0, 90, 180, 270])
+    ap.add_argument("--hearing-local", type=int, nargs="?", const=-1, default=None, metavar="CAMERA",
+                    help="no hearing glasses: the hearing side runs on the laptop - a camera (default: the "
+                         "laptop webcam, shared; or another index, e.g. an iPhone) feeds the sign recogniser "
+                         "and the 'VoVi hearing glasses' window shows what its display would")
     ap.add_argument("--recog-camera", type=int, default=None, help="same as --front-camera")
     args = ap.parse_args()
     if args.recog_camera is not None and args.front_camera is None:
