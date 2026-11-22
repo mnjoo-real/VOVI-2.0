@@ -90,6 +90,7 @@ python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-h
 ## 폴더
 | 경로 | 내용 |
 |---|---|
+| **`drawings/`** | **발표용 조립도** (`cad/render_drawings.py`가 `cad/glasses_assembled.scad`에서 생성): `glasses_assembly_sheet.png` (16:9 한 장), `glasses_assembled_3d.png` (입체), `glasses_top_lightpath.png` (빛의 경로), `glasses_side.png` (크기) |
 | `optics/optics.py` | 광학 계산: 거리 a·b·c, 시야각, 필요한 렌즈 지름, 거울/하프 미러 크기, 초점 민감도. `--write`로 `cad/params.scad` 생성 |
 | `cad/params.scad` | 계산 결과 (직접 고치지 말고 optics.py로 다시 생성) |
 | `cad/vovi_glasses_module.scad` | 3D 프린팅 부품 (OpenSCAD, 파라메트릭): `PART` = assembly / housing / lid / carriage / bs_clamp, `SHOW_LID=false`로 내부 광로 보기 |
