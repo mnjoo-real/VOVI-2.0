@@ -49,8 +49,8 @@ module housing() {
         }
         difference() {                                    // cavity, open at the top
             union() {
-                translate([rear_x + wall, ax_y - in_w / 2, z_lo])
-                    cube([bs_x + in_w - rear_x, in_w, top_z - z_lo + 1]);
+                translate([rear_x + wall, ax_y - in_w / 2, z_lo])      // stops at the front wall's inner face
+                    cube([bs_x + in_w / 2 - rear_x, in_w, top_z - z_lo + 1]);   // (longer cut a 0.2 mm slit at the front corner)
                 translate([bs_x - leg2_w / 2, ax_y, z_lo])
                     cube([leg2_w, lens_y - ax_y, top_z - z_lo + 1]);
             }
