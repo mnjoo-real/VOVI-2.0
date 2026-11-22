@@ -77,6 +77,15 @@ python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-h
 - 인식 단어를 대화 단어로 좁히기: `--recog-vocab demo`.
 - 청인 쪽 창의 카메라 화면에 **MediaPipe가 추적하는 몸(상체)·양손 뼈대**가 실시간으로 그려진다
   (파랑 = 몸, 초록 = 왼손, 주황 = 오른손, 아래에 "손 n개 · 수어 중/대기"). 끄기: `--no-skeleton`.
+- **Sense 카메라 흉내 내기** `--sense-sim`: 웹캠 영상을 XIAO ESP32S3 Sense가 보낼 영상과 같게 바꾼 뒤 인식한다.
+  | 항목 | 근거 | 시뮬레이션 |
+  |---|---|---|
+  | 센서 비율 | 데이터시트(`참고문헌/XIAO ESP32S3 Sense.pdf`): OV3660, 2048×1536 = 4:3 | 웹캠 16:9 → 가운데 4:3로 자르기 |
+  | 해상도 | 펌웨어 `CAM_SIZE FRAMESIZE_VGA` | 640×480 (`--sense-size qvga` → 320×240) |
+  | 압축 | 펌웨어 `CAM_QUALITY 14` ≈ VGA 한 장 25~40 KB | JPEG로 압축했다 풀기, 한 장 약 32 KB가 되게 품질 자동 조절 (`--sense-kb`) |
+  | 프레임 수 | Wi-Fi, 한 번에 한 장 | 초당 15장 (`--sense-fps`, **추정값** — 실제 보드에서 측정 필요) |
+  | 화각 | 데이터시트에 없음 | 기본은 자르지 않음. 알면 `--sense-hfov <도>` |
+  창 위쪽 상태 줄에 `Sense sim 640x480 JPEG q.. .. KB`가 보인다.
 
 ## 폴더
 | 경로 | 내용 |

@@ -138,9 +138,11 @@ class App:
             self.hcam = GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate)
             args.recog = True
         elif args.hearing_local is not None:            # no second board: hearing side on the laptop
-            from .glasses_cam import LocalCamera, LocalDisplay
+            from .glasses_cam import LocalCamera, LocalDisplay, SenseCamera
             idx = args.hearing_local
-            self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height)
+            sense = SenseCamera(args.sense_size, args.sense_kb, args.sense_fps, args.sense_hfov,
+                                args.cam_hfov) if args.sense_sim else None
+            self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, sense)
             self.hlink = LocalDisplay()
             args.recog = True
         self.history: deque[str] = deque(maxlen=3)
@@ -1034,6 +1036,14 @@ def main():
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
                     help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334)")
     ap.add_argument("--hearing-cam-rotate", type=int, default=0, choices=[0, 90, 180, 270])
+    ap.add_argument("--sense-sim", action="store_true",
+                    help="with --hearing-local: process the webcam like the XIAO ESP32S3 Sense camera "
+                         "(OV3660 4:3, firmware VGA JPEG ~32 KB, Wi-Fi frame rate) before recognition")
+    ap.add_argument("--sense-size", default="vga", choices=["vga", "qvga"], help="firmware CAM_SIZE")
+    ap.add_argument("--sense-kb", type=float, default=32.0, help="JPEG size per VGA frame (firmware: 25-40 KB)")
+    ap.add_argument("--sense-fps", type=float, default=15.0, help="frames per second over Wi-Fi (estimate)")
+    ap.add_argument("--sense-hfov", type=float, default=None,
+                    help="Sense lens horizontal field of view in degrees, if narrower than --cam-hfov (crop)")
     ap.add_argument("--no-skeleton", action="store_true",
                     help="hearing window: do not draw the tracked body / hands over the camera image")
     ap.add_argument("--hearing-local", type=int, nargs="?", const=-1, default=None, metavar="CAMERA",

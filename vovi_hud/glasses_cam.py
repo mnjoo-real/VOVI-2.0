@@ -30,13 +30,63 @@ MAGIC = b"VC"
 ROTATE = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
+SENSE_SIZES = {"vga": (640, 480), "qvga": (320, 240)}   # firmware CAM_SIZE options
+
+
+class SenseCamera:
+    """Makes a webcam picture look like what the XIAO ESP32S3 Sense camera sends (firmware settings
+    in hardware/glasses/firmware/vovi_glasses_display.ino):
+      - sensor OV3660 (datasheet: 2048x1536, 4:3; OV2640 / OV5640 on other batches) -> 4:3 centre crop
+      - CAM_SIZE FRAMESIZE_VGA 640x480 (or QVGA 320x240)
+      - JPEG, CAM_QUALITY 14 ~ 25-40 KB per VGA frame: the OpenCV quality is chosen so a frame is about
+        target_kb (esp32-camera's 0-63 scale is not the same scale as libjpeg's 1-100)
+      - frame rate: Wi-Fi with one frame in flight -> max_fps (an estimate until measured on the board)
+      - optional: a narrower lens than the webcam (hfov_deg; the datasheet gives no field of view)."""
+
+    def __init__(self, size: str = "vga", target_kb: float = 32.0, max_fps: float = 15.0,
+                 hfov_deg: float | None = None, webcam_hfov_deg: float = 78.0):
+        self.size = SENSE_SIZES[size]
+        self.target = target_kb * (1 if size == "vga" else 0.25) * 1000
+        self.min_dt = 1.0 / max_fps
+        self.zoom = 1.0
+        if hfov_deg and hfov_deg < webcam_hfov_deg:
+            import math
+            self.zoom = math.tan(math.radians(webcam_hfov_deg) / 2) / math.tan(math.radians(hfov_deg) / 2)
+        self.q = 60
+        self._t = 0.0
+        self.kb = 0.0
+
+    def due(self, now: float) -> bool:
+        if now - self._t < self.min_dt:
+            return False
+        self._t = now
+        return True
+
+    def __call__(self, img):
+        h, w = img.shape[:2]
+        cw, ch = (w, w * 3 // 4) if w * 3 <= h * 4 else (h * 4 // 3, h)        # 4:3 sensor
+        cw, ch = int(cw / self.zoom), int(ch / self.zoom)
+        x, y = (w - cw) // 2, (h - ch) // 2
+        img = cv2.resize(img[y:y + ch, x:x + cw], self.size, interpolation=cv2.INTER_AREA)
+        jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.q])[1]
+        n = len(jpg)                                       # steer the quality toward the target size
+        self.q = int(np.clip(self.q + (2 if n < 0.85 * self.target else -2 if n > 1.15 * self.target else 0), 10, 95))
+        self.kb = 0.9 * self.kb + 0.1 * n / 1000 if self.kb else n / 1000
+        return cv2.imdecode(jpg, cv2.IMREAD_COLOR)
+
+    def status(self) -> str:
+        return f"Sense sim {self.size[0]}x{self.size[1]} JPEG q{self.q} {self.kb:.0f} KB"
+
+
 class LocalCamera:
     """Stand-in for the hearing glasses' camera on the laptop (no XIAO Sense): the same .latest() /
     .status() / .close() as GlassesCamera. index None: the app pushes the frames of its own camera
     (one webcam does both jobs); otherwise this opens camera <index> (e.g. an iPhone via Continuity
     Camera worn at head height) and reads it in the background."""
 
-    def __init__(self, index: int | None = None, width: int = 640, height: int = 480):
+    def __init__(self, index: int | None = None, width: int = 640, height: int = 480,
+                 sense: "SenseCamera | None" = None):
+        self.sense = sense
         self._lock = threading.Lock()
         self._frame: np.ndarray | None = None
         self._t = 0.0
@@ -55,6 +105,10 @@ class LocalCamera:
 
     def push(self, img):
         now = time.monotonic()
+        if self.sense is not None:
+            if not self.sense.due(now):
+                return
+            img = self.sense(img)
         with self._lock:
             self.fps = 0.9 * self.fps + 0.1 / max(now - self._t, 1e-3) if self.n else 0.0
             self._frame, self._t = img, now
@@ -66,7 +120,8 @@ class LocalCamera:
 
     def status(self) -> str:
         src = "laptop camera" if self.index is None else f"camera {self.index}"
-        return f"{src} (hearing side): {self.fps:.0f} fps"
+        sim = f" -> {self.sense.status()}" if self.sense is not None else ""
+        return f"{src} (hearing side){sim}: {self.fps:.0f} fps"
 
     def close(self):
         self._stop = True
