@@ -4,8 +4,10 @@ Baseline (dictionary-based) translator:
   1. phrase triggers (e.g. "안녕하세요") are matched on the raw text first;
   2. the rest is analysed morphologically (kiwipiepy, if installed) and each
      content lemma is looked up in the sign dictionary;
-  3. proper nouns / foreign words with no sign are fingerspelled (지문자);
-  4. other content words with no sign become a short text card, so information
+  3. nouns with no sign (proper, common, foreign) are fingerspelled (지문자) when short
+     (FS_MAX_SYLLABLES): KSL spells names and new words, and a long misheard word would
+     become seconds of meaningless handshapes;
+  4. other content words (and long unknown nouns) with no sign become a short text card, so information
      is never silently dropped (hybrid sign + caption output).
 
 KSL grammar (word order, classifiers, spatial reference) is NOT modelled here;
@@ -31,6 +33,11 @@ VOWEL_SPLIT = {"ㅘ": "ㅗㅏ", "ㅙ": "ㅗㅐ", "ㅝ": "ㅜㅓ", "ㅞ": "ㅜㅔ
 
 CONTENT_TAGS = {"NNG", "NNP", "NP", "NR", "VV", "VA", "MAG", "IC", "XR", "SL", "SN", "MM"}
 FINGERSPELL_TAGS = {"NNP", "SL"}
+# every jamo to_jamo() can output for Hangul = the 지문자 clips to record (record_sign --fingerspelling):
+# 14 basic + 5 double consonants (final clusters are split), 17 vowels (ㅘ ㅙ ㅝ ㅞ are split)
+FS_JAMO = list("ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ" "ㄲㄸㅃㅆㅉ" "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅚㅛㅜㅟㅠㅡㅢㅣ")
+FS_MAX_SYLLABLES = 3        # longer unknown nouns get a text card instead (Hangul syllables)
+FS_MAX_LETTERS = 4          # ... or Latin letters / digits (USB, KTX)
 # Words with no clip of their own that KSL signs with another dictionary sign (same hand
 # movement, the Korean mouthing tells them apart). Only tried when the word itself is missing,
 # so a recorded clip always wins. Keep this to real shared signs, not loose synonyms.
@@ -38,12 +45,20 @@ SYNONYMS = {
     "끝나다": "끝", "끝내다": "끝", "마치다": "끝",
     "질문": "묻다", "질문하다": "묻다", "물어보다": "묻다",
     "말씀": "말하다", "말씀하다": "말하다", "이야기하다": "말하다",
+    "얘기": "이야기", "얘기하다": "말하다",
     "식사": "밥",
 }
 
 
 # no text card for these when they have no sign: politeness 좀 ("좀 도와주세요"), not content
 NO_CARD = {"좀", "제발"}
+
+
+def fs_short(word: str) -> bool:
+    """Short enough to fingerspell: <= FS_MAX_SYLLABLES Hangul syllables, <= FS_MAX_LETTERS others."""
+    hangul = sum(1 for ch in word if 0xAC00 <= ord(ch) < 0xAC00 + 11172)
+    other = sum(1 for ch in word if ch.isalnum()) - hangul
+    return 0 < hangul + other and hangul <= FS_MAX_SYLLABLES and other <= FS_MAX_LETTERS
 
 
 def to_jamo(text: str) -> list[str]:
@@ -74,7 +89,7 @@ class GlossToken:
 
 
 class GlossTranslator:
-    def __init__(self, dictionary: SignDictionary, fingerspell_unknown_nouns: bool = False):
+    def __init__(self, dictionary: SignDictionary, fingerspell_unknown_nouns: bool = True):
         self.dic = dictionary
         self.fs_unknown = fingerspell_unknown_nouns
         self.kiwi = Kiwi() if Kiwi is not None else None
@@ -128,10 +143,10 @@ class GlossTranslator:
                 if clip is not None:   # label with the word said when the clip lists it ([정말], not [사실])
                     label = lemma if lemma in clip.words else t.form if t.form in clip.words else clip.gloss
                     items.append((t.start, GlossToken("sign", label, clip, t.form, t.start)))
-                elif tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG"):
+                elif (tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG")) and fs_short(t.form):
                     self._pos = t.start
                     items.append((t.start, self._fingerspell(t.form)))
-                elif tag in ("NNG", "NR", "SN", "XR", "NP", "VV", "VA", "MAG", "MM") and t.form not in NO_CARD:
+                elif tag in ("NNG", "NNP", "SL", "NR", "SN", "XR", "NP", "VV", "VA", "MAG", "MM") and t.form not in NO_CARD:
                     # no sign: a text card, so the word is never silently dropped (verbs as lemma: 치우다)
                     items.append((t.start, GlossToken("text", lemma, None, t.form, t.start)))
         else:  # fallback: longest dictionary prefix of each eojeol

@@ -3,8 +3,9 @@
     python -m vovi_hud.record_sign 회의 --words 회의 미팅
     python -m vovi_hud.record_sign 안녕하세요 --words 안녕하세요 안녕
     python -m vovi_hud.record_sign 지문자:ㄱ
+    python -m vovi_hud.record_sign --fingerspelling        # every 지문자 jamo not recorded yet, in order
 
-Keys: SPACE start (3 s countdown) / stop, p preview, s save, r retake, q quit.
+Keys: SPACE start (3 s countdown) / stop, p preview, s save, r retake, n skip (--fingerspelling), q quit.
 Stand so that your head, shoulders and both hands are visible.
 Use a reference such as the 국립국어원 한국수어사전 for the correct sign.
 """
@@ -36,7 +37,9 @@ def trim(frames: list[dict]) -> list[dict]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("gloss")
+    ap.add_argument("gloss", nargs="?")
+    ap.add_argument("--fingerspelling", action="store_true",
+                    help="record the 지문자 jamo (지문자:ㄱ ...) that have no clip yet, one after another")
     ap.add_argument("--words", nargs="*", help="Korean lemmas mapped to this sign (default: gloss)")
     ap.add_argument("--camera", type=int, default=0)
     ap.add_argument("--fps", type=float, default=25.0)
@@ -44,6 +47,18 @@ def main():
     args = ap.parse_args()
 
     dic = SignDictionary().load()
+    if args.fingerspelling:
+        from .sign.gloss import FS_JAMO
+        queue = [f"지문자:{j}" for j in FS_JAMO if f"지문자:{j}" not in dic.clips]
+        print(f"[fingerspelling] {len(FS_JAMO) - len(queue)}/{len(FS_JAMO)} recorded; to do: "
+              + " ".join(g.split(":")[1] for g in queue))
+        if not queue:
+            return
+    elif args.gloss:
+        queue = [args.gloss]
+    else:
+        ap.error("give a gloss or --fingerspelling")
+    args.gloss = queue.pop(0)
     cap = cv2.VideoCapture(args.camera, cv2.CAP_AVFOUNDATION)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
@@ -97,12 +112,20 @@ def main():
         elif k == ord("p") and frames:
             state, preview_i = "preview", 0
         elif k == ord("s") and frames:
-            words = args.words or [args.gloss]
+            words = args.words if args.words and not args.fingerspelling else [args.gloss]
             clip = SignClip(args.gloss, words, args.fps, frames, "self-recorded")
             path = dic.save(clip)
             msg = f"저장됨 → {path.name}"
             print(f"[saved] {path}  ({len(frames)} frames, words={words})")
             state = "idle"
+            if args.fingerspelling:
+                if not queue:
+                    break
+                args.gloss, frames = queue.pop(0), []
+                msg = f"다음 지문자 · SPACE: 녹화 시작  (남은 {len(queue) + 1}개)"
+        elif k == ord("n") and args.fingerspelling and queue:
+            args.gloss, frames, state = queue.pop(0), [], "idle"
+            msg = f"건너뜀 · SPACE: 녹화 시작  (남은 {len(queue) + 1}개)"
     hol.close()
     cap.release()
     cv2.destroyAllWindows()
