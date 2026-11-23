@@ -4,9 +4,9 @@ Baseline (dictionary-based) translator:
   1. phrase triggers (e.g. "안녕하세요") are matched on the raw text first;
   2. the rest is analysed morphologically (kiwipiepy, if installed) and each
      content lemma is looked up in the sign dictionary;
-  3. nouns with no sign (proper, common, foreign) are fingerspelled (지문자) when short
-     (FS_MAX_SYLLABLES): KSL spells names and new words, and a long misheard word would
-     become seconds of meaningless handshapes;
+  3. (off by default: fingerspell=True) nouns with no sign (proper, common, foreign) are
+     fingerspelled (지문자) when short (FS_MAX_SYLLABLES): KSL spells names and new words, and a
+     long misheard word would become seconds of meaningless handshapes;
   4. other content words (and long unknown nouns) with no sign become a short text card, so information
      is never silently dropped (hybrid sign + caption output).
 
@@ -89,9 +89,9 @@ class GlossToken:
 
 
 class GlossTranslator:
-    def __init__(self, dictionary: SignDictionary, fingerspell_unknown_nouns: bool = True):
+    def __init__(self, dictionary: SignDictionary, fingerspell: bool = False):
         self.dic = dictionary
-        self.fs_unknown = fingerspell_unknown_nouns
+        self.fs = fingerspell          # False: every word with no sign is a text card (no 지문자 clips yet)
         self.kiwi = Kiwi() if Kiwi is not None else None
         self._pos = 0
 
@@ -143,7 +143,7 @@ class GlossTranslator:
                 if clip is not None:   # label with the word said when the clip lists it ([정말], not [사실])
                     label = lemma if lemma in clip.words else t.form if t.form in clip.words else clip.gloss
                     items.append((t.start, GlossToken("sign", label, clip, t.form, t.start)))
-                elif (tag in FINGERSPELL_TAGS or (self.fs_unknown and tag == "NNG")) and fs_short(t.form):
+                elif self.fs and tag in FINGERSPELL_TAGS | {"NNG"} and fs_short(t.form):
                     self._pos = t.start
                     items.append((t.start, self._fingerspell(t.form)))
                 elif tag in ("NNG", "NNP", "SL", "NR", "SN", "XR", "NP", "VV", "VA", "MAG", "MM") and t.form not in NO_CARD:
