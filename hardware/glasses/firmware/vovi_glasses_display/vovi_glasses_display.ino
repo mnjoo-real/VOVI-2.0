@@ -8,6 +8,8 @@
 //   "GFX Library for Arduino" (Arduino_GFX, moononournation)   "JPEGDEC" (bitbank2)
 // Wi-Fi: copy secrets.example.h to secrets.h and fill in the network the laptop is on.
 // Laptop: python -m vovi_hud.app --display glasses --glasses-res 240 --glasses-eyes 1|2 --glasses-host <IP>
+// VoVi Watch (hardware/watch): EYES 1, ROTATION 1 (landscape 280x240; 3 = the other way round),
+//   laptop: python -m vovi_hud.app --watch deaf|hearing --watch-host <IP>
 //
 // Protocol (vovi_hud/glasses_link.py), reply 'A' after drawing:
 //   "VG" + uint32 BE length + JPEG                         -> the (only) display
@@ -26,6 +28,7 @@
 
 // ---- configuration -----------------------------------------------------------------------
 #define EYES 2                  // 1 = monocular, 2 = binocular
+#define ROTATION 0              // 0 = glasses (240x280 portrait); watch: 1 or 3 (280x240 landscape)
 #define HAS_CAMERA 0            // 1 = hearing person's glasses: XIAO ESP32S3 Sense (camera board attached)
 #define CAM_SIZE FRAMESIZE_VGA  // 640x480 (QVGA 320x240 if Wi-Fi is weak: recognition lost ~2 points on 320)
 #define CAM_QUALITY 14          // JPEG quality 0-63, lower = better (~25-40 KB per VGA frame)
@@ -55,7 +58,7 @@ Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_DC, GFX_NOT_DEFINED /* CS driven
                                             GFX_NOT_DEFINED);
 #if defined(DISPLAY_ST7789_280)
 // 240x280 panel on the 240x320 ST7789 RAM: 20-row offset top and bottom
-Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_RST, 0 /* rotation */, true /* IPS */, 240, 280, 0, 20, 0, 20);
+Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_RST, ROTATION, true /* IPS */, 240, 280, 0, 20, 0, 20);
 #elif defined(DISPLAY_ST7789_240)
 // ST7789 datasheet (참고문헌/ST7789.pdf): VDD 2.4-3.3 V, I/O 1.65-3.3 V; SPI write clock >= 16 ns (<= 62.5 MHz).
 // Its RAM is 240x320, so a 240x240 panel needs a row offset of 80 when rotated by 180 deg (rotation 2):
@@ -189,7 +192,7 @@ void setup() {
   WiFi.setSleep(false);                         // no power-save pauses: steady frame timing
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   while (WiFi.status() != WL_CONNECTED) delay(200);
-  MDNS.begin(HAS_CAMERA ? "vovi-hearing" : "vovi-glasses");   // laptop can use <name>.local
+  MDNS.begin(HAS_CAMERA ? "vovi-hearing" : (ROTATION & 1) ? "vovi-watch" : "vovi-glasses");   // laptop can use <name>.local
   server.begin();
   server.setNoDelay(true);
 #if HAS_CAMERA

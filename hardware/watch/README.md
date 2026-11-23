@@ -82,7 +82,38 @@ cd hardware/watch/cad && for p in body cover lid lid_back; do openscad -o ../stl
    - 양 끝은 1 mm만 남기고 자릅니다.
 6. **스트랩:** 25 mm 필라멘트를 러그 구멍에 끼워 바로 쓰고(끝은 접착), 시계줄을 겁니다.
 
-## 펌웨어 / 소프트웨어 (남은 일)
+## 펌웨어
 
-- 펌웨어: `EYES 1`로 바꾸고 화면을 가로로 돌립니다(`Arduino_ST7789`의 rotation 1 또는 3). 위아래가 거꾸로 보이면 다른 값으로 바꾸면 됩니다.
-- 노트북: 시계용 **280×240 가로 화면** 렌더 모드가 필요합니다. 아직 만들지 않았습니다.
+안경과 같은 펌웨어(`hardware/glasses/firmware/vovi_glasses_display`)를 씁니다. 맨 위 설정 두 줄만 바꿉니다.
+
+```
+#define EYES 1          // 화면 1개
+#define ROTATION 1      // 가로 280×240 (거꾸로 보이면 3)
+```
+
+- `secrets.h`에 Wi-Fi 이름과 비밀번호를 넣고 업로드합니다. 보드는 XIAO_ESP32S3이고, PSRAM은 "OPI PSRAM"으로 설정합니다.
+- 켜면 화면에 IP 주소가 뜹니다. 같은 네트워크에서는 `vovi-watch.local`로도 접속됩니다.
+
+## 노트북 실행
+
+시계의 역할은 노트북에서 정합니다. 하드웨어와 펌웨어는 두 역할이 같습니다.
+
+| 농인용 (`--watch deaf`) | 청인용 (`--watch hearing`) |
+|---|---|
+| ![deaf](preview/watch_deaf.png) | ![hearing](preview/watch_hearing.png) |
+| 노트북 마이크 → 자막(아래, 최대 3줄), 화자 이름, 수어 아바타, 화자 방향 화살표 | 노트북 카메라 → 수어 인식 결과(크게), 이전 결과 2개(작게), 수어 중이면 점 3개 |
+
+```bash
+python -m vovi_hud.app --watch deaf --watch-host <시계 IP>
+```
+
+```bash
+python -m vovi_hud.app --watch hearing --watch-host <시계 IP> --recog-vocab demo
+```
+
+- `--watch-host`를 빼면 시계 없이 노트북의 "VoVi watch" 창에만 같은 화면이 뜹니다. **XIAO가 오기 전 연습용**으로 쓰면 됩니다.
+- 시계 화면이 거꾸로 보이면 `--watch-rotate 180`을 붙이거나 펌웨어 `ROTATION`을 3으로 바꿉니다.
+- 시계를 하나만 쓸 때 반대쪽 사용자 화면도 노트북에 띄울 수 있습니다.
+  - 시계가 농인용이면, 청인 쪽은 `--hearing-local`을 붙여 노트북 창에 띄웁니다.
+  - 시계가 청인용이면, 농인 쪽은 노트북의 기본 "VoVi HUD" 창(카메라 + 자막)이 대신합니다.
+- 프레임 하나는 JPEG 약 11 KB입니다(가짜 시계 서버로 확인). 안경과 같은 방식이라 최신 화면만 보내고, 밀린 화면은 버립니다.

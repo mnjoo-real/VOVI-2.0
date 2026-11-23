@@ -145,6 +145,24 @@ class App:
             self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, sense)
             self.hlink = LocalDisplay()
             args.recog = True
+        # VoVi Watch (hardware/watch): one 280x240 landscape LCD on the wrist, role deaf (captions + avatar)
+        # or hearing (sign recognition text). Camera and mic stay on the laptop. Without --watch-host the
+        # "VoVi watch" window shows what the watch would.
+        self.wlink = None
+        if args.watch:
+            if args.watch == "deaf" and (args.glasses_host or args.display == "glasses"):
+                raise SystemExit("--watch deaf replaces the deaf user's glasses: drop --glasses-host / --display glasses")
+            if args.watch == "hearing" and (args.hearing_glasses or args.hearing_local is not None):
+                raise SystemExit("--watch hearing replaces the hearing side: drop --hearing-glasses / --hearing-local")
+            if args.watch == "hearing":
+                args.recog = True                       # the laptop camera sees the signer
+            if args.watch_host:
+                from .glasses_link import PORT, GlassesLink
+                host, _, port = args.watch_host.partition(":")
+                self.wlink = GlassesLink(host, int(port or PORT))
+            else:
+                from .glasses_cam import LocalDisplay
+                self.wlink = LocalDisplay()
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -376,14 +394,16 @@ class App:
         return out
 
     # ------------------------------------------------------- glasses
-    def render_glasses(self, S: int, frame_w: int | None = None) -> np.ndarray:
+    def render_glasses(self, S: int, frame_w: int | None = None, H: int | None = None) -> np.ndarray:
         """The front view of hardware/hud/HUD Design.jpg as seen through the glasses display
         (one small OLED behind a beam splitter, black = see-through): S x S pixels, laid out
         like the design - speaker-direction arrows in the top corners, the speaker's name on
         the left, the sign avatar on the right, the caption across the bottom. Sizes scale with S
-        (128: 2 caption lines of ~10 Korean characters; 240: 3 lines)."""
-        k = S / 128
-        out = np.zeros((S, S, 3), np.uint8)
+        (128: 2 caption lines of ~10 Korean characters; 240: 3 lines). H: a non-square frame
+        (the watch: S=280 wide x H=240) - S is then the width."""
+        H = H or S
+        k = min(S, H) / 128
+        out = np.zeros((H, S, 3), np.uint8)
         now = time.monotonic()
         clear = (0, 0, 0, 0)
         # caption (bottom, full width)
@@ -394,10 +414,10 @@ class App:
             text = text[len(who) + 2:]
         if self.partial:
             text = self.partial[1] + " …"
-        cap_top = S
+        cap_top = H
         if text:
-            box = td.text_box(text, int(round(15 * k)), S, bg=clear, pad=1, max_lines=2 if S < 200 else 3)
-            cap_top = S - box.shape[0]
+            box = td.text_box(text, int(round(15 * k)), S, bg=clear, pad=1, max_lines=2 if min(S, H) < 200 else 3)
+            cap_top = H - box.shape[0]
             td.blend(out, box, (S - box.shape[1]) // 2, cap_top)
         # direction arrows (top corners): filled = the speaker is on that side
         side = self.speaker_side(frame_w) if frame_w else None
@@ -463,14 +483,17 @@ class App:
             self.link.send((out["left"], out["right"]) if two else next(iter(out.values())))
         return out
 
-    def render_hearing(self, S: int) -> np.ndarray:
+    def render_hearing(self, S: int, H: int | None = None) -> np.ndarray:
         """The hearing person's glasses: what the deaf person in front of them signed, as text
-        (newest large in the middle, the two before it small above), black = see-through."""
-        k = S / 128
-        out = np.zeros((S, S, 3), np.uint8)
+        (newest large in the middle, the two before it small above), black = see-through.
+        H: a non-square frame (the watch: S=280 wide x H=240) - S is then the width."""
+        H = H or S
+        k = min(S, H) / 128
+        out = np.zeros((H, S, 3), np.uint8)
         now = time.monotonic()
         clear = (0, 0, 0, 0)
-        cam_ok = self.hcam is not None and self.hcam.latest()[2] < 1.0
+        cam_ok = (self.hcam is not None and self.hcam.latest()[2] < 1.0) or (
+            self.hcam is None and self.recog is not None)          # watch: the laptop camera
         lang = self.recog.lang if self.recog else "SIGN"
         head = f"{lang} → {'글' if self.args.lang == 'ko' else 'text'}" if cam_ok else (
             "카메라 연결 중…" if self.args.lang == "ko" else "camera…")
@@ -479,7 +502,7 @@ class App:
         if self.recog is not None and self.recog.active:          # signing now: three dots
             for i in range(3):
                 on = int(now * 3) % 3 == i
-                cv2.circle(out, (S // 2 + int((i - 1) * 9 * k), S - int(8 * k)), max(1, int(2 * k)),
+                cv2.circle(out, (S // 2 + int((i - 1) * 9 * k), H - int(8 * k)), max(1, int(2 * k)),
                            (230, 230, 230) if on else (90, 90, 90), -1, cv2.LINE_AA)
         hist = [h for h in self.recog_hist if now - h[2] < 30]
         if not hist:
@@ -492,8 +515,8 @@ class App:
             y += b.shape[0]
         fade = 255 if now - t < 8 else 150
         big = td.text_box(text, int(round(26 * k)), S - 4, fg=(fade, fade, fade, 255), bg=clear, pad=1, max_lines=2)
-        y_big = max(y + int(2 * k), (S - big.shape[0]) // 2 + int(6 * k))
-        td.blend(out, big, (S - big.shape[1]) // 2, min(y_big, S - big.shape[0] - int(14 * k)))
+        y_big = max(y + int(2 * k), (H - big.shape[0]) // 2 + int(6 * k))
+        td.blend(out, big, (S - big.shape[1]) // 2, min(y_big, H - big.shape[0] - int(14 * k)))
         return out
 
     def update_hearing(self) -> np.ndarray | None:
@@ -507,6 +530,29 @@ class App:
             img = cv2.flip(img, FLIP_CODE[fl])
         self.hlink.send(img)
         return img
+
+    WATCH_W, WATCH_H = 280, 240                         # 1.69" 240x280 LCD turned landscape (firmware ROTATION 1)
+
+    def update_watch(self, frame_w: int) -> np.ndarray:
+        """Draw the watch frame for its role and send it (rotated 180 if the board is mounted the other way)."""
+        W, H = self.WATCH_W, self.WATCH_H
+        img = (self.render_glasses(W, frame_w, H) if self.args.watch == "deaf"
+               else self.render_hearing(W, H))
+        sent = cv2.rotate(img, cv2.ROTATE_180) if self.args.watch_rotate == 180 else img
+        self.wlink.send(sent)
+        return img
+
+    def show_watch(self, img: np.ndarray):
+        """Laptop window: the watch screen at 2x with visible pixels (+ the camera for the hearing role)."""
+        now = time.monotonic()
+        if now - getattr(self, "_wshow_t", 0.0) < 0.1:
+            return
+        self._wshow_t = now
+        disp = cv2.resize(img, (img.shape[1] * 2, img.shape[0] * 2), interpolation=cv2.INTER_NEAREST)
+        disp = cv2.copyMakeBorder(disp, 36, 8, 8, 8, cv2.BORDER_CONSTANT, value=(40, 40, 40))
+        role = "농인용" if self.args.watch == "deaf" else "청인용"
+        td.put_text(disp, f"VoVi Watch {role} {self.WATCH_W}x{self.WATCH_H} · {self.wlink.status()}", 8, 6, 15)
+        cv2.imshow("VoVi watch", disp)
 
     def show_hearing(self, sent: np.ndarray | None):
         """Laptop window for the hearing glasses: its camera (with the recogniser's state) + its display."""
@@ -937,6 +983,8 @@ class App:
                     self.update_glasses(frame.shape[1])
                 if self.hlink is not None:                                  # hearing person's glasses
                     self.show_hearing(self.update_hearing())
+                if self.wlink is not None:                                  # VoVi Watch
+                    self.show_watch(self.update_watch(frame.shape[1]))
                 if self.args.flip != "none" and self.display != "glasses":   # beam splitter: the glass mirrors the screen
                     show = cv2.flip(show, {"h": 1, "v": 0, "hv": -1}[self.args.flip])
                 now = time.monotonic()
@@ -958,6 +1006,9 @@ class App:
                 print(f"[hearing] {self.hlink.status()} · {self.hcam.status()}")
                 self.hlink.close()
                 self.hcam.close()
+            if self.wlink is not None:
+                print(f"[watch] {self.wlink.status()}")
+                self.wlink.close()
             if self.recog is not None:
                 self.recog_holistic.close()
             self.faces.close()
@@ -1050,6 +1101,13 @@ def main():
                     help="no hearing glasses: the hearing side runs on the laptop - a camera (default: the "
                          "laptop webcam, shared; or another index, e.g. an iPhone) feeds the sign recogniser "
                          "and the 'VoVi hearing glasses' window shows what its display would")
+    ap.add_argument("--watch", default=None, choices=["deaf", "hearing"],
+                    help="VoVi Watch (hardware/watch): 280x240 landscape wrist display for the deaf user (captions + "
+                         "sign avatar) or the hearing person (sign recognition from the laptop camera)")
+    ap.add_argument("--watch-host", default=None, metavar="IP[:PORT]",
+                    help="the watch's address (shown on its screen at boot, or vovi-watch.local); "
+                         "without it only the 'VoVi watch' window. Test: python -m vovi_hud.glasses_link --emulate")
+    ap.add_argument("--watch-rotate", type=int, default=0, choices=[0, 180], help="180 if the watch shows it upside down")
     ap.add_argument("--recog-camera", type=int, default=None, help="same as --front-camera")
     args = ap.parse_args()
     if args.recog_camera is not None and args.front_camera is None:
