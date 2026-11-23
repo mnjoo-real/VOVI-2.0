@@ -56,6 +56,14 @@ LABELS = {"declarative": "평서문", "wh_question": "설명의문문", "yn_ques
 _kiwi = None
 
 
+GREETINGS = ("안녕하세요", "안녕하십니까", "안녕히 가세요", "안녕히 계세요", "어서 오세요", "수고하세요")
+
+
+def is_greeting(t: str) -> bool:
+    """-세요 greetings end like a request but are said as statements (no imperative face)."""
+    return t.rstrip(" .!~").replace("  ", " ").endswith(GREETINGS)
+
+
 def classify(text: str) -> Grammar:
     global _kiwi
     g = Grammar()
@@ -84,7 +92,7 @@ def classify(text: str) -> Grammar:
         g.kind = "exclamative"
     elif last_ef.endswith(PROPOSITIVE_EF):
         g.kind = "propositive"
-    elif last_ef.endswith(IMPERATIVE_EF) and not qmark:
+    elif last_ef.endswith(IMPERATIVE_EF) and not qmark and not is_greeting(t):
         g.kind = "imperative"
     neg = [x for x in toks if (x.form, x.tag) in NEG_FORMS]
     if neg:

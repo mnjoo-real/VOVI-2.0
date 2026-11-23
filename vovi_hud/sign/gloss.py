@@ -50,6 +50,15 @@ SYNONYMS = {
 }
 
 
+# endings that have a clip of their own (-ㅂ니다/-습니다) but are not signed after every verb
+NO_PHRASE = {"습니다", "ㅂ니다"}
+# words the morphological analyser splits wrongly (수어 -> 수/NNB + 어/NNG)
+USER_NOUNS = ["수어", "수화", "지문자"]
+
+# auxiliary verbs that carry meaning and have a sign (먹고 싶다 -> [먹다] [싶다]); other VX (주다 in
+# -어 주세요, 보다 in -어 보다) are grammar here and stay unsigned
+AUX_SIGNED = {"싶"}
+
 # no text card for these when they have no sign: politeness 좀 ("좀 도와주세요"), not content
 NO_CARD = {"좀", "제발"}
 
@@ -93,6 +102,9 @@ class GlossTranslator:
         self.dic = dictionary
         self.fs = fingerspell          # False: every word with no sign is a text card (no 지문자 clips yet)
         self.kiwi = Kiwi() if Kiwi is not None else None
+        if self.kiwi is not None:
+            for w in USER_NOUNS:
+                self.kiwi.add_user_word(w, "NNG")
         self._pos = 0
 
     # ---------------------------------------------------------------- helpers
@@ -107,7 +119,7 @@ class GlossTranslator:
         """Multi-syllable triggers matched on raw text (longest first, no overlap)."""
         spans: list[tuple[int, int, str]] = []
         taken = [False] * len(text)
-        for w in sorted((w for w in self.dic.word_index if len(w) >= 3), key=len, reverse=True):
+        for w in sorted((w for w in self.dic.word_index if len(w) >= 3 and w not in NO_PHRASE), key=len, reverse=True):
             start = text.find(w)
             while start != -1:
                 end = start + len(w)
@@ -133,12 +145,20 @@ class GlossTranslator:
             return any(s <= pos < e for s, e, _ in spans)
 
         if self.kiwi is not None:
-            for t in self.kiwi.tokenize(text):
+            toks = self.kiwi.tokenize(text)
+            for i, t in enumerate(toks):
                 tag = t.tag.split("-")[0]          # VA-I / VV-R: irregular 덥다, 돕다, 묻다 -> VA / VV
+                if tag == "VX" and t.form in AUX_SIGNED:
+                    tag = "VV"
                 if covered(t.start) or tag not in CONTENT_TAGS:
                     continue
                 lemma = t.form + "다" if tag in ("VV", "VA") else t.form
-                clip = (self.dic.lookup_word(lemma) or self.dic.lookup_word(t.form)
+                # noun / root + 하다 (말하다, 대단하다): the verb's own sign wins over the noun's (말 = language)
+                nxt = toks[i + 1] if i + 1 < len(toks) else None
+                if nxt is not None and nxt.tag in ("XSV", "XSA") and nxt.form == "하" and tag in ("NNG", "XR") \
+                        and self.dic.lookup_word(t.form + "하다") is not None:
+                    lemma = t.form + "하다"
+                clip = (self.dic.lookup_word(lemma) or (self.dic.lookup_word(t.form) if lemma != t.form + "하다" else None)
                         or self.dic.lookup_word(SYNONYMS.get(lemma, SYNONYMS.get(t.form, ""))))
                 if clip is not None:   # label with the word said when the clip lists it ([정말], not [사실])
                     label = lemma if lemma in clip.words else t.form if t.form in clip.words else clip.gloss
