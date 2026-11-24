@@ -7,6 +7,11 @@
 //                       driver board in a box on top of the brow guard (one printed part + a lid). No side optics.
 //                       !! ~20 mm from the eye it cannot be focused (blurred): big cues (arrows) yes, text hardly.
 //                       PART = "toled_mount" | "toled_lid" for printing.
+//   DISPLAY = "lcd"      the 1.69" LCD we have (opaque) in a pocket on the outside of the lens in front of the right
+//                       eye, hooked over the brow guard the same way. Same focus problem (blurred). PART = "lcd_mount"
+//   DISPLAY = "lcd_lens" + a short magnifier (dia 25, f ~45, Google-Cardboard type) right against the outside of the
+//                       lens and a light-tight tube to the LCD: the screen floats at 1.5 m, SHARP. Sticks out ~7 cm and
+//                       covers the right eye. PART = "lcd_lens_mount"
 //
 // !! The safety-glasses shape below is an ESTIMATE (3M publishes no frame dimensions: 39 g, one PC lens,
 //    fixed temples, brow guard, vented side shields). Replace the MEASURE values when the glasses arrive;
@@ -123,6 +128,62 @@ fov3 = 2 * atan(toled_area[0] / 2 / (p3[0] + gap3 + 0.8));
 if (DISPLAY == "toled") echo(str("transparent OLED: glass ", round(p3[0] + gap3 + 0.8), " mm in front of the pupil, ",
                                  round(fov3), " deg wide - too close to focus (blurred): fine for big cues, not text"));
 
+// ---------------------------------------------------------------- 1.69" LCD mount (DISPLAY = "lcd" | "lcd_lens"), same local frame
+lcd_b   = [31.1, 48.0, 3.1];     // LCD module board: width, height, thickness (MEASURED 2026-11-24)
+lcd_a   = [27.97, 32.63];        // active area (datasheet; the glass is centred top/bottom on the board)
+mag     = [25, 4.0, 45];         // magnifier: diameter, edge thickness, focal length - MEASURE when bought
+V3      = 1500;                  // image distance for the lens version
+LCD_Z   = 0;
+d_img3  = mag[2] * V3 / (mag[2] + V3);
+er3     = p3[0] + gap3 + mag[1] / 2;                     // magnifier centre, mm in front of the pupil
+module hook_local(x_front, z_from) {                    // temple-side hook over the brow guard
+    hy = -hook_w;                                       // centred-ish on the temple side of the eye axis
+    translate([x_front - 3, hy, z_from - 1]) cube([3, hook_w, gtop - z_from + 1 + cl3 + w3]);
+    translate([-g_brow - cl3 - w3, hy, gtop + cl3]) cube([g_brow + cl3 + w3 + x_front, hook_w, w3]);
+    translate([-g_brow - cl3 - w3, hy, gtop - 4]) cube([w3, hook_w, 4 + cl3 + w3]);
+}
+module lcd_pocket_local(x0) {                           // board pocket, panel facing -x (the eye); wires out of the bottom
+    pk = [lcd_b[2] + 0.5, lcd_b[0] + 2 * cl3, lcd_b[1] + 2 * cl3];
+    difference() {
+        translate([x0, -pk[1] / 2 - w3, LCD_Z - pk[2] / 2 - w3]) cube([pk[0] + 0.8 + w3, pk[1] + 2 * w3, pk[2] + 2 * w3]);
+        translate([x0 + 0.8, -pk[1] / 2, LCD_Z - pk[2] / 2]) cube([pk[0], pk[1], pk[2] + w3 + 1]);          // pocket, open at the top
+        translate([x0 - 1, -lcd_a[0] / 2 - 0.5, LCD_Z - lcd_a[1] / 2 - 0.5]) cube([3, lcd_a[0] + 1, lcd_a[1] + 1]);   // window
+        translate([x0 + 0.8, -pk[1] / 2 + 3, LCD_Z - pk[2] / 2 - w3 - 1]) cube([pk[0], pk[1] - 6, w3 + 2]);  // pins / wires out of the bottom
+    }
+}
+module lcd_mount_local() {                              // no lens: pocket against the lens
+    lcd_pocket_local(gap3);
+    hook_local(gap3 + 3, LCD_Z + lcd_b[1] / 2);
+}
+module lcd_lens_mount_local() {                         // magnifier ring against the lens, tube, LCD pocket at the focus
+    tin = [lcd_a[0] + 4, lcd_a[1] + 4];
+    xr = gap3;                                          // ring back face
+    xl = xr + mag[1] / 2 + d_img3;                      // LCD panel (eye-side face)
+    difference() {
+        hull() {
+            translate([xr, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0] + 2 * w3 + 0.4, h = mag[1] + 2 * w3, $fn = 64);
+            translate([xl - 1, -tin[0] / 2 - w3, LCD_Z - tin[1] / 2 - w3]) cube([1, tin[0] + 2 * w3, tin[1] + 2 * w3]);
+        }
+        hull() {
+            translate([xr + mag[1] + w3, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0] - 3, h = 0.1, $fn = 64);
+            translate([xl - 1.1, -tin[0] / 2, LCD_Z - tin[1] / 2]) cube([1.3, tin[0], tin[1]]);
+        }
+        translate([xr + w3, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0] + 0.4, h = mag[1] + 0.2, $fn = 64);   // lens slot
+        translate([xr - 1, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0] - 3, h = w3 + 2, $fn = 64);            // eye hole
+        translate([xr + w3, -mag[0] / 2 - 2, LCD_Z + mag[0] / 2 - 1]) cube([mag[1] + 0.2, mag[0] + 4, 12]);         // lens drops in from the top
+    }
+    lcd_pocket_local(xl - 0.8);
+    hook_local(xr + mag[1] + 2 * w3, LCD_Z + mag[0] / 2 + w3);
+}
+module lcd_ghost_local(x0) {
+    color([0.1, 0.35, 0.2]) translate([x0 + 0.8 + 1.8, -lcd_b[0] / 2, LCD_Z - lcd_b[1] / 2]) cube([lcd_b[2] - 1.8, lcd_b[0], lcd_b[1]]);
+    color([0.05, 0.05, 0.08]) translate([x0 + 0.8, -15, LCD_Z - 18.75]) cube([1.8, 30, 37.5]);
+}
+if (DISPLAY == "lcd") echo(str("LCD: panel ", round(p3[0] + gap3 + 0.8), " mm in front of the pupil - too close to focus (blurred)"));
+if (DISPLAY == "lcd_lens") echo(str("LCD + lens: magnifier ", round(er3), " mm from the pupil, LCD ", round(er3 + d_img3),
+    " mm, image at ", V3 / 1000, " m (sharp), ", round(2 * atan(lcd_a[0] / 2 / d_img3)), " deg wide",
+    (2 * er3 * tan(atan(lcd_a[0] / 2 / d_img3)) + 6 > mag[0]) ? " - WARNING: magnifier too small, edges cut" : ""));
+
 // ---------------------------------------------------------------- add-ons (shown, not yet mounted)
 module mic(p, out = 1) {                      // INMP441 round board on a surface, facing out (+y side if out = 1)
     color([0.1, 0.45, 0.35]) translate(p) rotate([out * 90, 0, 0]) cylinder(d = 14, h = 3, $fn = 40);
@@ -133,11 +194,19 @@ module motor_cup(p, s) {                      // cup on the temple's head side, 
 
 if (PART == "toled_mount") rotate([0, -90, 0]) toled_mount_local();   // print: bezel face up, hook / box below - tree supports
 if (PART == "toled_lid") toled_lid();
+if (PART == "lcd_mount") rotate([0, -90, 0]) lcd_mount_local();
+if (PART == "lcd_lens_mount") rotate([0, -90, 0]) lcd_lens_mount_local();
 if (PART == "assembly") {
 color([0.80, 0.88, 0.95, 0.45]) safety_glasses();
 if (DISPLAY == "optical") translate([0, -ipd / 2, 0]) display_module();   // right eye: module + electronics pod (as glasses_assembled.scad)
 else {
-    at_lens() { color([0.85, 0.45, 0.12]) toled_mount_local(); toled_glass_local(); }
+    if (DISPLAY == "toled") at_lens() { color([0.85, 0.45, 0.12]) toled_mount_local(); toled_glass_local(); }
+    if (DISPLAY == "lcd") at_lens() { color([0.85, 0.45, 0.12]) lcd_mount_local(); lcd_ghost_local(gap3); }
+    if (DISPLAY == "lcd_lens") at_lens() {
+        color([0.85, 0.45, 0.12]) lcd_lens_mount_local();
+        lcd_ghost_local(gap3 + mag[1] / 2 + d_img3 - 0.8);
+        color([0.6, 0.8, 1.0, 0.5]) translate([gap3 + w3, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0], h = mag[1], $fn = 64);
+    }
     // electronics pod (board + battery + switch) on the right temple's outer face
     color([0.85, 0.45, 0.12]) translate([-86, -(g_edge[1] + g_temple[0]), g_temple[2] - 14]) mirror([0, 1, 0]) elec_pod();
 }

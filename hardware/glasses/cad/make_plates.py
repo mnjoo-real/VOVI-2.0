@@ -61,6 +61,8 @@ PARTS = {
     "toled_driver_lid": ("near_eye.scad", "driver_lid", {"DISPLAY": "toled"}, "none", False),
     "toled_mount_3m": ("glasses_3m.scad", "toled_mount", {"DISPLAY": "toled"}, "none", False),
     "toled_lid_3m": ("glasses_3m.scad", "toled_lid", {"DISPLAY": "toled"}, "none", False),
+    "lcd_mount_3m": ("glasses_3m.scad", "lcd_mount", {"DISPLAY": "lcd"}, "none", False),
+    "lcd_lens_mount_3m": ("glasses_3m.scad", "lcd_lens_mount", {"DISPLAY": "lcd_lens"}, "none", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
     "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
     "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
@@ -85,8 +87,9 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
                        "ESP32-CAM camera pod for the left temple (hearing glasses) - measure the parts first"),
     "H_near_eye": (["near_holder_toled", "toled_driver_box", "toled_driver_lid", "near_holder_lcd", "near_holder_lcd_lens"], 1,
                    "near-eye display versions (transparent OLED / LCD / LCD + lens) - eye side down, tree supports under the arm + clip"),
-    "I_toled_3m": (["toled_mount_3m", "toled_lid_3m"], 1,
-                   "transparent OLED on the 3M safety glasses (bezel + brow-guard hook + driver box, lid) - ESTIMATED glasses shape: print after measuring, tree supports"),
+    "I_near_eye_3m": (["toled_mount_3m", "toled_lid_3m", "lcd_mount_3m", "lcd_lens_mount_3m"], 1,
+                      "near-eye displays on the 3M safety glasses: transparent OLED (bezel + brow-guard hook + driver box, lid), "
+                      "LCD pocket, LCD + magnifier tube - ESTIMATED glasses shape: print the chosen one after measuring, tree supports"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
