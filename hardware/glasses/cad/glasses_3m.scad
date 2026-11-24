@@ -33,6 +33,7 @@ use <pods.scad>
 
 VARIANT = "deaf";
 DISPLAY = "optical";
+CAM = true;                     // hearing: show the ESP32-CAM pod (the 11/28 demo may run without it)
 PART = "assembly";
 HEAD = true;
 ipd = 61;
@@ -190,7 +191,7 @@ if (DISPLAY == "lcd_lens") echo(str("LCD + lens: magnifier ", round(er3), " mm f
 
 // ---------------------------------------------------------------- distance test rig (DISPLAY = "lcd_rail")
 RAIL_L = 130;                    // rail length ahead of the lens (130: panel up to ~13 cm from the eye; 250 for adults - floppier)
-LCD_D  = 100;                    // preview: panel distance from the eye
+LCD_D  = 120;                    // preview: panel distance from the eye (11/28 demo: 120, focused by the wearer)
 MAG    = false;                  // preview: also the magnifier carriage
 MAG_D  = 30;                     // preview: magnifier centre distance from the eye (closest the carriage gets: ~29)
 rail   = [8, 4];                 // rail width (y), thickness (z)
@@ -292,7 +293,7 @@ if (VARIANT == "deaf") {
     mic([g_ear_x + 4, -ty, g_temple[2]], -1);             // 4 right back: ear bend
     for (s = [-1, 1]) motor_cup([-75, s * g_edge[1], g_temple[2]], s);   // motors in front of the ears
 }
-if (VARIANT == "hearing") {                               // ESP32-CAM pod on the left side shield, lens forward + 10 deg down
+if (VARIANT == "hearing" && CAM) {                        // ESP32-CAM pod on the left side shield, lens forward + 10 deg down
     translate([g_edge[0] - 1 - cam_pod_len(), g_edge[1] - cam_pod_temple_y() + g_t, 6]) {
         color([0.85, 0.45, 0.12]) pod();
         color([0.95, 0.62, 0.30]) lid_placed();

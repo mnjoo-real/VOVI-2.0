@@ -49,10 +49,21 @@
 배터리: XIAO 뒷면 BAT+/BAT- 패드에 3.7 V LiPo (충전은 USB-C로). **USB-C에 가까운 패드가 BAT−** (Seeed 위키).
 배터리로 켜면 5V 핀은 0 V — 디스플레이 VCC는 반드시 **3V3** (최대 700 mA, 디스플레이 2개 충분).
 
+### 2026-11-24: 두 안경 모두 ESP32-S3 Super Mini — `#define BOARD 1` + `#define ROLE 0` (농인용) / `1` (청인용)
+| Super Mini GPIO | 농인용 (ROLE 0) | 청인용 (ROLE 1) |
+|---|---|---|
+| 1 / 2 / 4 / 5 / 6 / 7 | LCD CS / BLK / SCL / SDA / DC / RES | 같음 |
+| 8 / 9 | 진동 모터 오른쪽 / 왼쪽 (NPN 베이스, 1 kΩ) | – |
+| 10 / 11 | 마이크 SCK / WS (4개 공통) | – |
+| 12 / 13 | 마이크 SD 오른쪽 쌍 / 왼쪽 쌍 | – |
+| B+ / B− (뒷면) | 배터리 (스위치 뒤) | 같음 |
+그림: `../drawings/wiring_deaf.png` (농인용), `../drawings/wiring_hearing.png` (청인용). XIAO 배선은 `wiring_deaf_xiao.png` (`BOARD 0`).
+마이크를 아직 안 달았으면 `MICS 0` (화면·모터는 그대로 동작).
+
 ### 청인용 (2026-11-24): 화면 = ESP32-S3 Super Mini, 카메라 = ESP32-CAM — 그림 `../drawings/wiring_hearing.png`
 | 보드 | 스케치 | Arduino 설정 |
 |---|---|---|
-| ESP32-S3 Super Mini (화면) | `vovi_glasses_display` 에서 **`#define BOARD 1`** | 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash Size "4MB", USB CDC On Boot "Enabled" |
+| ESP32-S3 Super Mini (화면) | `vovi_glasses_display` 에서 **`#define BOARD 1`, `#define ROLE 1`** | 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash Size "4MB", USB CDC On Boot "Enabled" |
 | ESP32-CAM AI-Thinker (카메라) | **`vovi_esp32cam`** (새로, `secrets.h` 따로) | 보드 "AI Thinker ESP32-CAM" · 업로드는 ESP32-CAM-MB |
 
 | LCD 핀 | Super Mini GPIO |
@@ -97,4 +108,4 @@
 - 그림이 거꾸로/좌우 반대로 나오면 `CAM_VFLIP` / `CAM_HMIRROR`를 1로 (또는 노트북에서 `--hearing-cam-rotate 180`).
 - Wi-Fi가 약하면 `CAM_SIZE FRAMESIZE_QVGA` (320×240: 인식 정확도 약 2 %p 감소).
 - mDNS 이름: 농인용 `vovi-glasses.local`, 청인용 `vovi-hearing.local`.
-- 컴파일 확인 (2026-11-19, ESP32 Arduino core 3.3.11, GFX Library for Arduino 1.6.7, JPEGDEC 1.8.4, XIAO_ESP32S3 + OPI PSRAM): 농인용 양쪽 눈 978 KB (29 %), 청인용 1,039 KB (31 %). 2026-11-24 농인용 기본값 (한쪽 눈 + 모터 2 + 마이크 4): 1,004 KB (30 %). **실기 테스트는 부품 도착 후.**
+- 컴파일 확인 (2026-11-19, ESP32 Arduino core 3.3.11, GFX Library for Arduino 1.6.7, JPEGDEC 1.8.4, XIAO_ESP32S3 + OPI PSRAM): 농인용 양쪽 눈 978 KB (29 %), 청인용 1,039 KB (31 %). 2026-11-24 농인용 기본값 (한쪽 눈 + 모터 2 + 마이크 4): XIAO 1,004 KB (30 %) · Super Mini ROLE 0 1,021 KB (77 %) · Super Mini ROLE 1 997 KB (76 %). **실기 테스트는 부품 도착 후.**

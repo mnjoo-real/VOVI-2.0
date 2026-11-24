@@ -134,8 +134,16 @@ class App:
             from .glasses_link import PORT, GlassesLink
             host, _, port = args.hearing_glasses.partition(":")
             self.hlink = GlassesLink(host, int(port or PORT))
-            chost, _, cport = (args.hearing_cam or host).partition(":")
-            self.hcam = GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate)
+            if args.hearing_cam and args.hearing_cam.split(":")[0] == "local":
+                # no camera on the hearing glasses yet: a laptop camera stands in (local = this webcam,
+                # shared with the deaf side; local:N = camera N) - the display is still the real glasses
+                from .glasses_cam import LocalCamera
+                _, _, li = args.hearing_cam.partition(":")
+                idx = int(li) if li else -1
+                self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, None)
+            else:
+                chost, _, cport = (args.hearing_cam or host).partition(":")
+                self.hcam = GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate)
             args.recog = True
         elif args.hearing_local is not None:            # no second board: hearing side on the laptop
             from .glasses_cam import LocalCamera, LocalDisplay, SenseCamera
@@ -1135,7 +1143,8 @@ def main():
                          "together with --glasses-host (the deaf user's glasses). Test: "
                          "python -m vovi_hud.glasses_cam --emulate + python -m vovi_hud.glasses_link --emulate --port 3335")
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
-                    help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334)")
+                    help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334); "
+                         "'local' = this laptop's webcam (or local:N) while the hearing glasses have no camera")
     ap.add_argument("--hearing-cam-rotate", type=int, default=0, choices=[0, 90, 180, 270])
     ap.add_argument("--sense-sim", action="store_true",
                     help="with --hearing-local: process the webcam like the XIAO ESP32S3 Sense camera "

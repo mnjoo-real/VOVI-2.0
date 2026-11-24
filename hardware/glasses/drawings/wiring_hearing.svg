@@ -30,7 +30,7 @@
 <text x="476" y="204">3V3 → LCD VCC</text>
 <text x="476" y="294">배터리 (스위치 뒤) — 아래 ①</text>
 </g>
-<text x="250" y="360" font-size="11" fill="#5F5E5A">펌웨어: vovi_glasses_display, BOARD 1 · 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash 4MB · mDNS vovi-hearing.local</text>
+<text x="250" y="360" font-size="11" fill="#5F5E5A">펌웨어: vovi_glasses_display, BOARD 1 · ROLE 1 · 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash 4MB · mDNS vovi-hearing.local</text>
 
 <!-- LCD -->
 <rect x="700" y="90" width="230" height="250" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
@@ -74,7 +74,7 @@
 
 <!-- camera -->
 <rect x="480" y="390" width="460" height="300" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="494" y="414" font-size="14" font-weight="500" fill="#2C2C2A">② ESP32-CAM (왼쪽 다리 카메라 포드)</text>
+<text x="494" y="414" font-size="14" font-weight="500" fill="#2C2C2A">② ESP32-CAM (왼쪽 카메라 포드) — 카메라 미정</text>
 <rect x="520" y="440" width="150" height="120" rx="6" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
 <text x="595" y="462" text-anchor="middle" font-size="13" font-weight="500" fill="#3C3489">ESP32-CAM</text>
 <text x="595" y="480" text-anchor="middle" font-size="11" fill="#534AB7">AI-Thinker, OV2640</text>
@@ -88,5 +88,5 @@
 <text x="494" y="620" font-size="11" fill="#5F5E5A">업로드: ESP32-CAM-MB 또는 5가닥 (5V · GND · U0T · U0R · IO0)</text>
 <text x="494" y="638" font-size="11" fill="#5F5E5A">펌웨어: vovi_esp32cam · 보드 "AI Thinker ESP32-CAM"</text>
 <text x="494" y="656" font-size="11" fill="#5F5E5A">mDNS vovi-hearing-cam.local, 포트 3334 (노트북: --hearing-cam)</text>
-<text x="494" y="674" font-size="11" fill="#5F5E5A">밝은 흰색 LED(GPIO4)는 펌웨어가 꺼 둠</text>
+<text x="494" y="674" font-size="11" fill="#5F5E5A">카메라가 없을 때: 노트북 웹캠으로 대신 (--hearing-cam local)</text>
 </svg>
