@@ -152,11 +152,16 @@ class AudioPipeline(threading.Thread):
         return {"words": spans, "level": self._level(audio)}
 
     FILLERS = {"the", "a", "an", "uh", "um", "oh", "and", "so", "yeah", "hmm", "mm", "음", "어", "아", "그"}
+    # Korean hesitation syllables; a word made only of these ('음음', '어어', '으음') is a filler.
+    # '응' is here because SenseVoice writes a hummed '음' as '응' - a spoken '응' (yes) alone is
+    # dropped too (it has no sign; in a sentence such as '응 알았어' it is kept).
+    FILLER_SYLLABLES = set("음어아그응으흠엄")
 
     def _filler_only(self, text: str) -> bool:
-        """'The.' / 'Um.' from a cough or a breath: nothing to caption or sign."""
-        words = [w for w in re.split(r"[\s,.!?]+", text.lower()) if w]
-        return bool(words) and all(w in self.FILLERS for w in words)
+        """'The.' / 'Um.' from a cough or a breath, or no word at all ('.', '?', an emoji: SenseVoice
+        on background noise): nothing to caption or sign."""
+        words = re.findall(r"\w+", text.lower())
+        return all(w in self.FILLERS or set(w) <= self.FILLER_SYLLABLES for w in words)   # True when no word
 
     def _echoes_prompt(self, text: str) -> bool:
         """Whisper sometimes 'hears' the bias prompt itself in noise or a short sound

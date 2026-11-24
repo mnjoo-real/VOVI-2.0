@@ -20,6 +20,8 @@ Keys
     n         (MIRROR) calibrate your neutral face: relax and look at the camera for ~1 s
     g         sentence-level grammatical NMM on/off (question, negation, ...)
     o         mouthing on/off
+    e         avatar colours: white -> neon line -> neon outline (for see-through displays, --neon)
+    a         (--display glasses) avatar only, centred and full-screen <-> full HUD layout (--avatar-only)
     v         save the current sign panel as SVG (results/svg/)
     x         clear sign queue
 """
@@ -45,7 +47,7 @@ from .sign.dictionary import SignDictionary
 from .sign.player import SignPlayer
 from .sign import intensity
 from .sign import nonmanual as nm
-from .sign.svgrender import PRESETS, SvgRenderer, cycle
+from .sign.svgrender import NEON_MODES, PRESETS, SvgRenderer, cycle
 from .vision import FaceTracker, HolisticTracker
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +117,8 @@ class App:
         self._head_t = 0.0
         self.glasses_img = None                  # last S x S frame for the glasses (flipped as sent)
         self.glasses_renderer = SvgRenderer(PANEL_W, PANEL_H, bare=True)   # own motion state
+        self.set_neon("" if args.neon == "off" else args.neon)
+        self.avatar_only = args.avatar_only      # glasses view: only the avatar, on the laptop window too
         from .glasses_eyes import EyeCalib
         self.eye_cal = EyeCalib(args.glasses_res, args.ipd, flip_right=args.flip)
         self.calib_mode = args.glasses_calib
@@ -358,6 +362,12 @@ class App:
                 td.blend(frame, box, 24, H - box.shape[0] - 24)
 
     # ------------------------------------------------- transparent display
+    def set_neon(self, mode: str):
+        """Avatar colours (svgrender NEON_MODES): white line art, neon lines, or neon tubes."""
+        self.neon = mode
+        self.renderer.neon = self.glasses_renderer.neon = mode
+        print(f"[avatar] neon: {mode or 'off'}")
+
     def speaker_side(self, frame_w: int) -> int:
         """-1 left / 0 centre / +1 right / None, from the talking face's position in the
         camera image (back camera facing the others: use --no-mirror)."""
@@ -450,7 +460,40 @@ class App:
         return out
 
     # ------------------------------------------------------- glasses
-    def render_glasses(self, S: int, frame_w: int | None = None, H: int | None = None) -> np.ndarray:
+    # avatar region of the 360 x 400 sign panel used for the avatar-only LCD frame: fixed (not
+    # fitted per frame, which would make the figure jump), head + raised hands + chest
+    LCD_CROP = (20, 55, 340, 385)                       # x0, y0, x1, y1
+
+    def glasses_avatar(self):
+        """One player tick + one draw of the glasses avatar: (panel image, token). Shared by the
+        laptop layout and the LCD frame so the sign plays at normal speed."""
+        kp_frame, token, _ = self.player.tick()
+        img, _ = self.glasses_renderer.draw(kp_frame, self.style)
+        return img, token
+
+    def render_lcd_avatar(self, S: int, av=None, H: int | None = None) -> np.ndarray:
+        """The glasses LCD frame: only the sign avatar, centred and as large as the screen allows
+        (no arrows / name / caption). A word without a sign is shown as a centred text card."""
+        H = H or S
+        img, token = av or self.glasses_avatar()
+        x0, y0, x1, y1 = self.LCD_CROP
+        img = img[y0:y1, x0:x1]
+        sc = min(S / img.shape[1], H / img.shape[0])
+        if self.neon != "outline" and sc < 0.5:           # keep lines >= ~3 px on a 128 px screen
+            img = cv2.dilate(img, np.ones((3, 3), np.uint8))
+        av_img = cv2.resize(img, (max(1, int(img.shape[1] * sc)), max(1, int(img.shape[0] * sc))),
+                            interpolation=cv2.INTER_AREA)
+        out = np.zeros((H, S, 3), np.uint8)
+        ox, oy = (S - av_img.shape[1]) // 2, (H - av_img.shape[0]) // 2
+        out[oy:oy + av_img.shape[0], ox:ox + av_img.shape[1]] = av_img
+        if token is not None and token.clip is None:      # no sign: the word as a card
+            k = min(S, H) / 128
+            card = td.text_box(token.label, int(round(18 * k)), S - 4, bg=(60, 60, 60, 255), pad=2, radius=3,
+                               max_lines=2)
+            td.blend(out, card, (S - card.shape[1]) // 2, (H - card.shape[0]) // 2)
+        return out
+
+    def render_glasses(self, S: int, frame_w: int | None = None, H: int | None = None, av=None) -> np.ndarray:
         """The front view of hardware/hud/HUD Design.jpg as seen through the glasses display
         (one small OLED behind a beam splitter, black = see-through): S x S pixels, laid out
         like the design - speaker-direction arrows in the top corners, the speaker's name on
@@ -492,10 +535,10 @@ class App:
                              fg=(255, 200, 120, 255), bg=clear, pad=1, max_lines=1)
             td.blend(out, mb, (S - mb.shape[1]) // 2, 1)
         # sign avatar (right half of the middle band)
-        kp_frame, token, _ = self.player.tick()
-        img, _ = self.glasses_renderer.draw(kp_frame, self.style)
+        img, token = av or self.glasses_avatar()
         img = img[30:PANEL_H - 10]                                   # drop empty margins above the head
-        img = cv2.dilate(img, np.ones((3, 3), np.uint8), iterations=max(0, int(round(3 / k)) - 1))  # keep lines visible
+        if self.neon != "outline":   # thicken lines for the small screen (would fill the outline tubes' core)
+            img = cv2.dilate(img, np.ones((3, 3), np.uint8), iterations=max(0, int(round(3 / k)) - 1))
         mh = max(8, cap_top - top - 2)
         aw = int(S * 0.55)
         sc = min(aw / img.shape[1], mh / img.shape[0])
@@ -513,8 +556,9 @@ class App:
             cv2.rectangle(out, (1, y), (2 + box.shape[1], y + box.shape[0]), (200, 200, 200), 1)
         return out
 
-    def eye_views(self, frame_w: int) -> dict:
-        """What each eye should see (view space, before per-eye alignment and optical flip)."""
+    def eye_views(self, frame_w: int, lcd: bool = False, av=None) -> dict:
+        """What each eye should see (view space, before per-eye alignment and optical flip).
+        lcd: the avatar-only frame for the glasses LCD instead of the full HUD layout."""
         from .glasses_eyes import pattern
         S = self.args.glasses_res
         eyes = ["left", "right"] if self.args.glasses_eyes == 2 else [self.args.glasses_eye]
@@ -524,7 +568,7 @@ class App:
         if self.args.glasses_eyes == 2:                       # leave room for the inward shift
             m = int(np.ceil(self.eye_cal.converge_px() + max(abs(self.eye_cal.eyes[e]["dx"]) for e in eyes)))
             m = min(m, S // 4)
-        g = self.render_glasses(S - 2 * m, frame_w)
+        g = self.render_lcd_avatar(S - 2 * m, av) if lcd else self.render_glasses(S - 2 * m, frame_w, av=av)
         if m:
             g = cv2.copyMakeBorder(g, m, m, m, m, cv2.BORDER_CONSTANT, value=(0, 0, 0))
         return {e: g for e in eyes}
@@ -532,11 +576,16 @@ class App:
     def update_glasses(self, frame_w: int) -> dict:
         """Draw, align per eye (convergence + calibration), flip for the optics and send."""
         two = self.args.glasses_eyes == 2
-        views = self.eye_views(frame_w)
+        av = None if self.calib_mode else self.glasses_avatar()
+        views = self.eye_views(frame_w, lcd=self.avatar_only, av=av)   # laptop: full HUD unless --avatar-only
         out = {e: self.eye_cal.apply(v, e, two) for e, v in views.items()}
         self.glasses_img = out
         if self.link is not None:
-            self.link.send((out["left"], out["right"]) if two else next(iter(out.values())))
+            sent = out
+            if self.args.lcd_layout == "avatar" and not self.avatar_only and not self.calib_mode:   # LCD: avatar alone
+                sent = {e: self.eye_cal.apply(v, e, two) for e, v in self.eye_views(frame_w, lcd=True, av=av).items()}
+            self.lcd_img = sent
+            self.link.send((sent["left"], sent["right"]) if two else next(iter(sent.values())))
         return out
 
     def render_hearing(self, S: int, H: int | None = None) -> np.ndarray:
@@ -985,6 +1034,11 @@ class App:
             self.player.mouthing_on = not self.player.mouthing_on
         elif k == ord("x"):
             self.player.clear()
+        elif k == ord("a"):                              # glasses view: avatar only <-> full layout
+            self.avatar_only = not self.avatar_only
+            print(f"[avatar] avatar only: {'on' if self.avatar_only else 'off'}")
+        elif k == ord("e"):                              # white -> neon line -> neon outline
+            self.set_neon(NEON_MODES[(NEON_MODES.index(self.neon) + 1) % len(NEON_MODES)])
         elif k == ord("w"):                              # camera HUD -> transparent -> passthrough
             order = ["camera", "transparent", "passthrough", "glasses"]
             self.display = order[(order.index(self.display) + 1) % len(order)]
@@ -1103,6 +1157,17 @@ def main():
                     help="transparent: black background, no camera image, layout of hardware/hud/HUD Design.jpg "
                          "(transparent OLED / beam-splitter HUD). passthrough: the screen looks transparent - "
                          "the back camera (--camera) cropped to the screen's angle, HUD on top. Key w switches")
+    ap.add_argument("--neon", default="off", choices=["off", "line", "outline"],
+                    help="avatar in fluorescent colours for a see-through display (black = clear): "
+                         "line = neon lines + glow, outline = head/body/arms as neon tubes with a clear core "
+                         "(face and hands stay solid lines). Key e cycles it.")
+    ap.add_argument("--avatar-only", action="store_true",
+                    help="--display glasses: show only the sign avatar, centred and filling the frame, on the "
+                         "laptop window as well as the LCD (no arrows / speaker / caption). Key a toggles it.")
+    ap.add_argument("--lcd-layout", default="avatar", choices=["avatar", "full"],
+                    help="what the glasses LCD (--glasses-host) shows: avatar = only the sign avatar, centred "
+                         "and large; full = the same HUD layout as the laptop window. The laptop window always "
+                         "shows the full layout.")
     ap.add_argument("--glasses-res", type=int, default=128, choices=[128, 240],
                     help="glasses display: 128 (1.5-inch RGB OLED) or 240 (240x240 LCD); --display glasses previews it")
     ap.add_argument("--glasses-eyes", type=int, default=1, choices=[1, 2],

@@ -9,6 +9,17 @@ motion. The face is a *semantic* face: each non-manual channel moves one drawn
 part, and parts that only matter when active (nose wrinkle, tongue, cheek marks,
 lower eyelid) appear only then.
 
+Neon mode (SvgRenderer.neon, for a see-through display where black = clear and the
+real world is behind the lines): the avatar is drawn in fluorescent colours - face/body
+neon green, hands neon cyan, motion/palm magenta - on pure black.
+  "line"    : the usual lines, recoloured, plus a soft glow
+  "outline" : the large strokes (head, shoulders, torso, arms) are traced as neon tubes -
+              two edge lines with a black (see-through) core - so the figure covers less of
+              the world behind it; the small parts that carry the sign (face features,
+              hands) stay solid neon lines, because a traced brow or finger turns into
+              a double-line blob
+  ""        : off (white line art)
+
 Style controls per channel (RQ1) and global exaggeration (nmm_gain); complexity
 is reported as the number of SVG primitives and the ink ratio (RQ3).
 """
@@ -59,6 +70,11 @@ PRESETS: dict[str, Style] = {
 
 BG, CARD, EDGE = "#1e1e1e", "#262626", "#484848"
 INK, ACCENT = "#f5f5f5", "#4a90e2"
+# neon palette (see-through display): green is where the eye is most sensitive, so it carries
+# the face and body; hands - the main carrier of the sign - get a different hue (cyan) so they
+# separate from the face when they pass in front of it; motion cues and the palm are magenta.
+NEON = {"ink": "#39ff14", "hand": "#00f0ff", "accent": "#ff2bd6"}
+NEON_MODES = ("", "line", "outline")
 HEAD_SCALE = 1.45
 # puffed cheeks (head frame, unit = head radius, y down): the face widens from eye level down
 # to the chin. Starting at the eyes lets the side bend out gently (starting below the nose left
@@ -99,6 +115,8 @@ class SvgRenderer:
         self.W, self.H = width, height
         # bare: pure black background, no card / border - for a transparent display (black = see-through)
         self.bare = bare
+        self.neon = ""                          # "" | "line" | "outline" (see module doc)
+        self.glow = True                        # neon: soft halo around the lines
         self.mirror = mirror
         self.scale = width * 0.34
         self.origin = np.array([width / 2, height * 0.56])
@@ -111,11 +129,29 @@ class SvgRenderer:
         self.last_head = (0.0, 0.0, 0.0)
         self._n = 0
         self._el: list[str] = []
+        self._tube: list[tuple[str, str]] = []  # neon outline: (outer, core) strokes, drawn first
+
+    @property
+    def black(self) -> bool:
+        """Pure black background (transparent display, or any neon mode)."""
+        return self.bare or bool(self.neon)
 
     @property
     def card(self) -> str:
         """Fill colour used to mask lines (mouth inside, hand halo): the panel background."""
-        return "#000000" if self.bare else CARD
+        return "#000000" if self.black else CARD
+
+    @property
+    def ink(self) -> str:
+        return NEON["ink"] if self.neon else INK
+
+    @property
+    def hand_ink(self) -> str:
+        return NEON["hand"] if self.neon else INK
+
+    @property
+    def accent(self) -> str:
+        return NEON["accent"] if self.neon else ACCENT
 
     def reset_motion(self):
         for k in self._trail:
@@ -134,20 +170,41 @@ class SvgRenderer:
         self._el.append(s)
         self._n += 1
 
-    def _path(self, d: str, color=INK, w=None, fill="none", dash=None):
+    def _tube_or(self, el: str, color: str, w: float, tube: bool) -> str | None:
+        """Neon outline: queue a big stroke as a tube (wide neon stroke + narrower black core).
+        All tube outers are drawn before all cores, so tubes meeting at the shoulders merge
+        into one outline instead of crossing. Returns el unchanged when not a tube."""
+        if not (tube and self.neon == "outline"):
+            return el
+        sw = f'stroke-width="{_f(w)}"'
+        outer = el.replace(sw, f'stroke-width="{_f(w * 2.1)}"')
+        core = el.replace(sw, f'stroke-width="{_f(w * 0.85)}"').replace(f'stroke="{color}"', 'stroke="#000000"')
+        self._tube.append((outer, core))
+        self._n += 2
+        return None
+
+    def _path(self, d: str, color=None, w=None, fill="none", dash=None, tube=False):
+        color = color or self.ink
         extra = f' stroke-dasharray="{dash}"' if dash else ""
-        self._add(f'<path d="{d}" fill="{fill}" stroke="{color}" stroke-width="{_f(w or self.sw)}" '
-                  f'stroke-linecap="round" stroke-linejoin="round"{extra}/>')
+        el = (f'<path d="{d}" fill="{fill}" stroke="{color}" stroke-width="{_f(w or self.sw)}" '
+              f'stroke-linecap="round" stroke-linejoin="round"{extra}/>')
+        if self._tube_or(el, color, w or self.sw, tube):
+            self._add(el)
 
-    def _poly(self, pts, color=INK, w=None, closed=False, fill="none"):
+    def _poly(self, pts, color=None, w=None, closed=False, fill="none", tube=False):
+        color = color or self.ink
         tag = "polygon" if closed else "polyline"
-        self._add(f'<{tag} points="{_pts(pts)}" fill="{fill}" stroke="{color}" stroke-width="{_f(w or self.sw)}" '
-                  f'stroke-linecap="round" stroke-linejoin="round"/>')
+        el = (f'<{tag} points="{_pts(pts)}" fill="{fill}" stroke="{color}" stroke-width="{_f(w or self.sw)}" '
+              f'stroke-linecap="round" stroke-linejoin="round"/>')
+        if self._tube_or(el, color, w or self.sw, tube):
+            self._add(el)
 
-    def _dot(self, c, r, color=ACCENT):
+    def _dot(self, c, r, color=None):
+        color = color or self.accent
         self._add(f'<circle cx="{_f(c[0])}" cy="{_f(c[1])}" r="{_f(r)}" fill="{color}"/>')
 
-    def _circle(self, c, r, color=INK, w=None, fill="none"):
+    def _circle(self, c, r, color=None, w=None, fill="none"):
+        color = color or self.ink
         self._add(f'<circle cx="{_f(c[0])}" cy="{_f(c[1])}" r="{_f(r)}" fill="{fill}" stroke="{color}" '
                   f'stroke-width="{_f(w or self.sw)}"/>')
 
@@ -158,13 +215,13 @@ class SvgRenderer:
         P = self._px(pose)
         ls, rs = P[kp.L_SH], P[kp.R_SH]
         c = (ls + rs) / 2 + np.array([0, -0.20 * self.scale])
-        self._path(f"M{_f(rs[0])},{_f(rs[1])} Q{_f(c[0])},{_f(c[1])} {_f(ls[0])},{_f(ls[1])}")
+        self._path(f"M{_f(rs[0])},{_f(rs[1])} Q{_f(c[0])},{_f(c[1])} {_f(ls[0])},{_f(ls[1])}", tube=True)
         if st.body >= 2:
             dn = 0.95 * self.scale
             for s in (ls, rs):
-                self._path(f"M{_f(s[0])},{_f(s[1])} L{_f(s[0])},{_f(s[1] + dn)}")
+                self._path(f"M{_f(s[0])},{_f(s[1])} L{_f(s[0])},{_f(s[1] + dn)}", tube=True)
         for sh, el, wr in ((kp.L_SH, kp.L_EL, kp.L_WR), (kp.R_SH, kp.R_EL, kp.R_WR)):
-            self._poly(P[[sh, el, wr]])
+            self._poly(P[[sh, el, wr]], tube=True)
         for j in (kp.L_SH, kp.R_SH):
             self._dot(P[j], self.sw * 0.95)
 
@@ -206,7 +263,7 @@ class SvgRenderer:
             p0, p1, p2, p3 = P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n]
             b1, b2 = p1 + (p2 - p0) / 6, p2 - (p3 - p1) / 6
             d.append(f"C{_f(b1[0])},{_f(b1[1])} {_f(b2[0])},{_f(b2[1])} {_f(p2[0])},{_f(p2[1])}")
-        self._path(" ".join(d) + " Z")
+        self._path(" ".join(d) + " Z", tube=True)
 
     def _face(self, frame, st):
         pose = frame["pose"]
@@ -219,11 +276,11 @@ class SvgRenderer:
             for s in (-1, 1):
                 a, m, b = c + r * np.array([s * 1.22, -0.45]), c + r * np.array([s * 1.42, 0.0]), c + r * np.array([s * 1.22, 0.45])
                 self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}",
-                           color=ACCENT, w=self.sw * 0.6, dash="6 6")
+                           color=self.accent, w=self.sw * 0.6, dash="6 6")
         elif cue == "nod":            # dashed arc over the head: nod
             a, m, b = c + r * np.array([-0.5, -1.22]), c + r * np.array([0.0, -1.45]), c + r * np.array([0.5, -1.22])
             self._path(f"M{_f(a[0])},{_f(a[1])} Q{_f(m[0])},{_f(m[1])} {_f(b[0])},{_f(b[1])}",
-                       color=ACCENT, w=self.sw * 0.6, dash="6 6")
+                       color=self.accent, w=self.sw * 0.6, dash="6 6")
         if st.face <= 0:
             return
         ch, (yaw, pitch, roll) = self._channels(frame)
@@ -237,11 +294,13 @@ class SvgRenderer:
                           math.sin(np.clip(pitch * g, -1.0, 1.0)) * 0.35])
         P = lambda x, y: c + r * (R @ (np.array([x, y]) + shift))
         w2 = self.sw * 0.8
+        aperture = eye_aperture(ch, g)
+        brows = brow_pose(ch, g)
 
         for side, sx in (("Left", 1.0), ("Right", -1.0)):
             sx *= mx                                         # signer's left = viewer's right
             # ---- eyes: aperture + gaze
-            o = np.clip(1 - 0.95 * v(f"eyeBlink{side}") - 0.45 * v(f"eyeSquint{side}") + 0.6 * v(f"eyeWide{side}"), 0, 1.6)
+            o = aperture[side]
             ex, ey, ew = 0.36 * sx, -0.02, 0.19
             h = 0.11 * o
             if h < 0.03:                                     # closed: flat lid
@@ -255,14 +314,12 @@ class SvgRenderer:
                 if o > 1.2:                                  # wide eyes: lower lid appears
                     l1, m2, l2 = P(ex - ew, ey + 0.04), P(ex, ey + 0.16), P(ex + ew, ey + 0.04)
                     self._path(f"M{_f(l1[0])},{_f(l1[1])} Q{_f(m2[0])},{_f(m2[1])} {_f(l2[0])},{_f(l2[1])}", w=w2)
-                if o > 0.35:
-                    gx = (v(f"eyeLookOut{side}") - v(f"eyeLookIn{side}")) * sx
-                    gy = v(f"eyeLookDown{side}") - v(f"eyeLookUp{side}")
-                    self._dot(P(ex + 0.13 * gx, ey + 0.01 + 0.07 * gy), max(3.0, 0.075 * r), INK)
-            # ---- brows: inner/outer ends move separately
-            outer_up = 0.30 * v(f"browOuterUp{side}") - 0.05 * v(f"browDown{side}")
-            inner_up = 0.30 * v("browInnerUp") - 0.14 * v(f"browDown{side}")
-            pull = 0.06 * v(f"browDown{side}")
+                # an open eye always shows its pupil (it used to vanish below o 0.35 - read as a wink)
+                gx = (v(f"eyeLookOut{side}") - v(f"eyeLookIn{side}")) * sx
+                gy = v(f"eyeLookDown{side}") - v(f"eyeLookUp{side}")
+                self._dot(P(ex + 0.13 * gx, ey + 0.01 + 0.07 * gy), max(3.0, 0.075 * r), self.ink)
+            # ---- brows: inner/outer ends move separately (left and right together, see brow_pose)
+            outer_up, inner_up, pull = brows[side]
             ox, oy = 0.56 * sx, -0.32 - outer_up
             ix, iy = (0.16 - pull) * sx, -0.32 - inner_up
             mid = P((ox + ix) / 2, (oy + iy) / 2 - 0.06)
@@ -300,7 +357,7 @@ class SvgRenderer:
             o_r = 0.05 + 0.10 * funnel
             cc = P(cx, my)
             self._add(f'<ellipse cx="{_f(cc[0])}" cy="{_f(cc[1])}" rx="{_f(o_r * r * 0.9)}" ry="{_f((o_r + 0.04) * r)}" '
-                      f'fill="none" stroke="{INK}" stroke-width="{_f(w2)}"/>')
+                      f'fill="none" stroke="{self.ink}" stroke-width="{_f(w2)}"/>')
             mouth_bottom = my + o_r + 0.04
         elif opening > 0.05:                                  # open mouth: upper + lower lip
             mid_curve = 0.5 * (smile["Left"] + smile["Right"])
@@ -325,7 +382,7 @@ class SvgRenderer:
         if v("lipBite") > 0.4:                                # upper teeth over the lower lip
             tl, tr = P(cx - 0.16, my - 0.02), P(cx + 0.16, my + 0.09)
             self._add(f'<rect x="{_f(min(tl[0], tr[0]))}" y="{_f(min(tl[1], tr[1]))}" width="{_f(abs(tr[0] - tl[0]))}" '
-                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{self.card}" stroke="{INK}" stroke-width="{_f(w2 * 0.7)}"/>')
+                      f'height="{_f(abs(tr[1] - tl[1]))}" rx="3" fill="{self.card}" stroke="{self.ink}" stroke-width="{_f(w2 * 0.7)}"/>')
         if v("tongueOut") > 0.3:                              # tongue protrudes below the mouth
             L = 0.10 + 0.16 * v("tongueOut")
             a, b = P(cx - 0.09, mouth_bottom - 0.02), P(cx + 0.09, mouth_bottom - 0.02)
@@ -361,18 +418,18 @@ class SvgRenderer:
                 if np.dot(n, pts.mean(0) - self.origin) < 0:
                     n = -n
                 q = pts + n * 0.16 * self.scale
-                self._add(f'<polyline points="{_pts(q)}" fill="none" stroke="{ACCENT}" stroke-width="{_f(self.sw * 0.6)}" '
+                self._add(f'<polyline points="{_pts(q)}" fill="none" stroke="{self.accent}" stroke-width="{_f(self.sw * 0.6)}" '
                           f'stroke-linecap="round" stroke-dasharray="7 7"/>')
         if self._impact[side] > 0:
             k = self._impact[side]
             for ang in np.linspace(0, 2 * np.pi, 8, endpoint=False):
                 u = np.array([math.cos(ang), math.sin(ang)])
                 a, b = center + u * (24 + (5 - k) * 4), center + u * (34 + (5 - k) * 6)
-                self._path(f"M{_f(a[0])},{_f(a[1])} L{_f(b[0])},{_f(b[1])}", color=ACCENT, w=3)
+                self._path(f"M{_f(a[0])},{_f(a[1])} L{_f(b[0])},{_f(b[1])}", color=self.accent, w=3)
             self._impact[side] -= 1
         w = self.sw * 0.85 * s
         if st.hand == 1:
-            self._dot(center, self.sw * 1.4, INK)
+            self._dot(center, self.sw * 1.4, self.hand_ink)
             return self._dot(Hp[0], self.sw * 0.95)
         if st.hand == 2:
             lines = [Hp[[0, f[0], f[len(f) // 2], f[-1]]] for f in kp.FINGERS]
@@ -394,19 +451,19 @@ class SvgRenderer:
             facing = (cross > 0) ^ (side == "lh") ^ self.mirror
             if facing and area > 0.25:
                 # stroked with the same colour so it still shows under the finger lines
-                self._add(f'<polygon points="{_pts(Hp[kp.PALM])}" fill="{ACCENT}" stroke="{ACCENT}" '
+                self._add(f'<polygon points="{_pts(Hp[kp.PALM])}" fill="{self.accent}" stroke="{self.accent}" '
                           f'stroke-width="{_f(lw * 2.2)}" stroke-linejoin="round" opacity="0.75"/>')
         for ln in lines:
-            self._poly(ln, w=lw)
+            self._poly(ln, color=self.hand_ink, w=lw)
         if st.hand >= 3:
             for p in Hp[[4, 8, 12, 16, 20]]:
-                self._dot(p, 2.5 * s, INK)
+                self._dot(p, 2.5 * s, self.hand_ink)
         if st.hand > 0:
             self._dot(Hp[0], self.sw * 0.95)
 
     # ------------------------------------------------------------------ API
     def to_svg(self, frame: dict | None, st: Style) -> str:
-        self._el, self._n = [], 0
+        self._el, self._n, self._tube = [], 0, []
         self.last_channels = None
         if frame is not None and frame.get("pose") is not None:
             pose = frame["pose"]
@@ -416,7 +473,7 @@ class SvgRenderer:
                 if st.hand > 0:
                     self._hand(pose, frame.get(side), side, st)
         m = 10
-        if self.bare:
+        if self.black:
             head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" '
                     f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="#000000"/>')
         else:
@@ -424,7 +481,8 @@ class SvgRenderer:
                     f'viewBox="0 0 {self.W} {self.H}"><rect width="{self.W}" height="{self.H}" fill="{BG}"/>'
                     f'<rect x="{m}" y="{m}" width="{self.W - 2 * m}" height="{self.H - 2 * m}" rx="18" '
                     f'fill="{CARD}" stroke="{EDGE}" stroke-width="2"/>')
-        return head + "".join(self._el) + "</svg>"
+        tubes = "".join(o for o, _ in self._tube) + "".join(c for _, c in self._tube)
+        return head + tubes + "".join(self._el) + "</svg>"
 
     def draw(self, frame: dict | None, st: Style) -> tuple[np.ndarray, dict]:
         svg = self.to_svg(frame, st)
@@ -433,7 +491,9 @@ class SvgRenderer:
             raise RuntimeError("pip install resvg-py")
         png = resvg_py.svg_to_bytes(svg_string=svg)
         img = cv2.imdecode(np.frombuffer(bytes(png), np.uint8), cv2.IMREAD_COLOR)
-        card = np.zeros(3, np.int16) if self.bare else np.array([0x26, 0x26, 0x26], np.int16)
+        if self.neon and self.glow:
+            img = neon_glow(img, self.sw)
+        card = np.zeros(3, np.int16) if self.black else np.array([0x26, 0x26, 0x26], np.int16)
         inner = img[12:-12, 12:-12].astype(np.int16)
         ink = float((np.abs(inner - card).sum(2) > 30).mean())
         self.last_svg = svg
@@ -441,6 +501,58 @@ class SvgRenderer:
 
 
 SIDES_ = N.SIDES
+
+# Eye aperture. Face trackers (MediaPipe blendshapes, the source of the dictionary clips) read
+# the upper lid following a downward gaze as eyeBlink / eyeSquint: a signer looking down at
+# their hands gets blink ~0.4-0.7 on open eyes, slightly different per eye. Amplified by
+# nmm_gain, one eye then dropped below the "closed" threshold before the other and the avatar
+# appeared to wink (not a KSL marker). So: (1) the part explained by eyeLookDown is removed,
+# rescaled so a full blink still closes the eye; (2) both eyes share one aperture unless they
+# really differ (a deliberate one-eye closure).
+LOOKDOWN_LID = 0.8      # share of eyeLookDown that shows up as blink / squint
+WINK_DIFF = 0.6         # aperture difference above which the eyes are drawn separately
+
+
+def eye_aperture(ch: dict, gain: float) -> dict[str, float]:
+    """Drawn eye opening per side (0 closed .. 1 neutral .. 1.6 wide)."""
+    v = lambda k: float(np.clip(ch.get(k, 0.0) * gain, 0, 1))
+    o = {}
+    for s in N.SIDES:
+        d = LOOKDOWN_LID * float(np.clip(ch.get(f"eyeLookDown{s}", 0.0), 0, 0.95))
+        lid = lambda k: float(np.clip((v(k) - d) / (1 - d), 0, 1))
+        o[s] = float(np.clip(1 - 0.95 * lid(f"eyeBlink{s}") - 0.45 * lid(f"eyeSquint{s}")
+                             + 0.6 * v(f"eyeWide{s}"), 0, 1.6))
+    if abs(o["Left"] - o["Right"]) < WINK_DIFF:
+        m = 0.5 * (o["Left"] + o["Right"])
+        o = {s: m for s in o}
+    return o
+
+
+# Brows. Grammatical brow markers in KSL (raised: yes/no question, topic; lowered: wh-question,
+# negation) use both brows together; the left/right differences in the dictionary clips are
+# mostly tracking error (head turned, a hand over the face, slight face asymmetry), so both
+# brows share one pose unless one is clearly raised or lowered alone (affect, role shift).
+BROW_DIFF = 0.5         # channel difference (after gain) above which the brows move separately
+
+
+def brow_pose(ch: dict, gain: float) -> dict[str, tuple[float, float, float]]:
+    """(outer_up, inner_up, pull) per side, in head radii: how far each brow end rises and
+    how far the inner end slides toward the nose."""
+    v = lambda k: float(np.clip(ch.get(k, 0.0) * gain, 0, 1))
+    up = {s: v(f"browOuterUp{s}") for s in N.SIDES}
+    down = {s: v(f"browDown{s}") for s in N.SIDES}
+    if abs(up["Left"] - up["Right"]) < BROW_DIFF and abs(down["Left"] - down["Right"]) < BROW_DIFF:
+        up = {s: 0.5 * (up["Left"] + up["Right"]) for s in N.SIDES}
+        down = {s: 0.5 * (down["Left"] + down["Right"]) for s in N.SIDES}
+    inner = v("browInnerUp")
+    return {s: (0.30 * up[s] - 0.05 * down[s], 0.30 * inner - 0.14 * down[s], 0.06 * down[s]) for s in N.SIDES}
+
+
+def neon_glow(img: np.ndarray, sw: float, gain: float = 0.6) -> np.ndarray:
+    """Soft halo around bright lines (additive, saturating)."""
+    sig = max(1.5, sw * 0.7)
+    blur = cv2.GaussianBlur(img, (0, 0), sig).astype(np.float32)
+    return np.clip(img.astype(np.float32) + gain * blur, 0, 255).astype(np.uint8)
 
 
 def cycle(style: Style, field: str) -> Style:
