@@ -4,20 +4,24 @@
 //   along it, so the motor spacing can be changed for experiment E1 (3 / 5 / 7 cm, ticks every 10 mm
 //   on the temple's outer face). A 2.5 mm hole in its head-side plate lines up with the slot in the
 //   temple cover: the motor wires go straight into the temple's wire channel.
-// motor_cup: holds one coin ERM motor (1027: 10 x 2.7 mm), motor face 0.3 mm proud. Stuck on the clip's
+// motor_cup: holds one coin ERM motor (MEASURED 2026-11-24: 10.0 x 3.3 mm, wires leave the BOTTOM / tape side,
+//   2.0 mm tall where they exit), motor face 0.3 mm proud. A 3 x 2.2 mm groove across the pocket floor takes the
+//   wire exit (turn the motor so it sits in the groove) and a 2.5 mm hole in the middle passes the wires down
+//   through the foam into the clip's wire hole. Stuck on the clip's
 //   head-side plate with 1 mm FOAM tape (not VHB, not glue): the foam keeps the vibration in the cup
 //   instead of shaking the whole frame - otherwise the two motors' positions blur. The cup's height
-//   fills the gap between temple and skin: print 2 / 4 / 6 mm and keep the one that just touches.
+//   fills the gap between temple and skin: print 3 / 5 / 7 mm floors and keep the one that just touches.
 // Right front motor: the right temple runs over the display module there, so stick a cup (foam tape)
 //   on the module's head-side wall next to the temple of the head instead of using a clip.
 //
 // PART: "assembly" | "clip" | "cup"  (CUP_H = 2 | 4 | 6)          Parts are made print-ready (flat on z = 0).
 
 PART = "assembly";
-CUP_H = 4;
+CUP_H = 5;                        // floor under the motor: 3 / 5 / 7 (min 3: the wire groove is 2.2 deep)
 
 T_t = 5; T_h = 10;               // temple cross-section - keep equal to glasses_frame.scad
-motor = [10.0, 2.7];             // coin motor: diameter, thickness - MEASURE
+motor = [10.0, 3.3];             // coin motor: diameter, thickness without the tape - MEASURED 2026-11-24
+wire_exit = [3.0, 2.2];          // groove for the wires leaving the motor's bottom: width, depth (measured exit 2.0 tall)
 fit = 0.15;                      // per side: firm sliding fit on the temple (0.1 tighter / 0.25 looser)
 w = 1.2;                         // walls
 lip = [0.7, 1.0];                // snap lips on the temple's outer face: overlap, thickness
@@ -43,10 +47,13 @@ module clip() {                                                          // prin
     }
 }
 module cup(h = CUP_H) {                                                  // print: motor pocket up
+    if (h < wire_exit[1] + 0.8) echo("WARNING: cup floor thinner than the wire groove + 0.8 mm");
     difference() {
         cylinder(d = cup_d, h = h + motor[1] - 0.3);
         translate([0, 0, h]) cylinder(d = motor[0] + 0.4, h = motor[1]);            // motor pocket (motor 0.3 proud)
-        translate([0, -1, h]) cube([cup_d, 2, motor[1]]);                          // wire notch
+        translate([-(motor[0] + 0.4) / 2, -wire_exit[0] / 2, h - wire_exit[1]])       // wire groove across the floor
+            cube([motor[0] + 0.4, wire_exit[0], wire_exit[1] + 0.01]);
+        translate([0, 0, -1]) cylinder(d = 2.5, h = h + 1.01);                        // wires down to the clip
     }
 }
 

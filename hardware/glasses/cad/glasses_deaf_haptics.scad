@@ -12,7 +12,7 @@ use <haptic_parts.scad>
 
 SPACING = 50;                  // L-front -> L-back, mm along the temple
 FRONT_D = 30;                  // L-front clip: mm behind the temple screw (clips fit 30..103, see the frame's echo)
-CUP = 4;
+CUP = 5;
 
 ipd = 61;
 yT = -ipd / 2 + clip_y;
