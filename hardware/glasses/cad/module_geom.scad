@@ -3,8 +3,9 @@
 // Coordinates: the eye's pupil at the origin, x forward, y toward the nose, z up (right eye).
 
 // ---------------------------------------------------------------- parts you buy (MEASURE)
-board = [46, 46, 5];         // display board pocket: width (y), height (z), board + panel thickness (x).
-                             // LOOSE by default: any board up to 45 x 45 x 4.5 fits; fill the gap with foam tape
+board = [33, 44, 5];         // display board pocket: width (y), height (z), board + panel thickness (x) - MEASURE
+                             // v2 (compact): 1.69" panel 30.1 x 37.4 mm + PCB margin (estimate); measure the board
+                             // and use measured + 1 mm (v1 was a loose 46 x 46 for any board)
 board_back = 8;              // room behind the board for pins / cable
 lens_t = 5.5;                // lens slot: holds the lens EDGE (bought lens: 2 mm edge, tape shim);
                              // the 7 mm biconvex centre bulges into the open cavity / exit hole
@@ -21,7 +22,7 @@ clear = 0.35;                // printing clearance per side (loose)
 car_wall = 1.6;              // carriage side / top walls
 car_floor = 4.0;             // carriage floor (M2 thread)
 lip = 1.2;                   // carriage front lip (holds the board, window for the panel)
-slide = 15;                  // OLED focus travel, +-mm (focus moves ~1 m per mm, see optics.py)
+slide = 8;                   // OLED focus travel, +-mm (f 75: 1 mm moves the image 1.2 <-> 2.1 m, see optics.py)
 TEMPLE_MOUNT = "ziptie";     // "ziptie": 2 bridges with a tunnel, any temple (cable ties around it) | "clip": snap clips
 temple = [4.5, 7];           // clip mount only: glasses temple cross-section width (y), height (z) - MEASURE
 temple_y = undef;            // temple centre y (eye axis = 0); undef = over the housing's inner edge - MEASURE
