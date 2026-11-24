@@ -33,7 +33,7 @@ cam_lens = [7.0, 3.0];          // lens barrel: diameter, how far it sticks out 
 cam_hfov = 66;                  // horizontal field of view of the lens (66 normal, 120/160 wide) - MEASURE / from the seller
 pwr      = [16, 12, 4.5];       // 3.3 V LDO board (e.g. AP2112K / ME6211): length, height, thickness - MEASURE
 battery  = [36, 26, 6.5];       // YJ602535 + bulge (only with POD_BATTERY)
-temple   = [3, 6];              // frame temple cross-section: thickness (y), height (z) - glasses_frame.scad
+temple   = [5, 10];             // frame temple cross-section: thickness (y), height (z) - glasses_frame.scad (T_t, T_h)
 
 TILT = 10;                      // camera looks this many degrees down
 wall = 1.6; wall_tb = 1.2; wall_in = 2.6; clear = 0.4; lid_t = 1.2; $fn = 40;

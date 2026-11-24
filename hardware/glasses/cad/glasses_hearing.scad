@@ -17,18 +17,19 @@ HEAD = true;
 ipd = 61;
 brow_x = 20; tab = [10, 3, 8];                 // as in glasses_frame.scad
 yT = -ipd / 2 + clip_y;                        // right temple centre (left = -yT)
-zT = top_z + 4.5 + 3;
+zT = top_z + 4.5 + 3;                          // brow bar height (glasses_frame.scad)
+zTt = zT + 2; T_t = 5; T_in = 1.5;             // temple centre line, thickness, inner-face offset (glasses_frame.scad)
 cam_x = brow_x - tab[0] - 1;                   // pod front face: 1 mm behind the screw tab
 
 module cam_side() {                            // left temple: outward = +y, so the pod is used as is
-    translate([cam_x - cam_pod_len(), -yT + tab[1] / 2 - cam_pod_temple_y(), zT]) {
+    translate([cam_x - cam_pod_len(), -yT + (T_t - T_in) - cam_pod_temple_y(), zTt]) {
         color([0.85, 0.45, 0.12]) pod();
         if (VIEW == "cutaway") { contents(); fov(120); }
         else color([0.95, 0.62, 0.30]) translate([0, 0, 0]) lid_placed();
     }
 }
 
-color([0.20, 0.22, 0.25]) { front(); for (s = [-1, 1]) nose_arm(s); temple(); temple_left(); }
+color([0.20, 0.22, 0.25]) { front(); for (s = [-1, 1]) nose_arm(s); temple(); temple_left(false); }   // no mics on the hearing glasses
 translate([0, -ipd / 2, 0]) display_module();
 cam_side();
 if (HEAD) {
@@ -36,11 +37,11 @@ if (HEAD) {
     color([0.2, 0.2, 0.2]) for (s = [-1, 1]) translate([0, s * ipd / 2, 0]) sphere(d = 9, $fn = 24);
 }
 
-// check: does the camera see the frame's screw tab? (its outer, front, bottom corner seen from the lens)
+// check: does the camera see the frame (front end of the temple + screw tab)? (its outer, front, bottom corner seen from the lens)
 hfov = 66;                                     // = cam_hfov in cam_esp32.scad; try 80 / 90 / 120
 lc = cam_lens_c();
-lens_w = [cam_x - cam_pod_len() + lc[0], -yT + tab[1] / 2 - cam_pod_temple_y() + lc[1], zT + lc[2]];
-corner = [brow_x, -yT + tab[1] / 2, zT - tab[2] / 2];
+lens_w = [cam_x - cam_pod_len() + lc[0], -yT + (T_t - T_in) - cam_pod_temple_y() + lc[1], zTt + lc[2]];
+corner = [brow_x, -yT + T_t - T_in, zT - tab[2] / 2];   // front end of the temple / screw tab, outer bottom corner (the lowest, outermost frame point ahead of the lens)
 h_off = atan2(lens_w[1] - corner[1], corner[0] - lens_w[0]);               // sideways, off the axis
 v_off = atan2(corner[2] - lens_w[2], corner[0] - lens_w[0]) + 10;          // up, off the axis tilted 10 deg down
 vfov = 2 * atan(0.75 * tan(hfov / 2));                                      // 4:3 sensor
