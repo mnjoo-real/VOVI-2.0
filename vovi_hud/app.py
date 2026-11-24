@@ -182,7 +182,7 @@ class App:
         self._frame_w = args.width
         if args.haptics:
             from .haptics import Haptics
-            self.haptics = Haptics(args.haptics_motors)
+            self.haptics = Haptics(args.haptics_motors, args.haptics_gain)
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -1225,6 +1225,9 @@ def main():
     ap.add_argument("--haptics-motors", type=int, choices=(2, 4), default=2,
                     help="2 = one motor per temple, left/right strength ratio + double tap from behind (default); "
                          "4 = front + back on each temple (earlier plan)")
+    ap.add_argument("--haptics-gain", type=float, default=1.0,
+                    help="overall vibration strength 0..1 for this wearer (people feel vibration differently); "
+                         "the left / right ratio is kept")
     ap.add_argument("--no-haptics-sim", dest="haptics_sim", action="store_false",
                     help="with --haptics: no simulator window (the motors on a head, top view)")
     ap.add_argument("--haptics-flip", action="store_true",

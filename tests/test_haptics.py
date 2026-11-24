@@ -47,8 +47,47 @@ def test_four_motor_unchanged():
     assert np.allclose(weights(90), [math.sqrt(0.5), math.sqrt(0.5), 0, 0])
 
 
+def _on_times(cue, step=0.005):
+    """Lengths (s) of the 'on' stretches of a cue's envelope."""
+    runs, cur, t = [], 0.0, 0.0
+    while t < cue.dur + step:
+        if cue.envelope(t) > 0:
+            cur += step
+        elif cur:
+            runs.append(cur)
+            cur = 0.0
+        t += step
+    return runs + ([cur] if cur else [])
+
+
+def test_emotion_rhythm_not_tied_to_arousal():
+    """Arousal -> strength + length; the pulse rate stays the valence's own (Yoo 2015, Seifi 2013)."""
+    from vovi_hud.haptics import RHYTHM, Cue
+    calm, excited = Cue(0, 0, "emotion", 0.4), Cue(0, 0, "emotion", 1.0)
+    assert excited.envelope(0.01) > calm.envelope(0.01)                  # stronger
+    assert excited.dur > calm.dur                                        # longer
+    on = RHYTHM["plain"][0]
+    for c in (calm, excited):                                            # same pulse length at both arousals
+        assert all(abs(r - on) < 0.011 for r in _on_times(c))
+    pos, neg = Cue(0, 0, "emotion", 0.9, 0.8), Cue(0, 0, "emotion", 0.9, -0.8)
+    assert min(_on_times(pos)) > 0.25 and max(_on_times(neg)) < 0.07     # long on vs short bursts
+    for c in (calm, excited, pos, neg):                                  # ends on a whole pulse
+        assert c.envelope(c.dur - 0.001) > 0
+
+
+def test_gain_keeps_direction_ratio():
+    from vovi_hud.haptics import Haptics
+    full, half = Haptics(2), Haptics(2, gain=0.5)
+    for h in (full, half):
+        h.onset(30, now=0.0)
+    a, b = full.frame(0.02), half.frame(0.02)
+    assert np.allclose(b, 0.5 * a) and abs(a[0] / a[2] - b[0] / b[2]) < 1e-9
+
+
 if __name__ == "__main__":
     test_two_motor_ratio()
     test_double_tap_behind()
     test_four_motor_unchanged()
+    test_emotion_rhythm_not_tied_to_arousal()
+    test_gain_keeps_direction_ratio()
     print("ok")

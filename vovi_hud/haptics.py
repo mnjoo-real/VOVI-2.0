@@ -23,9 +23,21 @@ Direction theta (deg, 0 = ahead, + = right, -180/180 = behind) -> where on the t
                           -> a phantom point that slides from the eye (ahead) to the ear (behind)
 
 Emotion -> how it buzzes, at that place (place = direction, rhythm / strength = emotion):
-  arousal 0..1   strength and pulse rate        (calm: slow and soft, excited: fast and strong)
-  valence        pulse shape (hypothesis, to be tested): > 0 smooth swells, < 0 short sharp pulses,
-                 None / ~0 plain on-off pulses
+  arousal 0..1   strength and length only        (Yoo et al. WHC 2015, Wilson & Brewster CHI 2017:
+                 amplitude and duration raise arousal). The pulse RATE is not tied to arousal: a faster
+                 pulse (higher envelope frequency) lowers valence and has no clear effect on arousal
+                 (Yoo 2015), and many very short pulses feel the most alarming and unpleasant
+                 (Seifi & MacLean WHC 2013) - an excited but happy voice would otherwise buzz "negative".
+  valence        rhythm (RHYTHM, on / off seconds; hypothesis, to be tested in E3):
+                 > 0.3   long on, short off      (Seifi 2013: long vibration with a short pause = most pleasant)
+                 < -0.3  short fast bursts       (Seifi 2013: many very short ones = rough, alarming)
+                 None    a plain medium pulse    (the app passes no valence yet)
+  Patterns end on a whole pulse. Arousal comes from the voice relative to the speaker's own recent
+  level (prosody.LevelTracker), i.e. contrast, not loudness alone (Fuzzy Feelings: a steady strong
+  vibration was read as neutral). Low-arousal emotions get no pattern (AROUSAL_MIN): calm vs sad is
+  not separable by vibration (Yoo 2015, Schmitz et al. 2020) - the avatar carries those.
+  gain 0..1      the wearer's own overall strength (Seifi 2013: affective ratings vary a lot between
+                 people). Scales every motor alike, so the left / right ratio (direction) is kept.
 
 Cues (not a constant buzz, which numbs and tires):
   onset(theta)                    a new speaker starts: one 150 ms tap from their direction
@@ -52,6 +64,19 @@ A_MAX = 1.0
 ONSET_S, ONSET_A = 0.15, 0.8
 TAP2 = (0.06, 0.05, 0.06)    # 2 motors, speaker behind: on, off, on (s)
 AROUSAL_MIN = 0.35           # weaker utterances get no emotion pattern
+RHYTHM = {                   # valence -> (on s, off s); fixed, not scaled by arousal
+    "positive": (0.30, 0.10),
+    "negative": (0.05, 0.05),
+    "plain": (0.20, 0.20),
+}
+
+
+def rhythm_of(valence: float | None) -> str:
+    if valence is not None and valence > 0.3:
+        return "positive"
+    if valence is not None and valence < -0.3:
+        return "negative"
+    return "plain"
 
 
 def weights(theta: float) -> np.ndarray:
@@ -104,7 +129,9 @@ class Cue:
     def dur(self) -> float:
         if self.kind == "onset":
             return sum(TAP2) if self.double else ONSET_S
-        return 1.0 + 1.0 * self.arousal
+        on, off = RHYTHM[rhythm_of(self.valence)]
+        n = max(1, round((1.0 + 1.0 * self.arousal) / (on + off)))   # 1-2 s: longer = more arousing
+        return n * (on + off) - off                                  # ends on a whole pulse
 
     def envelope(self, t: float) -> float:
         """Strength 0..1 at t seconds after the start."""
@@ -114,22 +141,17 @@ class Cue:
             if self.double:
                 return ONSET_A if t < TAP2[0] or t >= TAP2[0] + TAP2[1] else 0.0
             return ONSET_A
-        a = 0.45 + 0.55 * self.arousal                   # strength
-        hz = 2.0 + 6.0 * self.arousal                    # pulses per second
-        ph = (t * hz) % 1.0
-        v = self.valence
-        if v is not None and v > 0.3:                    # smooth swells
-            return a * 0.5 * (1 - math.cos(2 * math.pi * ph))
-        if v is not None and v < -0.3:                   # short sharp pulses
-            return a if ph < 0.25 else 0.0
-        return a if ph < 0.5 else 0.0                    # plain on-off
+        a = 0.45 + 0.55 * self.arousal                   # strength (arousal)
+        on, off = RHYTHM[rhythm_of(self.valence)]        # rhythm (valence)
+        return a if (t % (on + off)) < on else 0.0
 
 
 class Haptics:
-    def __init__(self, motors: int = 2):
+    def __init__(self, motors: int = 2, gain: float = 1.0):
         if motors not in (2, 4):
             raise ValueError("motors must be 2 or 4")
         self.motors = motors
+        self.gain = float(np.clip(gain, 0.0, 1.0))       # the wearer's overall strength
         self.cues: list[Cue] = []
         self.last = np.zeros(4)
         self.theta: float | None = None                  # last cue's direction (for the simulator)
@@ -146,8 +168,7 @@ class Haptics:
             return
         now = time.monotonic() if now is None else now
         self.cues.append(Cue(now, theta, "emotion", arousal, valence))
-        shape = "smooth" if valence is not None and valence > 0.3 else "sharp" if valence is not None and valence < -0.3 else "pulse"
-        self.theta, self.label = theta, f"emotion {theta:+.0f} deg, arousal {arousal:.2f}, {shape}"
+        self.theta, self.label = theta, f"emotion {theta:+.0f} deg, arousal {arousal:.2f}, {rhythm_of(valence)}"
 
     def weights(self, theta: float) -> np.ndarray:
         return weights2(theta) if self.motors == 2 else weights(theta)
@@ -159,7 +180,7 @@ class Haptics:
         self.cues = [c for c in self.cues if now - c.t0 < c.dur]
         out = np.zeros(4)
         for c in self.cues:
-            out = np.maximum(out, A_MAX * c.envelope(now - c.t0) * self.weights(c.theta))
+            out = np.maximum(out, A_MAX * self.gain * c.envelope(now - c.t0) * self.weights(c.theta))
         self.last = out
         return out
 
@@ -202,13 +223,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--glasses-host", default=None, help="also send to the glasses (or the emulator, 127.0.0.1)")
     ap.add_argument("--motors", type=int, choices=(2, 4), default=2, help="2 = one per temple (default), 4 = earlier plan")
+    ap.add_argument("--gain", type=float, default=1.0, help="overall strength 0..1 (keys - / = change it)")
     a = ap.parse_args()
     link = None
     if a.glasses_host:
         from .glasses_link import PORT, GlassesLink
         host, _, port = a.glasses_host.partition(":")
         link = GlassesLink(host, int(port or PORT))
-    h = Haptics(a.motors)
+    h = Haptics(a.motors, a.gain)
     theta = 0.0
     win = "VoVi haptics (simulator)"
 
@@ -220,7 +242,7 @@ def main():
     cv2.namedWindow(win)
     cv2.setMouseCallback(win, on_mouse)
     print("click = tap from that direction, left/right arrows = turn, space = tap, "
-          "1 calm  2 excited  3 excited+positive  4 excited+negative, q = quit")
+          "1 calm  2 excited  3 excited+positive  4 excited+negative, - / = strength, q = quit")
     emo = {ord("1"): (0.4, None), ord("2"): (0.9, None), ord("3"): (0.9, 0.8), ord("4"): (0.9, -0.8)}
     while True:
         amps = h.frame()
@@ -240,6 +262,9 @@ def main():
             h.onset(theta)
         elif k == ord(" "):
             h.onset(theta)
+        elif k & 0xFF in (ord("-"), ord("=")):
+            h.gain = float(np.clip(h.gain + (0.1 if k & 0xFF == ord("=") else -0.1), 0.0, 1.0))
+            print(f"strength {h.gain:.1f}")
         elif k & 0xFF in emo:
             h.emotion(theta, *emo[k & 0xFF])
     if link is not None:
