@@ -685,6 +685,23 @@ VOVI는 농인과 청인이 서로를 이해하고, 서로에게 이해받도록
 
 7분 버전 (참고): 1 · 2 · 3+4 · 5+6 · 7 · 9+10 · 12 · 13.
 
+### 4.4 만들어 둔 발표용 이미지 (`presentation/assets/`, 2026-11-25)
+
+모두 `.venv/bin/python -m presentation.make_assets` 로 다시 만들 수 있다 (프로젝트 코드에서 직접 계산, 측정값 아님은 그림에 표시).
+
+| 파일 | 넣을 장 (10분안) | 내용 · 주의 |
+|---|---|---|
+| `haptics_intensity_curve.png` | 6 | θ에 따른 좌·우 모터 세기 (`haptics.weights2`), 뒤쪽 = 두 번 톡톡 구간. **설계값, 지각 아님** |
+| `haptics_topview_examples.png` | 6 | 0° / +30° / +90° / +150° 위에서 본 머리, 모터 원 크기 = 세기 |
+| `srp_phat_simulation.png` | 6 | SRP-PHAT 방향별 출력 (4개 음원, 모두 정답 방향에서 최대). **합성 신호 시뮬레이션** (자유 음장, 머리 그림자·반향 없음) — 오차 수치는 실제와 너무 달라 일부러 넣지 않음 |
+| `channel_levels.png` | 9 | 같은 프레임을 채널 단계 4가지로 + 렌더러가 기록한 복잡도 (primitives 114 → 38 → 31 → 19, ink 8.1 → 6.6 %) |
+| `nmm_same_hands_ksl.png` | 10 | 같은 손 (KSL 회의실·있다) + 평서 / 판정의문 / 부정 표정 |
+| `nmm_wh_ksl_vs_asl.png` | 10 | 의문사 의문문: KSL 눈썹 올림 vs ASL 눈썹 내림 |
+| `motion_off_on_ksl.gif` · `.png` | 10 | 같은 동작, 동작 증강 off / on (궤적·깊이·임팩트·×1.3만 다르고 표정 설정 같음) |
+| `motion_off_on_asl.gif` · `.png` | 10 (백업) | 같은 비교, ASL "We are not meeting today." |
+
+아직 못 만든 것 (사람·장비 필요): 두 안경 실물 사진, 시연 영상, MediaPipe 중첩 이미지 (본인 수어 촬영), 실제 수어자 프레임 (공유마당에서 골라야 함), 단계별 지연 막대 (타이머 추가 + 재측정).
+
 ---
 
 ## 5. 시각 자료 목록 (있는 것 / 만들 수 있는 것 / 찍어야 하는 것)
