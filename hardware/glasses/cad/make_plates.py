@@ -68,6 +68,12 @@ PARTS = {
     "rail_mag_3m": ("glasses_3m.scad", "rail_mag", {"DISPLAY": "lcd_rail"}, "none", False),
     "srail_3m": ("glasses_3m.scad", "srail", {"DISPLAY": "lcd_side_rail"}, "none", True),
     "srail_lcd_3m": ("glasses_3m.scad", "srail_lcd", {"DISPLAY": "lcd_side_rail"}, "lay_r", False),
+    "sbase_3m": ("glasses_3m.scad", "sbase", {"DISPLAY": "lcd_side_arm"}, "none", False),
+    "sarm_30_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 30}, "none", False),
+    "sarm_50_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 50}, "none", False),
+    "sarm_70_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 70}, "none", False),
+    "sarm_90_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 90}, "none", False),
+    "sarm_120_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 120}, "none", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
     "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
     "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
@@ -101,6 +107,9 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "K_demo1128_per_glasses": (["srail_3m", "srail_lcd_3m", "elec_pod", "elec_lid"], 2,
                                "11/28 demo, ONE SET PER GLASSES (deaf + hearing = x2): side-shield rail held by 2 cable ties + sliding LCD "
                                "carriage (lock at the 120 mm tick) + electronics pod (Super Mini + battery + switch) and lid - no glasses measurements needed"),
+    "L_lcd_arms_3to12cm": (["sbase_3m", "sarm_30_3m", "sarm_50_3m", "sarm_70_3m", "sarm_90_3m", "sarm_120_3m"], 1,
+                           "swappable fixed LCD arms on the side-shield socket base (tied like plate K): LCD 3 / 5 / 7 / 9 / 12 cm "
+                           "from the eye, cm number raised on each arm, M2 screw locks the arm - tree supports under the LCD pockets"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }

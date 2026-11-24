@@ -16,5 +16,6 @@ Estimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, 20 % infill, PL
 | `I_near_eye_3m.stl` — near-eye displays on the 3M safety glasses: transparent OLED (bezel + brow-guard hook + driver box, lid), LCD pocket, LCD + magnifier tube - ESTIMATED glasses shape: print the chosen one after measuring, tree supports | ×1 | 4 | 233 × 151 | 62 | ~35 g | 1.0 h ~ 1.4 h |
 | `J_distance_rig_3m.stl` — distance test rig on the 3M safety glasses: rail over the brow guard (ticks = LCD distance from the eye), sliding LCD pocket + magnifier ring, M2 screws lock them - print after measuring the brow guard | ×1 | 3 | 235 × 154 | 50 | ~15 g | 0.5 h ~ 0.7 h |
 | `K_demo1128_per_glasses.stl` — 11/28 demo, ONE SET PER GLASSES (deaf + hearing = x2): side-shield rail held by 2 cable ties + sliding LCD carriage (lock at the 120 mm tick) + electronics pod (Super Mini + battery + switch) and lid - no glasses measurements needed | ×2 | 4 | 227 × 190 | 28 | ~28 g | 0.9 h ~ 1.2 h |
+| `L_lcd_arms_3to12cm.stl` — swappable fixed LCD arms on the side-shield socket base (tied like plate K): LCD 3 / 5 / 7 / 9 / 12 cm from the eye, cm number raised on each arm, M2 screw locks the arm - tree supports under the LCD pockets | ×1 | 6 | 250 × 183 | 66 | ~53 g | 1.5 h ~ 2.1 h |
 | `E_bench_jig.stl` — optics bench test + fit coupon - print first | ×1 | 5 | 230 × 217 | 27 | ~49 g | 1.4 h ~ 1.9 h |
-| **total** | | | | | **~515 g** | **17 h ~ 22 h** |
+| **total** | | | | | **~568 g** | **18 h ~ 24 h** |
