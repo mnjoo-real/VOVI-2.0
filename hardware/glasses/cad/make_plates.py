@@ -54,6 +54,11 @@ PARTS = {
     "cam_lid": ("pods.scad", "cam_lid", {}, "flip", False),
     "cam32_pod": ("cam_esp32.scad", "pod", {}, "side", False),
     "cam32_lid": ("cam_esp32.scad", "lid", {}, "none", False),
+    "near_holder_toled": ("near_eye.scad", "holder", {"DISPLAY": "toled"}, "lay_r", False),
+    "near_holder_lcd": ("near_eye.scad", "holder", {"DISPLAY": "lcd"}, "lay_r", False),
+    "near_holder_lcd_lens": ("near_eye.scad", "holder", {"DISPLAY": "lcd", "LENS": True}, "lay_r", False),
+    "toled_driver_box": ("near_eye.scad", "driver_box", {"DISPLAY": "toled"}, "none", False),
+    "toled_driver_lid": ("near_eye.scad", "driver_lid", {"DISPLAY": "toled"}, "none", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
     "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
     "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
@@ -76,6 +81,8 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
                   "vibration motor clips (3: L-front, L-back, R-back) + cups 2/4/6 mm x 4 - per deaf glasses"),
     "F_camera_esp32": (["cam32_pod", "cam32_lid"], 1,
                        "ESP32-CAM camera pod for the left temple (hearing glasses) - measure the parts first"),
+    "H_near_eye": (["near_holder_toled", "toled_driver_box", "toled_driver_lid", "near_holder_lcd", "near_holder_lcd_lens"], 1,
+                   "near-eye display versions (transparent OLED / LCD / LCD + lens) - eye side down, tree supports under the arm + clip"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
@@ -86,6 +93,7 @@ ROT = {
     "side": np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]]),             # +90 about x: y -> z
     "side_l": np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]]),           # -90 about x (mirrored temple)
     "lay": np.array([[0, 0, 1.0], [0, 1.0, 0], [-1.0, 0, 0]]),              # +90 about y: the +x end face on the bed
+    "lay_r": np.array([[0, 0, -1.0], [0, 1.0, 0], [1.0, 0, 0]]),            # -90 about y: the -x (eye-side) face on the bed
 }
 
 
@@ -94,7 +102,7 @@ def export(name: str, out: Path) -> Path:
     p = out / f"{name}.stl"
     cmd = [OPENSCAD, "-o", str(p), "--export-format", "binstl", "-D", f'PART="{part}"']
     for k, v in defs.items():
-        cmd += ["-D", f'{k}="{v}"' if isinstance(v, str) else f"{k}={v}"]
+        cmd += ["-D", f'{k}="{v}"' if isinstance(v, str) else f"{k}={str(v).lower() if isinstance(v, bool) else v}"]
     r = subprocess.run(cmd + [str(CAD / f)], capture_output=True, text=True)
     if r.returncode or "WARNING" in r.stderr or "ERROR" in r.stderr:
         raise RuntimeError(f"{name}: {r.stderr[-800:]}")
