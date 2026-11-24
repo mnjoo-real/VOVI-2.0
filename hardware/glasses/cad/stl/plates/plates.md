@@ -14,5 +14,6 @@ Estimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, 20 % infill, PL
 | `F_camera_esp32.stl` — ESP32-CAM camera pod for the left temple (hearing glasses) - measure the parts first | ×1 | 2 | 183 × 143 | 10 | ~9 g | 0.4 h ~ 0.5 h |
 | `H_near_eye.stl` — near-eye display versions (transparent OLED / LCD / LCD + lens) - eye side down, tree supports under the arm + clip | ×1 | 5 | 229 × 169 | 52 | ~32 g | 1.0 h ~ 1.3 h |
 | `I_near_eye_3m.stl` — near-eye displays on the 3M safety glasses: transparent OLED (bezel + brow-guard hook + driver box, lid), LCD pocket, LCD + magnifier tube - ESTIMATED glasses shape: print the chosen one after measuring, tree supports | ×1 | 4 | 233 × 151 | 62 | ~35 g | 1.0 h ~ 1.4 h |
+| `J_distance_rig_3m.stl` — distance test rig on the 3M safety glasses: rail over the brow guard (ticks = LCD distance from the eye), sliding LCD pocket + magnifier ring, M2 screws lock them - print after measuring the brow guard | ×1 | 3 | 235 × 154 | 50 | ~15 g | 0.5 h ~ 0.7 h |
 | `E_bench_jig.stl` — optics bench test + fit coupon - print first | ×1 | 5 | 230 × 217 | 27 | ~49 g | 1.4 h ~ 1.9 h |
-| **total** | | | | | **~444 g** | **14 h ~ 19 h** |
+| **total** | | | | | **~458 g** | **15 h ~ 20 h** |

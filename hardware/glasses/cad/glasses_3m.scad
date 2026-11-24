@@ -12,6 +12,10 @@
 //   DISPLAY = "lcd_lens" + a short magnifier (dia 25, f ~45, Google-Cardboard type) right against the outside of the
 //                       lens and a light-tight tube to the LCD: the screen floats at 1.5 m, SHARP. Sticks out ~7 cm and
 //                       covers the right eye. PART = "lcd_lens_mount"
+//   DISPLAY = "lcd_rail" TEST RIG: a rail hooked over the brow guard runs straight ahead of the right eye; the LCD
+//                       pocket SLIDES along it (LCD_D = panel distance from the eye) and locks with an M2 screw;
+//                       ticks every 10 mm = that distance. MAG = true adds a sliding magnifier carriage (focus tests).
+//                       PART = "rail_mount" | "rail_lcd" | "rail_mag"
 //
 // !! The safety-glasses shape below is an ESTIMATE (3M publishes no frame dimensions: 39 g, one PC lens,
 //    fixed temples, brow guard, vented side shields). Replace the MEASURE values when the glasses arrive;
@@ -184,6 +188,62 @@ if (DISPLAY == "lcd_lens") echo(str("LCD + lens: magnifier ", round(er3), " mm f
     " mm, image at ", V3 / 1000, " m (sharp), ", round(2 * atan(lcd_a[0] / 2 / d_img3)), " deg wide",
     (2 * er3 * tan(atan(lcd_a[0] / 2 / d_img3)) + 6 > mag[0]) ? " - WARNING: magnifier too small, edges cut" : ""));
 
+// ---------------------------------------------------------------- distance test rig (DISPLAY = "lcd_rail")
+RAIL_L = 130;                    // rail length ahead of the lens (130: panel up to ~13 cm from the eye; 250 for adults - floppier)
+LCD_D  = 100;                    // preview: panel distance from the eye
+MAG    = false;                  // preview: also the magnifier carriage
+MAG_D  = 30;                     // preview: magnifier centre distance from the eye (closest the carriage gets: ~29)
+rail   = [8, 4];                 // rail width (y), thickness (z)
+sl_l   = 12;                     // carriage sleeve length (x)
+pk_h   = lcd_b[1] + 2 * cl3 + 2 * w3;                             // LCD pocket outer height
+rail_z0 = LCD_Z + pk_h / 2 + w3 + 0.2;                            // rail bottom: room for the sleeve's bottom wall above the pocket
+x_of = function(d) d - p3[0];                                     // panel distance from the eye -> local x (the lens surface = 0)
+module rail_mount_local() {
+    difference() {
+        union() {
+            translate([-g_brow - cl3 - w3, -rail[0] / 2 - 2, gtop + cl3]) cube([g_brow + cl3 + w3 + 6, rail[0] + 4, w3]);   // plate over the brow guard
+            translate([-g_brow - cl3 - w3, -rail[0] / 2 - 2, gtop - 4]) cube([w3, rail[0] + 4, 4 + cl3 + w3]);            // leg behind it
+            translate([gap3, -rail[0] / 2 - 2, gtop - 6]) cube([w3, rail[0] + 4, 6 + cl3 + w3]);                       // lip in front of the lens
+            translate([-g_brow - cl3 - w3, -rail[0] / 2, gtop + cl3]) cube([g_brow + cl3 + w3 + 6, rail[0], rail_z0 - gtop - cl3 + 0.01]);   // riser
+            translate([-g_brow - cl3 - w3, -rail[0] / 2, rail_z0]) cube([g_brow + cl3 + w3 + RAIL_L, rail[0], rail[1]]);                   // rail
+        }
+        for (d = [20 : 10 : RAIL_L + p3[0]])                                                                 // ticks = panel distance
+            translate([x_of(d) - 0.3, -rail[0] / 2 - 0.01, rail_z0 + (d % 50 == 0 ? 0.6 : 1.6)]) cube([0.6, 0.5, rail[1]]);
+    }
+}
+module sleeve_local() {                                           // slides on the rail, M2 screw from the top locks it
+    difference() {
+        union() {
+            translate([0, -rail[0] / 2 - 0.2 - w3, rail_z0 - 0.2 - w3]) cube([sl_l, rail[0] + 0.4 + 2 * w3, rail[1] + 0.4 + 2 * w3]);
+            translate([sl_l / 2 - 3, -3, rail_z0 + rail[1] + 0.2 + w3 - 0.01]) cube([6, 6, 2.4]);           // screw boss
+        }
+        translate([-1, -rail[0] / 2 - 0.2, rail_z0 - 0.2]) cube([sl_l + 2, rail[0] + 0.4, rail[1] + 0.4]);
+        translate([sl_l / 2, 0, rail_z0]) cylinder(d = 1.8, h = 20, $fn = 16);                               // M2 self-tapping
+    }
+}
+module rail_lcd_local() {                                         // back edge of the carriage = the panel's eye-side face
+    sleeve_local();
+    lcd_pocket_local(0);
+    translate([0, -rail[0] / 2 - 0.2 - w3, LCD_Z + pk_h / 2 - 0.01]) cube([6, rail[0] + 0.4 + 2 * w3, rail_z0 - 0.2 - w3 - LCD_Z - pk_h / 2 + 0.02]);
+}
+module rail_mag_local() {                                         // magnifier ring centred under the sleeve
+    sleeve_local();
+    ro = mag[0] + 0.4 + 2 * w3;
+    difference() {
+        union() {
+            translate([sl_l / 2 - (mag[1] + 2 * w3) / 2, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = ro, h = mag[1] + 2 * w3, $fn = 64);
+            translate([sl_l / 2 - (mag[1] + 2 * w3) / 2, -3, LCD_Z + ro / 2 - 1]) cube([mag[1] + 2 * w3, 6, rail_z0 - LCD_Z - ro / 2 + 1]);
+        }
+        translate([sl_l / 2 - (mag[1] + 0.2) / 2, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0] + 0.4, h = mag[1] + 0.2, $fn = 64);
+        translate([sl_l / 2 - 5, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0] - 3, h = 10, $fn = 64);
+        translate([sl_l / 2 - (mag[1] + 0.2) / 2, -mag[0] / 2 - 2, LCD_Z]) cube([mag[1] + 0.2, mag[0] + 4, 0.01 + mag[0]]);   // lens drops in from the top
+    }
+}
+if (DISPLAY == "lcd_rail") echo(str("distance rig: panel ", x_of(20) > sl_l ? 20 : round(p3[0] + 8), " .. ", round(p3[0] + RAIL_L - sl_l),
+    " mm from the eye (ticks every 10 mm); preview at ", LCD_D, " mm: ", round(2 * atan(lcd_a[0] / 2 / LCD_D)), " deg wide",
+    MAG ? str(" - with the magnifier at ", MAG_D, " mm the LCD belongs at ", round(MAG_D + d_img3), " mm (image at 1.5 m)")
+        : LCD_D < 70 ? " - closer than most eyes can focus" : LCD_D < 250 ? " - young eyes focus here (adults need ~250)" : ""));
+
 // ---------------------------------------------------------------- add-ons (shown, not yet mounted)
 module mic(p, out = 1) {                      // INMP441 round board on a surface, facing out (+y side if out = 1)
     color([0.1, 0.45, 0.35]) translate(p) rotate([out * 90, 0, 0]) cylinder(d = 14, h = 3, $fn = 40);
@@ -196,12 +256,23 @@ if (PART == "toled_mount") rotate([0, -90, 0]) toled_mount_local();   // print: 
 if (PART == "toled_lid") toled_lid();
 if (PART == "lcd_mount") rotate([0, -90, 0]) lcd_mount_local();
 if (PART == "lcd_lens_mount") rotate([0, -90, 0]) lcd_lens_mount_local();
+if (PART == "rail_mount") rotate([-90, 0, 0]) rail_mount_local();        // print on its side: rail flat, ticks up
+if (PART == "rail_lcd") rotate([0, -90, 0]) rail_lcd_local();
+if (PART == "rail_mag") rail_mag_local();
 if (PART == "assembly") {
 color([0.80, 0.88, 0.95, 0.45]) safety_glasses();
 if (DISPLAY == "optical") translate([0, -ipd / 2, 0]) display_module();   // right eye: module + electronics pod (as glasses_assembled.scad)
 else {
     if (DISPLAY == "toled") at_lens() { color([0.85, 0.45, 0.12]) toled_mount_local(); toled_glass_local(); }
     if (DISPLAY == "lcd") at_lens() { color([0.85, 0.45, 0.12]) lcd_mount_local(); lcd_ghost_local(gap3); }
+    if (DISPLAY == "lcd_rail") at_lens() {
+        color([0.85, 0.45, 0.12]) rail_mount_local();
+        translate([x_of(LCD_D), 0, 0]) { color([0.95, 0.62, 0.30]) rail_lcd_local(); lcd_ghost_local(0); }
+        if (MAG) translate([x_of(MAG_D) - sl_l / 2, 0, 0]) {
+            color([0.95, 0.62, 0.30]) rail_mag_local();
+            color([0.6, 0.8, 1.0, 0.5]) translate([sl_l / 2 - mag[1] / 2, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0], h = mag[1], $fn = 64);
+        }
+    }
     if (DISPLAY == "lcd_lens") at_lens() {
         color([0.85, 0.45, 0.12]) lcd_lens_mount_local();
         lcd_ghost_local(gap3 + mag[1] / 2 + d_img3 - 0.8);

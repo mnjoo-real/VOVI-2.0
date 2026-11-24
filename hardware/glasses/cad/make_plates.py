@@ -63,6 +63,9 @@ PARTS = {
     "toled_lid_3m": ("glasses_3m.scad", "toled_lid", {"DISPLAY": "toled"}, "none", False),
     "lcd_mount_3m": ("glasses_3m.scad", "lcd_mount", {"DISPLAY": "lcd"}, "none", False),
     "lcd_lens_mount_3m": ("glasses_3m.scad", "lcd_lens_mount", {"DISPLAY": "lcd_lens"}, "none", False),
+    "rail_mount_3m": ("glasses_3m.scad", "rail_mount", {"DISPLAY": "lcd_rail"}, "none", True),
+    "rail_lcd_3m": ("glasses_3m.scad", "rail_lcd", {"DISPLAY": "lcd_rail"}, "none", False),
+    "rail_mag_3m": ("glasses_3m.scad", "rail_mag", {"DISPLAY": "lcd_rail"}, "none", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
     "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
     "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
@@ -90,6 +93,9 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "I_near_eye_3m": (["toled_mount_3m", "toled_lid_3m", "lcd_mount_3m", "lcd_lens_mount_3m"], 1,
                       "near-eye displays on the 3M safety glasses: transparent OLED (bezel + brow-guard hook + driver box, lid), "
                       "LCD pocket, LCD + magnifier tube - ESTIMATED glasses shape: print the chosen one after measuring, tree supports"),
+    "J_distance_rig_3m": (["rail_mount_3m", "rail_lcd_3m", "rail_mag_3m"], 1,
+                          "distance test rig on the 3M safety glasses: rail over the brow guard (ticks = LCD distance from the eye), "
+                          "sliding LCD pocket + magnifier ring, M2 screws lock them - print after measuring the brow guard"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
