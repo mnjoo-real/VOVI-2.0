@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import statistics
 from pathlib import Path
 
@@ -26,10 +27,36 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "paper" / "figures"
 OUT.mkdir(parents=True, exist_ok=True)
 
-for f in ("/System/Library/Fonts/Supplemental/AppleGothic.ttf",):
-    font_manager.fontManager.addfont(f)
+
+
+def _fonts() -> str:
+    """Apple SD Gothic Neo has real SemiBold / Bold faces (AppleGothic has one thin weight), so the
+    text stays readable when the paper is printed. The faces are copied out of the system .ttc into
+    a temp folder once (not into the repo); AppleGothic is the fallback."""
+    import tempfile
+    ttc = Path("/System/Library/Fonts/AppleSDGothicNeo.ttc")
+    try:
+        from fontTools.ttLib import TTCollection
+        cache = Path(tempfile.gettempdir()) / "vovi_fonts"
+        cache.mkdir(exist_ok=True)
+        col = None
+        for i, name in ((0, "Regular"), (2, "Medium"), (4, "SemiBold"), (6, "Bold"), (14, "ExtraBold")):
+            f = cache / f"AppleSDGothicNeo-{name}.otf"
+            if not f.exists():
+                col = col or TTCollection(str(ttc))
+                col.fonts[i].save(str(f))
+            font_manager.fontManager.addfont(str(f))
+        return "Apple SD Gothic Neo"
+    except Exception as e:                                   # noqa: BLE001
+        print("font fallback (AppleGothic):", e)
+        font_manager.fontManager.addfont("/System/Library/Fonts/Supplemental/AppleGothic.ttf")
+        return "AppleGothic"
+
+
+FONT = _fonts()
 plt.rcParams.update({
-    "font.family": "AppleGothic", "axes.unicode_minus": False, "font.size": 9,
+    "font.family": FONT, "font.weight": "semibold", "axes.titleweight": "bold", "axes.labelweight": "semibold",
+    "axes.unicode_minus": False, "font.size": 9,
     "axes.spines.top": False, "axes.spines.right": False,
     "axes.edgecolor": "#8a8984", "axes.labelcolor": "#0b0b0b", "xtick.color": "#52514e",
     "ytick.color": "#52514e", "axes.grid": True, "grid.color": "#e6e5e0", "grid.linewidth": 0.6,
@@ -51,67 +78,149 @@ def save(fig, name):
 
 
 # ---------------------------------------------------------------- 1. pipeline
+def _base_frame(code="ko", text="회의실 어디에 있어요?", k=1):
+    seq, _, _ = _simulate(code, text)
+    return _pick(seq)[k][1]
+
+
+def _neon_screen(fr, S=240):
+    """What the deaf glasses' LCD shows (vovi_hud.app.render_lcd_avatar): the neon-line avatar alone,
+    centred, on black (black = the unlit screen)."""
+    from vovi_hud.sign.svgrender import PRESETS, SvgRenderer
+    r = SvgRenderer(360, 400)
+    r.neon = "line"
+    img = _svg_png(r.to_svg(fr, PRESETS["sketch"]), light=False)[..., :3]
+    x0, y0, x1, y1 = 20, 55, 340, 385                         # app.App.LCD_CROP
+    img = img[y0:y1, x0:x1]
+    out = np.zeros((S, S, 3))
+    from PIL import Image
+    sc = min(S / img.shape[1], S / img.shape[0])
+    im = Image.fromarray((img * 255).astype(np.uint8)).resize((int(img.shape[1] * sc), int(img.shape[0] * sc)))
+    a = np.asarray(im) / 255
+    oy, ox = (S - a.shape[0]) // 2, (S - a.shape[1]) // 2
+    out[oy:oy + a.shape[0], ox:ox + a.shape[1]] = a
+    return out
+
+
 def fig_pipeline():
-    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    """System workflow in four steps per direction (capture -> recognise -> convert -> output),
+    with the real screen of each glasses at the end and the hardware chain below."""
+    from vovi_hud.sign.svgrender import PRESETS, SvgRenderer, Style
+
+    fig, ax = plt.subplots(figsize=(7.2, 4.65))
     ax.set_xlim(0, 100)
-    ax.set_ylim(-14.5, 47)
+    ax.set_ylim(0, 64)
     ax.axis("off")
-    W, H = 17, 11
+    BL, PU, DK = "#2a78d6", "#6250d6", "#161616"
+    xs = [1.0, 25.5, 50.0, 74.5]
+    cw, chh = 24.5, 5.2
 
-    def box(x, y, title, sub, color, w=W, h=H):
-        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1.2",
-                                    fc=color + "1f", ec=color, lw=1.2))
-        ax.text(x + w / 2, y + h * 0.66, title, ha="center", va="center", fontsize=8.2, weight="bold")
-        ax.text(x + w / 2, y + h * 0.3, sub, ha="center", va="center", fontsize=6.2, color=INK2,
-                linespacing=1.25)
+    def chevron(x, y, w, h, col, first, label):
+        d = 2.0
+        pts = [(x, y), (x + w - d, y), (x + w, y + h / 2), (x + w - d, y + h), (x, y + h)]
+        pts += [] if first else [(x + d, y + h / 2)]
+        ax.add_patch(plt.Polygon(pts, closed=True, fc=col, ec="white", lw=1.5))
+        ax.text(x + w / 2 + (0 if first else d / 2), y + h / 2, label, ha="center", va="center",
+                fontsize=8.6, weight="bold", color="white")
 
-    def arrow(pts):
-        for p, q in zip(pts[:-2], pts[1:-1]):
-            ax.plot([p[0], q[0]], [p[1], q[1]], color="#52514e", lw=1.0)
-        ax.add_patch(FancyArrowPatch(pts[-2], pts[-1], arrowstyle="-|>", mutation_scale=9, lw=1.0,
-                                     color="#52514e", shrinkA=0, shrinkB=0))
+    def lane(y, col, shades, title, steps):
+        ax.add_patch(FancyBboxPatch((1, y + 23.2), 98, 3.6, boxstyle="round,pad=0,rounding_size=0.8",
+                                    fc=col, ec="none"))
+        ax.text(50, y + 25.0, title, ha="center", va="center", fontsize=9.2, weight="bold", color="white")
+        for i, (x, (lab, draw, cap)) in enumerate(zip(xs, steps)):
+            chevron(x, y + 17.2, cw - 0.6, chh, shades[i], i == 0, lab)
+            draw(x + cw / 2, y + 10.4)
+            ax.text(x + cw / 2, y + 2.1, cap, ha="center", va="center", fontsize=6.6, weight="bold",
+                    color=DK, linespacing=1.25)
+            if i < 3:
+                ax.add_patch(FancyArrowPatch((x + cw - 2.6, y + 10.4), (x + cw + 1.4, y + 10.4),
+                                             arrowstyle="simple,head_width=5,head_length=4", mutation_scale=1.6,
+                                             fc="white", ec=DK, lw=0.9))
 
-    xs = [1, 21, 41, 61]
-    top, mid, bot = 33, 17.5, 2
-    for x, (t, s_) in zip(xs, [("마이크 (노트북)", "16 kHz 단일 채널"), ("에너지 VAD", "30 ms 프레임\n소음 바닥 +10 dB"),
-                               ("음성 인식 (STT)", "ko SenseVoice\nen Whisper small.en"),
-                               ("텍스트 후처리", "띄어쓰기 교정\n환각·군말 제거")]):
-        box(x, top, t, s_, C[0])
-    for x, (t, s_) in zip(xs, [("문장 유형 판별", "의문·부정·조건\n→ 비수지 표지"), ("글로스 변환", "사전 검색·동의어\n없으면 글자 카드"),
-                               ("강도 추정", "정도 부사\n+ 목소리 운율"), ("수어 플레이어", "멈춤·경로 조정\nSVG 렌더러")]):
-        box(x, mid, t, s_, C[1])
-    box(xs[0], bot, "카메라", "MediaPipe FaceMesh\n최대 4명", C[2])
-    box(xs[1], bot, "화자 판정", "입 열림이 큰 얼굴\n+ 목소리 (CAM++)", C[2])
-    box(82, bot, "농인용 안경", "화자 방향·이름\n+ 자막\n+ 수어 아바타\n+ 진동(방향)\n(노트북 → Wi-Fi\nJPEG 화면)", C[3], w=17, h=42)
-    # sign recognition lane (deaf signer -> hearing person)
-    rb = -13.5
-    for x, (t, s_) in zip(xs, [("안경 카메라", "청인용 ESP32-CAM\n→ Wi-Fi JPEG"),
-                               ("키포인트 추적", "MediaPipe Holistic\n15 fps, 어깨 정규화"),
-                               ("수어 분할", "손을 든 구간\n0.5 s 멈추면 끝"),
-                               ("단어 인식", "Transformer (ONNX)\n고립 수어 KSL/ASL")]):
-        box(x, rb, t, s_, C[5])
-    for x in xs[:3]:
-        arrow([(x + W + 0.4, rb + H / 2), (x + W + 2.6, rb + H / 2)])
-    box(82, rb, "청인용 안경", "인식된 단어 표시\n(농인용 안경에도)", C[5], w=17, h=H)
-    arrow([(xs[3] + W + 0.4, rb + H / 2), (81.6, rb + H / 2)])
-    ax.text(xs[0], rb + H + 1.0, "농인의 수어 → 텍스트 (청인용 안경 카메라 → 노트북 → 청인용 안경)", fontsize=7.2, color=C[5], weight="bold")
-    for x in xs[:3]:
-        arrow([(x + W + 0.4, top + H / 2), (x + W + 2.6, top + H / 2)])
-        arrow([(x + W + 0.4, mid + H / 2), (x + W + 2.6, mid + H / 2)])
-    arrow([(xs[3] + W + 0.4, top + H / 2), (81.6, top + H / 2)])          # caption text -> HUD
-    arrow([(xs[3] + W + 0.4, mid + H / 2), (81.6, mid + H / 2)])          # sign frames -> HUD
-    arrow([(xs[1] + W + 0.4, bot + H / 2), (81.6, bot + H / 2)])          # speaker position -> HUD
-    arrow([(xs[3] + W / 2, top - 0.4), (xs[3] + W / 2, top - 2), (xs[0] + W / 2, top - 2), (xs[0] + W / 2, mid + H + 0.4)])
-    ax.text(xs[0], top + H + 2.2, "청인의 말 → 텍스트", fontsize=7.2, color=C[0], weight="bold")
-    ax.text(xs[0], mid + H + 2.2 - 2.6, "", fontsize=7)
-    ax.text(52, bot + H / 2 + 1, "화자 위치", fontsize=6.6, color=INK2, ha="center")
-    ax.text(xs[0], bot + H + 1.0, "영상 → 화자", fontsize=7.2, color=C[2], weight="bold")
-    ax.text(xs[1] + 1, mid + H + 0.9, "텍스트 → 수어", fontsize=7.2, color=C[1], weight="bold")
+    def img_at(img, cx, cy, h, frame=None):
+        H, W = img.shape[:2]
+        w = h * W / H * (7.2 / 100) / (4.65 / 64)                # keep the pixel aspect in data units
+        ax.imshow(img, extent=(cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2), zorder=3)
+        if frame:
+            ax.add_patch(FancyBboxPatch((cx - w / 2, cy - h / 2), w, h, boxstyle="round,pad=0.25,rounding_size=0.6",
+                                        fc="none", ec=frame, lw=1.6, zorder=4))
+
+    def mic(cx, cy):
+        ax.add_patch(FancyBboxPatch((cx - 1.4, cy - 0.6), 2.8, 5.0, boxstyle="round,pad=0,rounding_size=1.4",
+                                    fc=DK, ec=DK))
+        t = np.linspace(np.pi, 2 * np.pi, 30)
+        ax.plot(cx + 2.4 * np.cos(t), cy + 0.9 + 2.6 * np.sin(t), color=DK, lw=2.2)
+        ax.plot([cx, cx], [cy - 1.7, cy - 3.6], color=DK, lw=2.2)
+        ax.plot([cx - 1.8, cx + 1.8], [cy - 3.6, cy - 3.6], color=DK, lw=2.2)
+
+    def camera(cx, cy):
+        ax.add_patch(FancyBboxPatch((cx - 4.2, cy - 2.8), 8.4, 5.6, boxstyle="round,pad=0,rounding_size=0.9",
+                                    fc=DK, ec=DK))
+        ax.add_patch(plt.Polygon([(cx - 1.6, cy + 2.8), (cx - 0.9, cy + 3.9), (cx + 0.9, cy + 3.9),
+                                  (cx + 1.6, cy + 2.8)], fc=DK, ec=DK))
+        ax.add_patch(plt.Circle((cx, cy - 0.1), 1.9, fc="white", ec="white"))
+        ax.add_patch(plt.Circle((cx, cy - 0.1), 1.2, fc=DK, ec=DK))
+
+    def word(text, sub):
+        def f(cx, cy):
+            ax.text(cx, cy + 1.0, text, ha="center", va="center", fontsize=15, weight="heavy", color=DK)
+            ax.plot([cx - 4.5, cx + 4.5], [cy - 1.4, cy - 1.4], color=DK, lw=2.4)
+            ax.text(cx, cy - 3.2, sub, ha="center", va="center", fontsize=6.0, weight="bold", color=INK2)
+        return f
+
+    fr = _base_frame()
+    r = SvgRenderer(360, 400)
+    avatar_light = _svg_png(r.to_svg(fr, PRESETS["sketch"]))[60:390, 30:330, :3]
+    skel = _svg_png(SvgRenderer(360, 400).to_svg(fr, Style(hand=1, body=1, face=0, motion=False)))[60:390, 30:330, :3]
+    neon = _neon_screen(fr)
+
+    def hearing_screen(cx, cy):
+        S = np.zeros((240, 240, 3))
+        img_at(S, cx, cy, 8.6, frame="#8a8984")
+        ax.text(cx, cy + 3.1, "KSL → 글", ha="center", va="center", fontsize=4.6, color="#9a9a9a", zorder=5)
+        ax.text(cx, cy + 1.5, "회의실", ha="center", va="center", fontsize=5.0, color="#a8a8a8", zorder=5)
+        ax.text(cx, cy - 1.2, "어디", ha="center", va="center", fontsize=9.5, weight="bold", color="white", zorder=5)
+
+    lane(36.5, BL, ["#a9c9f1", "#7eaeea", "#4f90df", BL], "청인 → 농인 : 말을 자막 · 수어로 (농인용 안경)", [
+        ("듣기", mic, "노트북 마이크\n청인의 말"),
+        ("음성 인식", word("STT", "SenseVoice / Whisper"), "자막 + 화자\n(얼굴 · 목소리)"),
+        ("수어 변환", lambda cx, cy: img_at(avatar_light, cx, cy, 9.2), "사전 클립 검색\n+ 문법 표정 · 강도"),
+        ("출력", lambda cx, cy: img_at(neon, cx, cy, 9.2, frame="#8a8984"), "농인용 안경 LCD\n네온 아바타 + 진동"),
+    ])
+    lane(7.0, PU, ["#c4bdf1", "#a397e8", "#7f70df", PU], "농인 → 청인 : 수어를 글자로 (청인용 안경)", [
+        ("촬영", camera, "청인용 안경 카메라\n(ESP32-CAM)"),
+        ("추적", lambda cx, cy: img_at(skel, cx, cy, 9.2), "MediaPipe Holistic\n상체 · 양손 키포인트"),
+        ("인식", word("ISLR", "Transformer · ONNX"), "고립 수어 인식\nKSL / ASL"),
+        ("출력", hearing_screen, "청인용 안경 LCD\n인식된 단어"),
+    ])
+    # hardware chain
+    y0 = 0.4
+    boxes = [(1, 26, "입력: 카메라 · 마이크 4", BL), (37, 26, "노트북 1대 (CPU, 오프라인)", DK),
+             (73, 26, "출력: LCD × 2 · 진동 모터 2", BL)]
+    for x, w, t, c in boxes:
+        ax.add_patch(FancyBboxPatch((x, y0), w, 4.6, boxstyle="round,pad=0,rounding_size=0.8", fc="white",
+                                    ec=c, lw=1.6))
+        ax.text(x + w / 2, y0 + 2.3, t, ha="center", va="center", fontsize=7.4, weight="bold", color=DK)
+    for xa, xb, lab in ((27, 37, "Wi-Fi"), (63, 73, "Wi-Fi")):
+        ax.add_patch(FancyArrowPatch((xa + 0.6, y0 + 2.3), (xb - 0.6, y0 + 2.3), arrowstyle="<|-|>",
+                                     mutation_scale=9, lw=1.4, color=DK))
+        ax.text((xa + xb) / 2, y0 + 3.6, lab, ha="center", fontsize=6, weight="bold", color=INK2)
     save(fig, "fig1_pipeline.png")
 
 
 # ---------------------------------------------------------------- sign frames
-def _svg_png(svg: str) -> np.ndarray:
+# The HUD renderer draws white line art on a dark card (for the screens). Paper figures are printed
+# on white A4, so the same SVG is recoloured: white card, near-black lines, blue accents kept.
+# presentation.make_assets (dark slides) sets LIGHT = False.
+LIGHT = True
+_LIGHT_MAP = {"#1e1e1e": "#ffffff", "#262626": "#ffffff", "#484848": "#c8c8c8", "#f5f5f5": "#161616",
+              "#4a90e2": "#2a78d6"}
+
+
+def _svg_png(svg: str, light: bool | None = None) -> np.ndarray:
+    if (LIGHT if light is None else light) and 'fill="#000000"/>' not in svg[:400]:   # never recolour neon/black
+        for a, b in _LIGHT_MAP.items():
+            svg = svg.replace(a, b)
     png = bytes(resvg_py.svg_to_bytes(svg_string=svg))
     return plt.imread(io.BytesIO(png), format="png")
 
@@ -188,16 +297,30 @@ def fig_sentences():
 
 
 def fig_nmm_gallery():
-    names = [("nmm_neutral", "무표정"), ("nmm_brows_raised", "눈썹 올림\n(예/아니오 의문)"),
-             ("nmm_brow_furrow_squint", "미간 찌푸림\n(ASL wh-의문)"), ("nmm_head_tilt", "고개 기울임"),
-             ("nmm_puffed_cheeks", "양쪽 볼 부풀림\n(KSL 강조)"), ("nmm_oo_pursed", "OO 입모양\n(ASL 약화)")]
-    fig, axes = plt.subplots(1, len(names), figsize=(7.2, 1.85))
-    for ax, (n, lab) in zip(axes, names):
-        svg = (ROOT / "results" / "svg" / f"{n}.svg").read_text(encoding="utf-8")
-        img = _svg_png(svg)
+    """Non-manual channels drawn by the current renderer on the same frame (one channel at a time)."""
+    from dataclasses import replace as _rep
+    from vovi_hud.sign.svgrender import PRESETS, SvgRenderer
+
+    base = dict(_base_frame("ko", "회의실 어디에 있어요?", 0))
+    S = ("Left", "Right")
+    cases = [("무표정", {}, (0, 0, 0)),
+             ("눈썹 올림\n(예/아니오 의문)", {"browInnerUp": 0.8, **{f"browOuterUp{x}": 0.8 for x in S},
+                                         **{f"eyeWide{x}": 0.5 for x in S}}, (0, 0, 0)),
+             ("미간 찌푸림\n(ASL wh-의문)", {**{f"browDown{x}": 0.8 for x in S}, **{f"eyeSquint{x}": 0.5 for x in S}},
+              (0, 0, 0)),
+             ("고개 기울임", {}, (0, 0, 0.28)),
+             ("양쪽 볼 부풀림\n(KSL 강조)", {"cheekPuff": 0.75}, (0, 0, 0)),
+             ("OO 입모양\n(ASL 약화)", {"mouthFunnel": 0.6, "mouthPucker": 0.6}, (0, 0, 0))]
+    fig, axes = plt.subplots(1, len(cases), figsize=(7.2, 1.9))
+    r = SvgRenderer(360, 400)
+    st = _rep(PRESETS["sketch"], motion=False)
+    for ax, (lab, nm, head) in zip(axes, cases):
+        fr = dict(base)
+        fr["nmm"], fr["head"] = nm, head
+        img = _svg_png(r.to_svg(fr, st))
         h, w = img.shape[:2]
-        ax.imshow(img[: int(h * 0.62), int(w * 0.12): int(w * 0.88)])
-        ax.set_title(lab, fontsize=7.5, pad=3)
+        ax.imshow(img[int(h * 0.08): int(h * 0.55), int(w * 0.15): int(w * 0.85)])
+        ax.set_title(lab, fontsize=7.4, pad=3)
         ax.axis("off")
     fig.subplots_adjust(wspace=0.05)
     save(fig, "fig2_nmm_channels.png")
@@ -531,68 +654,145 @@ def fig_proto():
         return np.asarray(im.crop((max(xs.min() - pad, 0), max(ys.min() - pad, 0),
                                    min(xs.max() + pad, im.width), min(ys.max() + pad, im.height))))
 
-    fig = plt.figure(figsize=(7.4, 2.9))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.1, 0.95, 1.05], wspace=0.32)
-    a = fig.add_subplot(gs[0])
+    fig = plt.figure(figsize=(7.2, 5.4))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.15, 0.85], hspace=0.32, wspace=0.08)
+    a = fig.add_subplot(gs[0, 0])
     a.imshow(trim(G / "cad/preview_onepiece_120_iso.png"))
     a.axis("off")
-    a.set_title("(a) 시제품: 보안경 + LCD 12 cm", fontsize=7.6, loc="left")
-    b = fig.add_subplot(gs[1])
+    a.set_title("(a) 시제품: 3M 1611 보안경 + LCD (눈 앞 12 cm)", fontsize=7.6, loc="left")
+    b = fig.add_subplot(gs[0, 1])
     b.imshow(trim(G / "drawings/mic_motor_layout.png"))
     b.axis("off")
-    b.set_title("(b) 마이크 4 · 진동 모터 2", fontsize=7.6, loc="left")
-    c = fig.add_subplot(gs[2])
+    b.set_title("(b) 농인용 안경의 마이크 4개 · 진동 모터 2개 (위에서 본 모습)", fontsize=7.6, loc="left")
+    c = fig.add_subplot(gs[1, :])
     th = np.linspace(-180, 180, 721)
     bb = (1 + np.sin(np.radians(th))) / 2
     back = np.abs(th) > 90
     for lo, hi in ((-180, -90), (90, 180)):
         c.axvspan(lo, hi, color="#f3e3da", lw=0)
-    c.plot(th, np.sqrt(bb), color=C[2], lw=1.6, label="오른쪽 √b")
-    c.plot(th, np.sqrt(1 - bb), color=C[0], lw=1.6, label="왼쪽 √(1-b)")
-    c.text(-135, 1.07, "뒤: 2번", fontsize=6.2, ha="center", color=C[1])
-    c.text(135, 1.07, "뒤: 2번", fontsize=6.2, ha="center", color=C[1])
-    c.text(0, 1.07, "앞: 1번", fontsize=6.2, ha="center", color=INK2)
-    c.set_xticks([-180, -90, 0, 90, 180], ["-180°\n뒤", "-90°\n왼쪽", "0°\n정면", "90°\n오른쪽", "180°\n뒤"],
-                 fontsize=6.2)
-    c.set_ylim(0, 1.15)
+    c.plot(th, np.sqrt(bb), color=C[2], lw=1.6, label="오른쪽 모터 √b")
+    c.plot(th, np.sqrt(1 - bb), color=C[0], lw=1.6, label="왼쪽 모터 √(1-b)")
+    c.text(-135, 1.05, "뒤: 두 번 진동", fontsize=7, ha="center", color=C[1])
+    c.text(135, 1.05, "뒤: 두 번 진동", fontsize=7, ha="center", color=C[1])
+    c.text(0, 1.05, "앞: 한 번 진동", fontsize=7, ha="center", color=INK2)
+    c.set_xticks([-180, -90, 0, 90, 180], ["-180° 뒤", "-90° 왼쪽", "0° 정면", "90° 오른쪽", "180° 뒤"],
+                 fontsize=7)
+    c.set_ylim(0, 1.18)
     c.set_xlim(-180, 180)
     c.set_ylabel("명령 세기", fontsize=7.2)
     c.tick_params(axis="y", labelsize=6.8)
-    c.legend(fontsize=6.4, loc="lower center", bbox_to_anchor=(0.5, -0.02))
-    c.set_title("(c) 방향 → 진동 세기", fontsize=7.6, loc="left")
+    c.legend(fontsize=7, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    c.set_title("(c) 화자 방향 θ → 두 모터의 명령 세기 (b = (1+sin θ)/2, 설계값)", fontsize=7.6, loc="left")
     save(fig, "fig13_proto.png")
 
 
 # ---------------------------------------------------------------- 14/15. renderer features, SRP-PHAT (from presentation/assets)
+def _dashed_length(svg: str) -> float:
+    """Drawn length of the motion trail (dashed polylines) in an SVG frame; 0 if it leaves the card
+    (same rule as presentation.make_assets)."""
+    tot = 0.0
+    for m in re.finditer(r'<polyline points="([^"]+)"[^>]*stroke-dasharray', svg):
+        p = np.array([[float(v) for v in xy.split(",")] for xy in m.group(1).split()])
+        if (p[:, 1] > 380).any() or (p[:, 0] < 15).any() or (p[:, 0] > 345).any():
+            return 0.0
+        tot += float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())
+    return tot
+
+
 def fig_renderer():
-    """Stack the deck images made by presentation.make_assets (same renderer as the HUD)."""
-    from PIL import Image
-    A = ROOT / "presentation" / "assets"
-    top = Image.open(A / "channel_levels.png").convert("RGB")
-    b1 = Image.open(A / "nmm_wh_ksl_vs_asl.png").convert("RGB")
-    b2 = Image.open(A / "motion_off_on_ksl.png").convert("RGB")
-    W = top.width
-    h = int(b1.height * (W / 2) / b1.width)
-    b1 = b1.resize((W // 2, h))
-    b2 = b2.resize((W - W // 2, int(b2.height * (W - W // 2) / b2.width)))
-    hb = max(b1.height, b2.height)
-    out = Image.new("RGB", (W, top.height + hb), "#10141C")
-    out.paste(top, (0, 0))
-    out.paste(b1, (0, top.height))
-    out.paste(b2, (W // 2, top.height))
-    from PIL import ImageDraw, ImageFont
-    d = ImageDraw.Draw(out)
-    f = ImageFont.truetype("/System/Library/Fonts/Supplemental/AppleGothic.ttf", 48)
-    for xy, t in (((20, 14), "(a)"), ((20, top.height + 14), "(b)"), ((W // 2 + 20, top.height + 14), "(c)")):
-        d.text(xy, t, font=f, fill="#53E4C5")
-    out.save(OUT / "fig14_renderer.png")
-    print("wrote", OUT / "fig14_renderer.png")
+    """(a) channel levels + logged complexity, (b) KSL vs ASL wh-question face, (c) motion cues off/on -
+    the same renderer and player as the HUD (presentation.make_assets draws the dark slide versions)."""
+    from dataclasses import replace as _rep
+    from vovi_hud.sign.svgrender import PRESETS, SvgRenderer, Style
+
+    fig = plt.figure(figsize=(7.2, 4.6))
+    gs = fig.add_gridspec(2, 4, height_ratios=[1, 1], hspace=0.42, wspace=0.06)
+    fr = _base_frame()
+    variants = [("전체 골격\n손 3 · 몸 2 · 기본 표정", Style(hand=3, body=2, nmm_gain=1.0, motion=False)),
+                ("VOVI 기본 (sketch)\n손가락 부채 · 어깨 호", _rep(PRESETS["sketch"], motion=False)),
+                ("얼굴 채널 없음\n(손만 비교 조건)", _rep(PRESETS["manual_only"], motion=False)),
+                ("손을 점으로\n손 1", Style(hand=1, body=1, motion=False))]
+    for i, (lab, st) in enumerate(variants):
+        ax = fig.add_subplot(gs[0, i])
+        r = SvgRenderer(360, 400)
+        _, info = r.draw(fr, st)
+        ax.imshow(_svg_png(r.last_svg)[40:400, 20:340])
+        ax.axis("off")
+        ax.set_title(("(a) " if i == 0 else "") + lab, fontsize=7.2, pad=3)
+        ax.text(0.5, -0.03, f"도형 {info['primitives']}개 · 잉크 {info['ink'] * 100:.1f}%", transform=ax.transAxes,
+                ha="center", va="top", fontsize=6.8, color=C[0], weight="bold")
+    st = PRESETS["sketch"]
+    for i, (code, txt, want, lab) in enumerate((("ko", "회의실 어디에 있어요?", "어디", "(b) KSL 의문사 의문문\n눈썹 올림 + 눈 크게"),
+                                                ("en", "Where is the meeting?", "WHERE", "ASL wh-의문문\n미간 찌푸림 + 고개 앞으로"))):
+        seq, _, _ = _simulate(code, txt)
+        picks = dict(_pick(seq))
+        f = picks.get(want) or list(picks.values())[-1]
+        ax = fig.add_subplot(gs[1, i])
+        ax.imshow(_svg_png(SvgRenderer(360, 400).to_svg(f, st))[40:400, 20:340])
+        ax.axis("off")
+        ax.set_title(lab, fontsize=7.2, pad=3)
+    seq, _, _ = _simulate("ko", "회의실 어디에 있어요?")
+    frames = [f for _, f, _ in seq if f is not None]
+    off, on = SvgRenderer(360, 400), SvgRenderer(360, 400)
+    st_off = _rep(PRESETS["nmm_plain"], motion=False)
+    st_on = _rep(st_off, motion=True, depth=True, impact=True, amplify=1.3)
+    best, k = -1, 0
+    imgs = []
+    for j, f in enumerate(frames):
+        a = off.to_svg(f, st_off)
+        b = on.to_svg(f, st_on)
+        L = _dashed_length(b)
+        imgs.append((a, b))
+        if L > best:
+            best, k = L, j
+    for i, (svg, lab) in enumerate(((imgs[k][0], "(c) 기본 2D"), (imgs[k][1], "동작 증강\n궤적 · 깊이 · 임팩트 · ×1.3"))):
+        ax = fig.add_subplot(gs[1, 2 + i])
+        ax.imshow(_svg_png(svg)[40:400, 20:340])
+        ax.axis("off")
+        ax.set_title(lab if i else lab + "\n", fontsize=7.2, pad=3)
+    save(fig, "fig14_renderer.png")
 
 
 def fig_srp():
-    from PIL import Image
-    Image.open(ROOT / "presentation" / "assets" / "srp_phat_simulation.png").convert("RGB").save(OUT / "fig15_srp.png")
-    print("wrote", OUT / "fig15_srp.png")
+    """SRP-PHAT over direction for four simulated sources (vovi_hud.glasses_mic, synthetic noise)."""
+    from vovi_hud import glasses_mic as gm
+    fs, n = 32000, 4096
+    rng = np.random.default_rng(1)
+    th = np.arange(-180, 180, 1.0)
+
+    def curve(block):
+        d = gm.arrival_delays(th)
+        out = np.zeros(len(th))
+        for i, j in gm.PAIRS:
+            r = gm.gcc_phat(block[:, i], block[:, j], 8)
+            mid = len(r) // 2
+            lag = np.rint((d[:, j] - d[:, i]) * fs * 8).astype(int) + mid
+            out += r[np.clip(lag, 0, len(r) - 1)]
+        return out
+
+    def block(angle, snr_db):
+        src = rng.standard_normal(n + 64)
+        spec = np.fft.rfft(src)
+        f = np.fft.rfftfreq(len(src), 1 / fs)
+        spec[(f < 200) | (f > 6000)] = 0
+        src = np.fft.irfft(spec, len(src))
+        d = gm.arrival_delays(angle) * fs
+        sig = np.stack([gm.fractional_delay(src, di)[32:32 + n] for di in d], -1)
+        sig /= sig.std()
+        return sig + 10 ** (-snr_db / 20) * rng.standard_normal(sig.shape)
+
+    fig = plt.figure(figsize=(3.6, 3.5))
+    ax = fig.add_subplot(1, 1, 1, projection="polar")
+    ax.set_theta_zero_location("N")
+    ax.set_theta_direction(-1)
+    for a, c in zip((0, 60, 150, -120), (C[2], C[0], C[1], C[5])):
+        v = curve(block(a, 10))
+        v = (v - v.min()) / (v.max() - v.min())
+        ax.plot(np.radians(th), v, color=c, lw=1.6, label=f"음원 {a:+d}° → 추정 {th[np.argmax(v)]:+.0f}°")
+    ax.set_yticklabels([])
+    ax.set_xticks(np.radians([0, 90, 180, 270]), ["0° 정면", "90° 오른쪽", "180° 뒤", "-90° 왼쪽"], fontsize=7)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), fontsize=6.6, ncol=2)
+    save(fig, "fig15_srp.png")
 
 
 if __name__ == "__main__":
@@ -601,7 +801,7 @@ if __name__ == "__main__":
     for name, fn in [("pipeline", fig_pipeline), ("nmm", fig_nmm_gallery), ("sentences", fig_sentences),
                      ("intensity", fig_intensity), ("stt", fig_stt), ("stt_en", fig_stt_en),
                      ("denoise", fig_denoise), ("overlap", fig_overlap), ("latency", fig_latency),
-                     ("recog", fig_recog), ("glasses", fig_glasses), ("ksl", fig_ksl), ("proto", fig_proto),
+                     ("recog", fig_recog), ("ksl", fig_ksl), ("proto", fig_proto),
                      ("renderer", fig_renderer), ("srp", fig_srp)]:
         if not only or name in only:
             res = fn()

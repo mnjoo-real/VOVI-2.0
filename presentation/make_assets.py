@@ -24,6 +24,9 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from paper.make_figures import _pick, _simulate, _svg_png  # noqa: E402
+import paper.make_figures as _mf  # noqa: E402
+
+_mf.LIGHT = False                                   # slides keep the dark screen look
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "presentation" / "assets"
