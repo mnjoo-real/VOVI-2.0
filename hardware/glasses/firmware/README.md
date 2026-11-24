@@ -23,7 +23,25 @@
 | CS (왼쪽, 양쪽 눈 버전만) | D4 | 5 |
 | DC | D2 | 3 |
 | RES / RST | D3 | 4 |
-| BL / BLK (LCD만) | D0 | 1 |
+| BL / BLK (LCD만) | D0 — **마이크 4개일 때(`MICS 4`, 기본)는 3V3에 바로** | 1 |
+
+### 농인용 (기본 설정: `EYES 1`, `MICS 4`, `HAPTICS 1`) — 그림 `../drawings/wiring_deaf.png`
+| 부품 | XIAO 핀 | GPIO |
+|---|---|---|
+| 진동 모터 오른쪽 / 왼쪽 (NPN 베이스, 1 kΩ) | D5 / D9 | 6 / 8 |
+| 마이크 SCK (4개 공통) | D6 | 43 |
+| 마이크 WS (4개 공통) | D7 | 44 |
+| 마이크 SD: 오른쪽 쌍 (마이크 3·4) | D4 | 5 |
+| 마이크 SD: 왼쪽 쌍 (마이크 1·2) | D0 | 1 |
+| 마이크 L/R | 앞 마이크 → GND, 뒤 마이크 → 3V3 | |
+| 마이크 VDD / GND | 3V3 / GND | |
+
+- 마이크 4개 = I2S 2개(오른쪽 쌍 = 마스터, 왼쪽 쌍 = 슬레이브가 같은 SCK·WS를 받음) → **4개가 같은 순간에 녹음**된다.
+  두 I2S가 핀 2개를 함께 쓰는 설정은 컴파일만 확인 — **실제 보드에서 확인 필요** (안 되면 `MICS 2`: 오른쪽 쌍만).
+- D6·D7은 USB 시리얼(UART0) 기본 핀이라 **Tools > USB CDC On Boot: Enabled** (기본값) 필요 — 아니면 컴파일 오류로 알려 준다.
+- 노트북 확인: `python -m vovi_hud.glasses_mic vovi-glasses.local` → 0.5초마다 마이크 4개 소리 크기(dBFS)와 방향.
+  `--seconds 10 --out mics.wav`로 녹음. 하드웨어 없이: `python -m vovi_hud.glasses_mic --emulate --angle 60` + `python -m vovi_hud.glasses_mic`.
+- 양쪽 눈(`EYES 2`)은 D4가 왼쪽 화면 CS라 마이크와 함께 못 쓴다 (`MICS 0`).
 
 양쪽 눈 버전: 두 디스플레이의 VCC·GND·SCK·MOSI·DC·RST·BL은 같은 핀에 병렬로, **CS만 따로**(D1 오른쪽, D4 왼쪽).
 왼쪽 디스플레이 배선은 안경 브리지를 따라 넘긴다. 노트북이 눈별 정렬·반전을 적용한 두 JPEG를 보내고(`"VB"`), 안경은 각각 그린다.
@@ -63,4 +81,4 @@
 - 그림이 거꾸로/좌우 반대로 나오면 `CAM_VFLIP` / `CAM_HMIRROR`를 1로 (또는 노트북에서 `--hearing-cam-rotate 180`).
 - Wi-Fi가 약하면 `CAM_SIZE FRAMESIZE_QVGA` (320×240: 인식 정확도 약 2 %p 감소).
 - mDNS 이름: 농인용 `vovi-glasses.local`, 청인용 `vovi-hearing.local`.
-- 컴파일 확인 (2026-11-19, ESP32 Arduino core 3.3.11, GFX Library for Arduino 1.6.7, JPEGDEC 1.8.4, XIAO_ESP32S3 + OPI PSRAM): 농인용 양쪽 눈 978 KB (29 %), 청인용 1,039 KB (31 %). **실기 테스트는 부품 도착 후.**
+- 컴파일 확인 (2026-11-19, ESP32 Arduino core 3.3.11, GFX Library for Arduino 1.6.7, JPEGDEC 1.8.4, XIAO_ESP32S3 + OPI PSRAM): 농인용 양쪽 눈 978 KB (29 %), 청인용 1,039 KB (31 %). 2026-11-24 농인용 기본값 (한쪽 눈 + 모터 2 + 마이크 4): 1,004 KB (30 %). **실기 테스트는 부품 도착 후.**

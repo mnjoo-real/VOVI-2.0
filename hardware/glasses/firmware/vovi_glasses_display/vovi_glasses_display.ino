@@ -18,6 +18,9 @@
 //                                                             by themselves after hold ms)
 // Camera (vovi_hud/glasses_cam.py), port 3334, glasses -> laptop, laptop replies 'A' per frame:
 //   "VC" + uint32 BE length + JPEG                         (newest frame only: no lag builds up)
+// Microphones (vovi_hud/glasses_mic.py), port 3336, glasses -> laptop, continuous, no replies:
+//   once:  "VM" + uint8 channels + uint8 bits (16) + uint32 BE sample rate
+//   then:  "VA" + uint16 BE frames + frames x channels x int16 LE (channel order: mic 1, 2, 3, 4)
 // The laptop already applies each eye's alignment (convergence, calibration) and optical flip,
 // so the glasses just draw. Two displays share the SPI bus, DC, RST and backlight; each has its
 // own CS pin, driven here (the bus itself has no CS) - both CS low during init = same setup.
@@ -27,9 +30,11 @@
 #include <Arduino_GFX_Library.h>
 #include <JPEGDEC.h>
 #include "secrets.h"            // WIFI_SSID, WIFI_PASS
+#include "driver/i2s_std.h"     // microphones (ESP-IDF I2S driver; up here so the Arduino prototypes see it)
+#include "driver/gpio.h"
 
 // ---- configuration -----------------------------------------------------------------------
-#define EYES 2                  // 1 = monocular, 2 = binocular
+#define EYES 1                  // 1 = monocular, 2 = binocular (binocular needs D4 for the 2nd CS: MICS 0)
 #define ROTATION 0              // 0 = glasses (240x280 portrait); watch: 1 or 3 (280x240 landscape)
 #define HAS_CAMERA 0            // 1 = hearing person's glasses: XIAO ESP32S3 Sense (camera board attached)
 #define CAM_SIZE FRAMESIZE_VGA  // 640x480 (QVGA 320x240 if Wi-Fi is weak: recognition lost ~2 points on 320)
@@ -39,6 +44,16 @@
 #if HAS_CAMERA
 #include "esp_camera.h"     // part of the ESP32 Arduino core (esp32-camera)
 #endif
+// ---- microphones (hardware/glasses/drawings/wiring_deaf.png): INMP441 I2S, all on one clock ----------
+// 4: mic 1+2 (left temple) on D0, mic 3+4 (right temple) on D4, SCK D6, WS D7 shared -> two I2S ports, the
+//    second one a slave of the first, so the 4 channels are sampled at the same instants (time differences
+//    between ALL mics, left-right included). The LCD backlight is then wired to 3V3 (D0 is a mic line).
+// 2: right temple pair only (D4); the backlight stays on D0.   0: no mics.
+// In each pair the front mic has L/R -> GND (left slot), the back mic L/R -> 3V3 (right slot).
+#define MICS 4
+#define MIC_RATE 32000          // samples/s per mic (front-back 104 mm = 0.30 ms = ~10 samples)
+#define MIC_SHIFT 14            // INMP441 24-bit in a 32-bit slot -> int16 (14 = x4 gain; 16 = no gain)
+#define MIC_PORT 3336
 #define DISPLAY_ST7789_280      // 1.69" 240x280 IPS LCD (bought)
 // #define DISPLAY_ST7789_240   // 1.54" 240x240 IPS LCD
 // #define DISPLAY_SSD1351_128  // 1.5" 128x128 RGB OLED
@@ -48,9 +63,23 @@
 #define PIN_MOSI   9   // D10
 #define PIN_DC     3   // D2
 #define PIN_RST    4   // D3
+#if MICS == 4
+#define PIN_BL    -1   // backlight wired to 3V3 (D0 is mic 1+2's data line)
+#else
 #define PIN_BL     1   // D0  (LCD backlight; OLED has none)
+#endif
 #define PIN_CS_R   2   // D1  right display (the only one when EYES == 1)
-#define PIN_CS_L   5   // D4  left display
+#define PIN_CS_L   5   // D4  left display (EYES 2 only)
+#define PIN_MIC_SCK  43  // D6  I2S bit clock (shared)
+#define PIN_MIC_WS   44  // D7  I2S word select (shared)
+#define PIN_MIC_SD_R  5  // D4  mic 3 + 4 (right temple)
+#define PIN_MIC_SD_L  1  // D0  mic 1 + 2 (left temple)
+#if MICS > 0 && EYES == 2
+#error "mics use D4 (the 2nd display's CS): set EYES 1 or MICS 0"
+#endif
+#if MICS > 0 && !ARDUINO_USB_CDC_ON_BOOT
+#error "set Tools > USB CDC On Boot: Enabled (Serial must stay off D6/D7, which carry the mic clocks)"
+#endif
 
 // ---- vibration motors (hardware/haptics/README.md): NPN transistor per motor, PWM on the free pins
 #define HAPTICS 1               // 0 = no motors attached
@@ -165,6 +194,97 @@ void message(const String &s) {
   gfx->println(s);
 }
 
+#if MICS > 0
+// ---- microphones ------------------------------------------------------------------------------------
+i2s_chan_handle_t micRx[2] = {nullptr, nullptr};   // [0] = right pair (master, makes the clock), [1] = left pair (slave)
+WiFiServer micServer(MIC_PORT);
+#define MIC_BLOCK 256                                // frames per block (8 ms at 32 kHz)
+
+static i2s_std_config_t micConfig(int sd) {
+  i2s_std_config_t c = {};
+  c.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(MIC_RATE);
+  c.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO);
+  c.gpio_cfg.mclk = I2S_GPIO_UNUSED;
+  c.gpio_cfg.bclk = (gpio_num_t)PIN_MIC_SCK;
+  c.gpio_cfg.ws = (gpio_num_t)PIN_MIC_WS;
+  c.gpio_cfg.dout = I2S_GPIO_UNUSED;
+  c.gpio_cfg.din = (gpio_num_t)sd;
+  return c;
+}
+
+bool micBegin() {
+  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+  cc.dma_desc_num = 6;
+  cc.dma_frame_num = MIC_BLOCK;
+#if MICS == 4
+  // the slave first: it routes SCK / WS (input) to I2S1; the master then drives the same two pins
+  i2s_chan_config_t cs = cc;
+  cs.id = I2S_NUM_1;
+  cs.role = I2S_ROLE_SLAVE;
+  i2s_std_config_t sl = micConfig(PIN_MIC_SD_L);
+  if (i2s_new_channel(&cs, nullptr, &micRx[1]) != ESP_OK || i2s_channel_init_std_mode(micRx[1], &sl) != ESP_OK) return false;
+#endif
+  i2s_std_config_t ms = micConfig(PIN_MIC_SD_R);
+  if (i2s_new_channel(&cc, nullptr, &micRx[0]) != ESP_OK || i2s_channel_init_std_mode(micRx[0], &ms) != ESP_OK) return false;
+#if MICS == 4
+  // the master set SCK / WS to output only: turn their input back on so the slave still hears them
+  gpio_set_direction((gpio_num_t)PIN_MIC_SCK, GPIO_MODE_INPUT_OUTPUT);
+  gpio_set_direction((gpio_num_t)PIN_MIC_WS, GPIO_MODE_INPUT_OUTPUT);
+  if (i2s_channel_enable(micRx[1]) != ESP_OK) return false;     // waiting for the clock before it starts
+#endif
+  return i2s_channel_enable(micRx[0]) == ESP_OK;
+}
+
+static inline int16_t micSample(int32_t v) {
+  int32_t s = v >> MIC_SHIFT;
+  return s > 32767 ? 32767 : s < -32768 ? -32768 : (int16_t)s;
+}
+
+// runs on core 0: always drains the DMA (so the two ports stay in step), sends when a laptop is connected
+void micTask(void *) {
+  static int32_t raw[2][MIC_BLOCK * 2];
+  static uint8_t out[4 + MIC_BLOCK * MICS * 2];
+  micServer.begin();
+  micServer.setNoDelay(true);
+  WiFiClient c;
+  uint32_t blocks = 0;
+  for (;;) {
+    size_t got[2] = {0, 0};
+#if MICS == 4
+    i2s_channel_read(micRx[1], raw[1], sizeof(raw[1]), &got[1], portMAX_DELAY);
+#endif
+    i2s_channel_read(micRx[0], raw[0], sizeof(raw[0]), &got[0], portMAX_DELAY);
+    if (!c || !c.connected()) {
+      c = micServer.available();
+      if (c) {
+        c.setNoDelay(true);
+        uint8_t h[8] = {'V', 'M', MICS, 16, (uint8_t)(MIC_RATE >> 24), (uint8_t)(MIC_RATE >> 16), (uint8_t)(MIC_RATE >> 8), (uint8_t)MIC_RATE};
+        c.write(h, 8);
+        Serial.println("mic: laptop connected");
+      }
+      continue;
+    }
+    size_t frames = got[0] / 8;
+#if MICS == 4
+    frames = min(frames, got[1] / 8);
+#endif
+    out[0] = 'V'; out[1] = 'A'; out[2] = frames >> 8; out[3] = frames & 0xFF;
+    int16_t *o = (int16_t *)(out + 4);                // little-endian on the ESP32-S3
+    for (size_t i = 0; i < frames; i++) {
+#if MICS == 4
+      *o++ = micSample(raw[1][2 * i]);                // mic 1: left temple front (left slot)
+      *o++ = micSample(raw[1][2 * i + 1]);            // mic 2: left temple back
+#endif
+      *o++ = micSample(raw[0][2 * i]);                // mic 3: right temple front
+      *o++ = micSample(raw[0][2 * i + 1]);            // mic 4: right temple back
+    }
+    size_t n = 4 + frames * MICS * 2;
+    if (c.write(out, n) != n) { c.stop(); Serial.println("mic: laptop gone"); }
+    else if (++blocks % 1000 == 0) Serial.printf("mic: %lu blocks sent\n", blocks);
+  }
+}
+#endif
+
 #if HAS_CAMERA
 // ---- camera (XIAO ESP32S3 Sense camera connector; none of these pins is used by the displays) ----
 WiFiServer camServer(CAM_PORT);
@@ -224,7 +344,7 @@ void setup() {
   pinMode(PIN_CS_L, OUTPUT);
 #endif
   select('B');                                  // both displays get the same init sequence
-#if defined(DISPLAY_ST7789_240) || defined(DISPLAY_ST7789_280)
+#if (defined(DISPLAY_ST7789_240) || defined(DISPLAY_ST7789_280)) && PIN_BL >= 0
   pinMode(PIN_BL, OUTPUT);
   digitalWrite(PIN_BL, HIGH);
 #endif
@@ -243,9 +363,13 @@ void setup() {
   if (cameraBegin()) xTaskCreatePinnedToCore(cameraTask, "camera", 8192, nullptr, 1, nullptr, 0);
   else { message("no camera"); delay(2000); }
 #endif
+#if MICS > 0
+  if (micBegin()) xTaskCreatePinnedToCore(micTask, "mic", 6144, nullptr, 2, nullptr, 0);
+  else { message("no mics"); delay(2000); }
+#endif
   message(WiFi.localIP().toString());           // the laptop needs this address
-  Serial.printf("ready: %s:%d, %d display(s)%s\n", WiFi.localIP().toString().c_str(), PORT, EYES,
-                HAS_CAMERA ? ", camera on port 3334" : "");
+  Serial.printf("ready: %s:%d, %d display(s)%s, %d mic(s)%s\n", WiFi.localIP().toString().c_str(), PORT, EYES,
+                HAS_CAMERA ? ", camera on port 3334" : "", MICS, MICS ? " on port 3336" : "");
 }
 
 void loop() {
