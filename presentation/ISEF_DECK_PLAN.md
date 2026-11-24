@@ -685,6 +685,8 @@ VOVI는 농인과 청인이 서로를 이해하고, 서로에게 이해받도록
 
 7분 버전 (참고): 1 · 2 · 3+4 · 5+6 · 7 · 9+10 · 12 · 13.
 
+**10분 슬라이드 (13장, 2026-11-25)**: Claude Slides 아티팩트 https://claude.ai/artifact/97ATAkfKSCvGxrSYMEp6p9 (비공개 — 공유는 페이지의 Share 메뉴). 각 장 발표자 노트 = 4.2 스크립트. 슬라이드 원본 사본: `presentation/deck/project/`.
+
 ### 4.4 만들어 둔 발표용 이미지 (`presentation/assets/`, 2026-11-25)
 
 모두 `.venv/bin/python -m presentation.make_assets` 로 다시 만들 수 있다 (프로젝트 코드에서 직접 계산, 측정값 아님은 그림에 표시).

@@ -1,0 +1,22 @@
+<section id="live" class="alt">
+<div class="nav"><p>TWO-WAY</p><p>MULTIMODAL</p><p class="on">LIVE</p><p>SIGN LANGUAGE TRANSLATOR</p><p>GLASSES</p></div>
+<h2 class="head">Translation at the speed of conversation.</h2>
+<div class="pipe in" style="--i:1;">
+<div class="box"><p class="bt">Deaf glasses</p><p class="bs">ESP32-S3 · shows JPEG frames · drives motors · streams 4 mics</p></div>
+<p class="arr">⇄</p>
+<div class="box mint" style="flex:1.4;"><p class="bt">Laptop — CPU only, offline</p><p class="bs">VAD (ends after 0.7 s silence) → STT → gloss → render · keypoints → sign ends after 0.5 s rest → classify</p></div>
+<p class="arr">⇄</p>
+<div class="box"><p class="bt">Hearing glasses</p><p class="bs">ESP32-S3 + ESP32-CAM · streams camera · shows text</p></div>
+</div>
+<p class="small">Wi-Fi: next frame only after ACK, always the latest frame → delay never piles up, only fps drops</p>
+<div class="nums" style="margin-top:24px;">
+<div class="num in" style="--i:2;"><p class="n">0.39 s</p><p class="l">speech end → caption<br>median, 26 live utterances</p></div>
+<div class="num in" style="--i:3;"><p class="n">0.55 s</p><p class="l">speech end → first sign<br>median, n = 24</p></div>
+<div class="num in" style="--i:4;"><p class="n">6 ms</p><p class="l">sign classification<br>per sign, ONNX on CPU</p></div>
+<div class="num in" style="--i:5;"><p class="n">8.6 ms</p><p class="l">avatar rendering<br>per frame</p></div>
+</div>
+<p class="small" style="color:#D97757;">Not yet measured: Wi-Fi latency to the glasses · sign → text end-to-end on the glasses camera</p>
+<div class="foot"><p class="ft">Intel i7-7820HQ, no GPU · SenseVoice · VOVI 1.0 (45.06 s → 1.48 s) was a different pipeline</p><div class="chips"><p class="chip fill">MEASURED</p></div></div>
+<aside>안경은 화면 표시와 카메라·마이크 전송만 하고, 계산은 노트북이 합니다. 무선 전송은 항상 최신 프레임만 보내서, 무선이 느려도 지연이 쌓이지 않습니다. 실제 마이크로 말한 26개 발화에서, 말이 끝난 뒤 자막까지 중앙값 0.39초, 수어 아바타 시작까지 0.55초였습니다. 수어 한 단어 분류는 6밀리초입니다. 안경까지의 무선 지연은 두 안경을 연결해 측정할 예정입니다. (50초)
+주의: "스트리밍 번역"이라고 하지 않는다 — STT와 인식은 구간 단위.</aside>
+</section>

@@ -1,0 +1,35 @@
+<section id="twoway" class="alt">
+<div class="nav"><p class="on">TWO-WAY</p><p>MULTIMODAL</p><p>LIVE</p><p>SIGN LANGUAGE TRANSLATOR</p><p>GLASSES</p></div>
+<h2 class="head">Two users. Two languages. One conversation.</h2>
+<p class="rowlabel blue" style="margin-top:8px;">Hearing → Deaf · speech to sign</p>
+<div class="pipe in" style="--i:1;">
+<div class="box blue"><p class="bt">Voice</p><p class="bs">laptop mic, 16 kHz</p></div>
+<p class="arr blue">→</p>
+<div class="box blue"><p class="bt">STT</p><p class="bs">SenseVoice (ko) · Whisper small.en</p></div>
+<p class="arr blue">→</p>
+<div class="box blue"><p class="bt">Gloss + sentence type</p><p class="bs">Kiwi morphemes · ASL rules</p></div>
+<p class="arr blue">→</p>
+<div class="box blue"><p class="bt">Sign clips + grammar face</p><p class="bs">dictionary retrieval · NMM</p></div>
+<p class="arr blue">→</p>
+<div class="box mint"><p class="bt">Deaf user’s glasses</p><p class="bs">captions + sign avatar</p></div>
+</div>
+<p class="rowlabel mint" style="margin-top:16px;">Deaf → Hearing · sign to text</p>
+<div class="pipe in" style="--i:3;">
+<div class="box mint"><p class="bt">Hearing user’s glasses</p><p class="bs">recognised words</p></div>
+<p class="arr mint">←</p>
+<div class="box mint"><p class="bt">Sign recognition</p><p class="bs">Transformer, word level</p></div>
+<p class="arr mint">←</p>
+<div class="box mint"><p class="bt">Keypoints</p><p class="bs">MediaPipe Holistic, 15 fps</p></div>
+<p class="arr mint">←</p>
+<div class="box mint"><p class="bt">Glasses camera</p><p class="bs">ESP32-CAM / laptop webcam</p></div>
+<p class="arr mint">←</p>
+<div class="box"><p class="bt">Signing</p><p class="bs">Deaf user</p></div>
+</div>
+<div class="card in" style="--i:5; margin-top:16px; flex-direction:row; align-items:center; gap:24px;">
+<p style="font-size:28px; font-weight:700; color:#F4F6F8;">One laptop · CPU only · offline</p>
+<p class="small">all AI runs here — the glasses only display, film, listen and vibrate</p>
+</div>
+<div class="foot"><p class="ft">VOVI · Team VoVi</p><div class="chips"><p class="chip fill">BUILT</p></div></div>
+<aside>VOVI는 두 사람이 모두 안경을 씁니다. 청인의 말은 음성 인식 후 수어 단어 순서로 바뀌고, 실제 수어자의 동작에 문장 문법에 맞는 표정을 덧입혀 농인의 안경에 보여 줍니다. 농인의 수어는 청인 안경의 카메라가 찍어, 인식된 단어를 청인의 안경에 글자로 띄웁니다. 계산은 GPU 없는 노트북 한 대가 인터넷 없이 합니다. (40초)
+주의: 아래 방향은 "번역"이 아니라 "단어 인식"이라고 말한다.</aside>
+</section>

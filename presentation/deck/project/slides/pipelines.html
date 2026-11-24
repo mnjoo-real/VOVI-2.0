@@ -1,0 +1,36 @@
+<section id="pipelines">
+<div class="nav"><p>TWO-WAY</p><p>MULTIMODAL</p><p>LIVE</p><p class="on">SIGN LANGUAGE TRANSLATOR</p><p>GLASSES</p></div>
+<h2 class="head">Recognition and production: two complementary pipelines</h2>
+<p class="rowlabel mint">Sign → Text · isolated sign recognition (ISLR, word level)</p>
+<div class="pipe in" style="--i:1;">
+<div class="box mint"><p class="bt">Sign video</p><p class="bs">15 fps</p></div>
+<p class="arr mint">→</p>
+<div class="box mint"><p class="bt">Keypoints</p><p class="bs">body 19 pts + both hands</p></div>
+<p class="arr mint">→</p>
+<div class="box mint"><p class="bt">Normalise</p><p class="bs">shoulder centre &amp; width, 64 frames</p></div>
+<p class="arr mint">→</p>
+<div class="box mint"><p class="bt">Transformer</p><p class="bs">4 layers, d 256, mean pool</p></div>
+<p class="arr mint">→</p>
+<div class="box mint"><p class="bt">Gloss</p><p class="bs">ASL 500 · KSL 2,771 words</p></div>
+</div>
+<p class="rowlabel blue" style="margin-top:8px;">Text → Sign · retrieval-based production (not generative)</p>
+<div class="pipe in" style="--i:3;">
+<div class="box blue"><p class="bt">Text</p><p class="bs">STT output</p></div>
+<p class="arr blue">→</p>
+<div class="box blue"><p class="bt">Analyse</p><p class="bs">Kiwi morphemes · ASL word-order rules</p></div>
+<p class="arr blue">→</p>
+<div class="box blue"><p class="bt">Gloss + type</p><p class="bs">question · negation · condition</p></div>
+<p class="arr blue">→</p>
+<div class="box blue"><p class="bt">Retrieve clips</p><p class="bs">real signers’ motion, blended</p></div>
+<p class="arr blue">→</p>
+<div class="box mint"><p class="bt">Overlay</p><p class="bs">grammar face · intensity · mouthing</p></div>
+</div>
+<table class="data in" style="--i:5; margin-top:8px;">
+<tr><th style="width:30%;">Dataset</th><th style="width:36%;">Dictionary (production)</th><th style="width:34%;">Recognition</th></tr>
+<tr><td>ASL Citizen (NeurIPS 2023)</td><td>2,710 clips</td><td>signer-independent split</td></tr>
+<tr><td>AI-Hub 수어 영상</td><td>3,022 clips (KSL)</td><td>train: 16 signers</td></tr>
+<tr><td>공유마당 수어 (CC BY)</td><td>3,152 clips (KSL)</td><td>test: unseen signer &amp; tracker</td></tr>
+</table>
+<div class="foot"><p class="ft">Continuous recognition &amp; sentence translation: future work</p><div class="chips"><p class="chip fill">BUILT · MEASURED</p></div></div>
+<aside>수어 → 글자 쪽은 몸과 양손의 키포인트를 어깨 기준으로 정규화해 트랜스포머로 수어 단어를 분류하는 고립 수어 인식입니다. 문장 번역은 다음 단계입니다. 글자 → 수어 쪽은 생성 모델이 아니라, 사전에서 실제 수어자의 동작을 찾아 잇고 문법 표정을 덧입히는 방식이라 손 모양이 틀어질 위험이 적습니다. 데이터는 미국수어 ASL Citizen, 한국수어 AI-Hub와 공유마당을 썼고, 한국수어 사전은 6,174개입니다. (50초)</aside>
+</section>
