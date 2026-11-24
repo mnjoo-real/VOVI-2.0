@@ -97,6 +97,7 @@ python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-h
 | **`cad/stl/plates/`** | **출력용 판 STL 4종** (X1 Carbon 256 mm 판, 출력 방향·배치·마우스 이어 포함) — `PRINT.md` |
 | `cad/stl/parts/` | 부품별 STL (설계 방향). `cad/make_plates.py`가 모든 `.scad`에서 다시 생성 |
 | `cad/pods.scad` | 전자부품 포드(XIAO + 배터리 + 스위치), 카메라 포드(청인용, XIAO Sense) |
+| `cad/cam_esp32.scad` · `cad/glasses_hearing.scad` | **ESP32-CAM 카메라 포드** (왼쪽 다리, Sense 대신) · 청인용 안경 전체 조립 — `FINAL_DESIGN.md` 6장 |
 | `cad/preview_*.png` | 위·옆·정면 렌더링 (빨간 선 = 중심 광선) |
 | `cad/bench_jig.scad` | **지금 출력할 것**: 벤치 테스트 지그 (눈금 레일 + 디스플레이·렌즈·하프 미러 받침) + 공차 테스트 판 |
 | `firmware/` | ESP32-S3: Wi-Fi로 JPEG 화면을 받아 LCD/OLED에 표시 (`firmware/README.md`) |

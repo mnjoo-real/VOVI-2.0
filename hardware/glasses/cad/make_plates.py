@@ -44,6 +44,8 @@ PARTS = {
     "elec_lid": ("pods.scad", "elec_lid", {}, "flip", False),
     "cam_pod": ("pods.scad", "cam_pod", {}, "none", False),
     "cam_lid": ("pods.scad", "cam_lid", {}, "flip", False),
+    "cam32_pod": ("cam_esp32.scad", "pod", {}, "side", False),
+    "cam32_lid": ("cam_esp32.scad", "lid", {}, "none", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
     "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
     "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
@@ -58,6 +60,8 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "B_module_left_camera": (["housing_L", "lid_L", "carriage_L", "bs_clamp_L", "cam_pod", "cam_lid"], 1,
                              "left display module (deaf binocular) + camera pod (hearing)"),
     "C_frame": (["frame_front", "nose_arm_R", "nose_arm_L", "temple_R", "temple_L"], 3, "printed glasses frame - one per pair of glasses"),
+    "F_camera_esp32": (["cam32_pod", "cam32_lid"], 1,
+                       "ESP32-CAM camera pod for the left temple (hearing glasses) - measure the parts first"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
