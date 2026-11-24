@@ -34,6 +34,11 @@
 #include "driver/gpio.h"
 
 // ---- configuration -----------------------------------------------------------------------
+// BOARD 0 = Seeed XIAO ESP32S3 (deaf glasses: display + 2 motors + 4 mics)
+// BOARD 1 = ESP32-S3 Super Mini (hearing glasses display; the camera is a separate ESP32-CAM,
+//           firmware ../vovi_esp32cam). Arduino: Tools > Board "ESP32S3 Dev Module", PSRAM "QSPI PSRAM",
+//           Flash Size "4MB", USB CDC On Boot "Enabled". Display only: no motors, no mics.
+#define BOARD 0
 #define EYES 1                  // 1 = monocular, 2 = binocular (binocular needs D4 for the 2nd CS: MICS 0)
 #define ROTATION 0              // 0 = glasses (240x280 portrait); watch: 1 or 3 (280x240 landscape)
 #define HAS_CAMERA 0            // 1 = hearing person's glasses: XIAO ESP32S3 Sense (camera board attached)
@@ -50,7 +55,11 @@
 //    between ALL mics, left-right included). The LCD backlight is then wired to 3V3 (D0 is a mic line).
 // 2: right temple pair only (D4); the backlight stays on D0.   0: no mics.
 // In each pair the front mic has L/R -> GND (left slot), the back mic L/R -> 3V3 (right slot).
+#if BOARD == 1
+#define MICS 0
+#else
 #define MICS 4
+#endif
 #define MIC_RATE 32000          // samples/s per mic (front-back 104 mm = 0.30 ms = ~10 samples)
 #define MIC_SHIFT 14            // INMP441 24-bit in a 32-bit slot -> int16 (14 = x4 gain; 16 = no gain)
 #define MIC_PORT 3336
@@ -58,7 +67,19 @@
 // #define DISPLAY_ST7789_240   // 1.54" 240x240 IPS LCD
 // #define DISPLAY_SSD1351_128  // 1.5" 128x128 RGB OLED
 
-// ---- wiring (XIAO ESP32S3 pin labels -> GPIO) ----------------------------------------------
+// ---- wiring --------------------------------------------------------------------------------
+#if BOARD == 1
+// ESP32-S3 Super Mini: the printed numbers ARE the GPIOs; one row along one long edge (1-7),
+// no strapping pins (0, 3, 45, 46) and not the USB pins (19, 20)
+#define PIN_CS_R   1
+#define PIN_BL     2
+#define PIN_SCK    4
+#define PIN_MOSI   5
+#define PIN_DC     6
+#define PIN_RST    7
+#define PIN_CS_L  -1
+#else
+// XIAO ESP32S3 pin labels -> GPIO
 #define PIN_SCK    7   // D8
 #define PIN_MOSI   9   // D10
 #define PIN_DC     3   // D2
@@ -70,10 +91,14 @@
 #endif
 #define PIN_CS_R   2   // D1  right display (the only one when EYES == 1)
 #define PIN_CS_L   5   // D4  left display (EYES 2 only)
+#endif
 #define PIN_MIC_SCK  43  // D6  I2S bit clock (shared)
 #define PIN_MIC_WS   44  // D7  I2S word select (shared)
 #define PIN_MIC_SD_R  5  // D4  mic 3 + 4 (right temple)
 #define PIN_MIC_SD_L  1  // D0  mic 1 + 2 (left temple)
+#if BOARD == 1 && EYES == 2
+#error "the Super Mini build (hearing glasses) is wired for one display: EYES 1"
+#endif
 #if MICS > 0 && EYES == 2
 #error "mics use D4 (the 2nd display's CS): set EYES 1 or MICS 0"
 #endif
@@ -82,7 +107,11 @@
 #endif
 
 // ---- vibration motors (hardware/haptics/README.md): NPN transistor per motor, PWM on the free pins
+#if BOARD == 1
+#define HAPTICS 0               // hearing glasses: no motors
+#else
 #define HAPTICS 1               // 0 = no motors attached
+#endif
 // 2 motors (2026-11-24): one per temple. The laptop still sends 4 amplitudes (R-front, R-back, L-front,
 // L-back); each side's pair is merged with the same energy model (sqrt(a^2 + b^2)), so left/right and
 // "both = in front" come through unchanged. D6/D7 are free again (D6 is the boot-log pin).
@@ -356,7 +385,7 @@ void setup() {
   WiFi.setSleep(false);                         // no power-save pauses: steady frame timing
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   while (WiFi.status() != WL_CONNECTED) delay(200);
-  MDNS.begin(HAS_CAMERA ? "vovi-hearing" : (ROTATION & 1) ? "vovi-watch" : "vovi-glasses");   // laptop can use <name>.local
+  MDNS.begin((HAS_CAMERA || BOARD == 1) ? "vovi-hearing" : (ROTATION & 1) ? "vovi-watch" : "vovi-glasses");   // laptop can use <name>.local
   server.begin();
   server.setNoDelay(true);
 #if HAS_CAMERA

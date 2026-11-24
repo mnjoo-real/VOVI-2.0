@@ -97,6 +97,7 @@ python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-h
 | **`cad/stl/plates/`** | **출력용 판 STL 4종** (X1 Carbon 256 mm 판, 출력 방향·배치·마우스 이어 포함) — `PRINT.md` |
 | `cad/stl/parts/` | 부품별 STL (설계 방향). `cad/make_plates.py`가 모든 `.scad`에서 다시 생성 |
 | `cad/pods.scad` | 전자부품 포드(XIAO + 배터리 + 스위치), 카메라 포드(청인용, XIAO Sense) |
+| `cad/pod_preview.scad` | 전자 포드 안 모습 (미리보기만): 배터리 · 보드 · 스위치 (+ 청인용 LDO) — `cad/preview_pod_{xiao,supermini}_{open,exploded}.png` |
 | `cad/near_eye.scad` | **근접 화면 버전** (투명 OLED / LCD / LCD + 렌즈를 눈 바로 앞에, 옆 광학 하우징 없음) — `FINAL_DESIGN.md` 7장 (초점 문제 주의) |
 | `cad/haptic_parts.scad` · `cad/glasses_deaf_haptics.scad` | **진동 모터 클립·컵** (속 빈 다리에 끼워 미끄러짐) · 농인용 안경 + 모터 조립 — `FINAL_DESIGN.md` 4장 |
 | `cad/cam_esp32.scad` · `cad/glasses_hearing.scad` | **ESP32-CAM 카메라 포드** (왼쪽 다리, Sense 대신) · 청인용 안경 전체 조립 — `FINAL_DESIGN.md` 6장 |

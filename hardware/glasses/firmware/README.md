@@ -49,6 +49,22 @@
 배터리: XIAO 뒷면 BAT+/BAT- 패드에 3.7 V LiPo (충전은 USB-C로). **USB-C에 가까운 패드가 BAT−** (Seeed 위키).
 배터리로 켜면 5V 핀은 0 V — 디스플레이 VCC는 반드시 **3V3** (최대 700 mA, 디스플레이 2개 충분).
 
+### 청인용 (2026-11-24): 화면 = ESP32-S3 Super Mini, 카메라 = ESP32-CAM — 그림 `../drawings/wiring_hearing.png`
+| 보드 | 스케치 | Arduino 설정 |
+|---|---|---|
+| ESP32-S3 Super Mini (화면) | `vovi_glasses_display` 에서 **`#define BOARD 1`** | 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash Size "4MB", USB CDC On Boot "Enabled" |
+| ESP32-CAM AI-Thinker (카메라) | **`vovi_esp32cam`** (새로, `secrets.h` 따로) | 보드 "AI Thinker ESP32-CAM" · 업로드는 ESP32-CAM-MB |
+
+| LCD 핀 | Super Mini GPIO |
+|---|---|
+| CS / BLK / SCL / SDA / DC / RES | 1 / 2 / 4 / 5 / 6 / 7 (한쪽 긴 변에 나란히, 부팅 핀 0·3·45·46과 USB 19·20은 피함) |
+| VCC / GND | 3V3 / GND |
+
+- 이름: 화면 `vovi-hearing.local` (포트 3333), 카메라 `vovi-hearing-cam.local` (포트 3334, 프로토콜은 Sense 카메라와 같음 → 노트북 코드 그대로).
+- 노트북: `python -m vovi_hud.app ... --hearing-glasses vovi-hearing.local --hearing-cam vovi-hearing-cam.local:3334`
+- ESP32-CAM 전원은 **3.3 V LDO → 3V3 핀** (5V 핀에 배터리 직접 연결 금지). 흰색 LED(GPIO4)는 꺼 둠.
+- Super Mini는 핀 헤더가 납땜되어 오므로, 포드에 넣으려면 헤더를 떼거나 바짝 잘라 선을 직접 납땜.
+
 ## 실행
 ```bash
 # 안경 없이 시험: 이 컴퓨터에서 가짜 안경 창 띄우기

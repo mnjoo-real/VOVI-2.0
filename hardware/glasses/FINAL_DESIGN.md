@@ -180,6 +180,11 @@
 
 ## 6. 카메라 포드 — ESP32-CAM (청인용, 1차 설계 2026-11-24)
 
+**청인용 보드 확정 (2026-11-24)**: 화면 = **ESP32-S3 Super Mini** (기존 XIAO 전자 포드에 그대로 들어감: 포드 길이·높이는 배터리가 정함),
+카메라 = **ESP32-CAM**. 배선도 `drawings/wiring_hearing.png`, 펌웨어 `vovi_glasses_display` (`BOARD 1`) + `vovi_esp32cam`. 농인용은 XIAO 그대로.
+
+![청인용 안경 배선도](drawings/wiring_hearing.png)
+
 파일: `cad/cam_esp32.scad` (포드·뚜껑) · `cad/glasses_hearing.scad` (청인용 안경 전체 조립) ·
 출력 판 `cad/stl/plates/F_camera_esp32.stl` (약 10 g, 0.4~0.5 h) · 미리보기 `cad/preview_cam_esp32.png`, `cad/preview_hearing_*.png`
 

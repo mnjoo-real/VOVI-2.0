@@ -14,6 +14,9 @@
 PART = "assembly";
 
 xiao     = [21.5, 17.6, 1.2];   // board MEASURED 2026-11-24: 21.5 x 17.6, 4.5 thick with the shield can, USB-C sticks out 1.3, U.FL at the far end from the USB
+// hearing glasses: ESP32-S3 Super Mini (about 23 x 18 mm, pin headers removed or cut flush) - it fits the same pod:
+// the pod length is set by the battery (40 > 23 + 14) and its height by the battery (26 > 18).
+supermini = [23.0, 18.0, 1.2];  // MEASURE when it arrives
 xiao_h   = 6;                   // board + parts (4.5), widened so the SS-12F15 switch body (5.5 wide) hangs above the XIAO
 sense_h  = 16;                  // XIAO + Sense board stack (wiki 15) incl. camera connector; heat sink adds height - MEASURE
 battery  = [40, 26, 6.5];       // YJ602535 (35 x 25 x 6 mm, 500 mAh) + PCM / tape bulge / wire bend room
@@ -40,7 +43,10 @@ module elec_pod() {
                 }
         }
         translate([wall, wall, wall]) cube([ein[0], ein[1], ein[2] + 1]);
-        translate([o[0] - wall - 1, wall + battery[2] + 1 + xiao_h / 2 - usb[1] / 2 + clear, wall + 2])  // USB-C (front end)
+        // USB-C (front end): the connector is centred on the board's short edge, and the board stands on
+        // the floor -> opening centre = board half-width above the floor (was wall + 7: board could not sit down)
+        translate([o[0] - wall - 1, wall + battery[2] + 1 + xiao_h / 2 - usb[1] / 2 + clear,
+                   wall + clear + max(xiao[1], supermini[1]) / 2 - usb[0] / 2])
             cube([wall + 2, usb[1], usb[0]]);
         translate([-1, wall + 1, o[2] - 7]) cube([wall + 2, 4, 5]);       // wire exit (back end)
     }
@@ -103,3 +109,5 @@ if (PART == "elec_pod") elec_pod();
 if (PART == "elec_lid") elec_lid();
 if (PART == "cam_pod") cam_pod();
 if (PART == "cam_lid") cam_lid();
+if (supermini[0] + 14 > ein[0] - 2 * clear || supermini[1] > ein[2] - 2 * clear)
+    echo("WARNING: the Super Mini does not fit the electronics pod - make the pod bigger");
