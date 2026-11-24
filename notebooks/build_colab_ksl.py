@@ -87,7 +87,7 @@ import pandas as pd
 rows = []
 for f in sorted(glob.glob(f'{DRIVE}/runs/*/metrics.json')):
     m = json.load(open(f)); name = f.split('/')[-2]
-    k = re.search(r'_s(\\d+)$', name)
+    k = re.search(r'_s(\\d+)', name)
     rows.append({'run': name, 'signs': m['glosses'], 'signers': int(k.group(1)) if k else None,
                  'train_clips': m['videos']['train'], 'test_top1': m['test_top1'], 'test_top5': m['test_top5'],
                  'val_top1': m['val_top1'], 'best_epoch': m['best_epoch'], 'minutes': m['minutes']})
