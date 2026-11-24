@@ -96,6 +96,9 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "J_distance_rig_3m": (["rail_mount_3m", "rail_lcd_3m", "rail_mag_3m"], 1,
                           "distance test rig on the 3M safety glasses: rail over the brow guard (ticks = LCD distance from the eye), "
                           "sliding LCD pocket + magnifier ring, M2 screws lock them - print after measuring the brow guard"),
+    "K_demo1128_per_glasses": (["rail_mount_3m", "rail_lcd_3m", "elec_pod", "elec_lid"], 2,
+                               "11/28 demo, ONE SET PER GLASSES (deaf + hearing = x2): rail over the 3M brow guard + sliding LCD "
+                               "pocket (lock at the 120 mm tick) + electronics pod (Super Mini + battery + switch) and lid"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }
