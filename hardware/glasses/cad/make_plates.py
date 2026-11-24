@@ -66,6 +66,8 @@ PARTS = {
     "rail_mount_3m": ("glasses_3m.scad", "rail_mount", {"DISPLAY": "lcd_rail"}, "none", True),
     "rail_lcd_3m": ("glasses_3m.scad", "rail_lcd", {"DISPLAY": "lcd_rail"}, "none", False),
     "rail_mag_3m": ("glasses_3m.scad", "rail_mag", {"DISPLAY": "lcd_rail"}, "none", False),
+    "srail_3m": ("glasses_3m.scad", "srail", {"DISPLAY": "lcd_side_rail"}, "none", True),
+    "srail_lcd_3m": ("glasses_3m.scad", "srail_lcd", {"DISPLAY": "lcd_side_rail"}, "lay_r", False),
     "jig_rail": ("bench_jig.scad", "rail", {}, "none", True),
     "jig_display": ("bench_jig.scad", "display", {}, "lay", False),
     "jig_lens": ("bench_jig.scad", "lens", {}, "lay", False),
@@ -96,9 +98,9 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "J_distance_rig_3m": (["rail_mount_3m", "rail_lcd_3m", "rail_mag_3m"], 1,
                           "distance test rig on the 3M safety glasses: rail over the brow guard (ticks = LCD distance from the eye), "
                           "sliding LCD pocket + magnifier ring, M2 screws lock them - print after measuring the brow guard"),
-    "K_demo1128_per_glasses": (["rail_mount_3m", "rail_lcd_3m", "elec_pod", "elec_lid"], 2,
-                               "11/28 demo, ONE SET PER GLASSES (deaf + hearing = x2): rail over the 3M brow guard + sliding LCD "
-                               "pocket (lock at the 120 mm tick) + electronics pod (Super Mini + battery + switch) and lid"),
+    "K_demo1128_per_glasses": (["srail_3m", "srail_lcd_3m", "elec_pod", "elec_lid"], 2,
+                               "11/28 demo, ONE SET PER GLASSES (deaf + hearing = x2): side-shield rail held by 2 cable ties + sliding LCD "
+                               "carriage (lock at the 120 mm tick) + electronics pod (Super Mini + battery + switch) and lid - no glasses measurements needed"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }

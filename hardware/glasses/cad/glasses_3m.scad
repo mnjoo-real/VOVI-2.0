@@ -16,6 +16,10 @@
 //                       pocket SLIDES along it (LCD_D = panel distance from the eye) and locks with an M2 screw;
 //                       ticks every 10 mm = that distance. MAG = true adds a sliding magnifier carriage (focus tests).
 //                       PART = "rail_mount" | "rail_lcd" | "rail_mag"
+//   DISPLAY = "lcd_side_rail" 11/28 DEMO: no exact fit needed - a plate on the RIGHT SIDE SHIELD held by 2 cable ties
+//                       (each goes over the shield's top edge, down between shield and head, under its bottom edge);
+//                       a rail runs forward from it beside the eye (ticks = distance from the eye), the LCD carriage
+//                       slides on it and an arm holds the LCD in front of the right eye. PART = "srail" | "srail_lcd"
 //
 // !! The safety-glasses shape below is an ESTIMATE (3M publishes no frame dimensions: 39 g, one PC lens,
 //    fixed temples, brow guard, vented side shields). Replace the MEASURE values when the glasses arrive;
@@ -245,6 +249,52 @@ if (DISPLAY == "lcd_rail") echo(str("distance rig: panel ", x_of(20) > sl_l ? 20
     MAG ? str(" - with the magnifier at ", MAG_D, " mm the LCD belongs at ", round(MAG_D + d_img3), " mm (image at 1.5 m)")
         : LCD_D < 70 ? " - closer than most eyes can focus" : LCD_D < 250 ? " - young eyes focus here (adults need ~250)" : ""));
 
+// ---------------------------------------------------------------- side-shield rail tied with cable ties (DISPLAY = "lcd_side_rail")
+// World coordinates (right side). Distance from the eye = x (pupil plane x = 0).
+sr_len  = 150;                    // rail reaches this far ahead of the eye (LCD up to ~140 mm)
+sr_sec  = [5, 9];                 // rail thickness (y), height (z)
+sr_z    = 2;                      // rail centre height (about the eye)
+y_shield = -(g_edge[1] + g_t);    // right side shield outer face (estimate)
+sp      = [-36, -6, -16, 18, 3];  // plate: x from, x to, z from, z to, thickness (clear of the electronics pod behind it)
+tie_t   = [4.6, 2.0];             // cable-tie tunnel (3.6 mm TIS ties)
+module srail() {
+    y0 = y_shield;                                                 // plate inner face = shield outer face
+    difference() {
+        union() {
+            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);        // plate
+            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]])              // tie bridges (vertical tunnels)
+                cube([8, 3.01, sp[3] - sp[2]]);
+            translate([sp[1] - 0.01, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([sr_len - sp[1], sr_sec[0], sr_sec[1]]);   // rail
+            hull() {                                                                               // root gusset
+                translate([sp[1] - 14, y0 - sp[4], sr_z - sr_sec[1] / 2]) cube([14, sp[4], sr_sec[1]]);
+                translate([sp[1] + 10, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([0.1, sr_sec[0], sr_sec[1]]);
+            }
+        }
+        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+        for (d = [20 : 10 : sr_len - 5]) if (d > sp[1] + 12)                                        // ticks on top = distance from the eye
+            translate([d - 0.3, y0 - sr_sec[0] - 0.01, sr_z + sr_sec[1] / 2 - 0.5]) cube([0.6, d % 50 == 0 ? sr_sec[0] + 0.02 : 2.5, 0.51]);
+    }
+}
+module srail_lcd() {                                               // carriage: back edge = the LCD's eye-side face
+    y0 = y_shield;
+    sl = 12; cw = 0.25;
+    yi = y0 - sr_sec[0] - cw;                                      // sleeve bore starts here (outer side)
+    pk_w = lcd_b[0] + 2 * cl3 + 2 * w3;
+    difference() {
+        union() {
+            translate([0, yi - w3, sr_z - sr_sec[1] / 2 - cw - w3]) cube([sl, sr_sec[0] + 2 * cw + 2 * w3, sr_sec[1] + 2 * cw + 2 * w3]);   // sleeve
+            translate([sl / 2 - 3, yi - w3 - 2.4, sr_z - 3]) cube([6, 2.41, 6]);                                                   // screw boss (outer side)
+            ya = yi + sr_sec[0] + 2 * cw + w3 - 0.01;                                                       // arm: sleeve -> pocket edge
+            translate([0, ya, sr_z - 4]) cube([6, (eye3 - pk_w / 2) - ya + 0.02, 8]);
+        }
+        translate([-1, yi, sr_z - sr_sec[1] / 2 - cw]) cube([sl + 2, sr_sec[0] + 2 * cw, sr_sec[1] + 2 * cw]);
+        translate([sl / 2, yi - w3 - 3, sr_z]) rotate([90, 0, 0]) cylinder(d = 1.8, h = 6, center = true, $fn = 16);             // M2 self-tapping
+    }
+    translate([0, eye3, 0]) lcd_pocket_local(0);                    // pocket centred on the right eye, panel facing the eye
+}
+if (DISPLAY == "lcd_side_rail") echo(str("side rail: ties around the right side shield; LCD panel at ", LCD_D, " mm from the eye (",
+    round(2 * atan(lcd_a[0] / 2 / LCD_D)), " deg), ticks every 10 mm from ", 20, " to ", sr_len - 5));
+
 // ---------------------------------------------------------------- add-ons (shown, not yet mounted)
 module mic(p, out = 1) {                      // INMP441 round board on a surface, facing out (+y side if out = 1)
     color([0.1, 0.45, 0.35]) translate(p) rotate([out * 90, 0, 0]) cylinder(d = 14, h = 3, $fn = 40);
@@ -260,12 +310,18 @@ if (PART == "lcd_lens_mount") rotate([0, -90, 0]) lcd_lens_mount_local();
 if (PART == "rail_mount") rotate([-90, 0, 0]) rail_mount_local();        // print on its side: rail flat, ticks up
 if (PART == "rail_lcd") rotate([0, -90, 0]) rail_lcd_local();
 if (PART == "rail_mag") rail_mag_local();
+if (PART == "srail") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) srail();         // print: plate face on the bed
+if (PART == "srail_lcd") srail_lcd();
 if (PART == "assembly") {
 color([0.80, 0.88, 0.95, 0.45]) safety_glasses();
 if (DISPLAY == "optical") translate([0, -ipd / 2, 0]) display_module();   // right eye: module + electronics pod (as glasses_assembled.scad)
 else {
     if (DISPLAY == "toled") at_lens() { color([0.85, 0.45, 0.12]) toled_mount_local(); toled_glass_local(); }
     if (DISPLAY == "lcd") at_lens() { color([0.85, 0.45, 0.12]) lcd_mount_local(); lcd_ghost_local(gap3); }
+    if (DISPLAY == "lcd_side_rail") {
+        color([0.85, 0.45, 0.12]) srail();
+        translate([LCD_D, 0, 0]) { color([0.95, 0.62, 0.30]) srail_lcd(); translate([0, eye3, 0]) lcd_ghost_local(0); }
+    }
     if (DISPLAY == "lcd_rail") at_lens() {
         color([0.85, 0.45, 0.12]) rail_mount_local();
         translate([x_of(LCD_D), 0, 0]) { color([0.95, 0.62, 0.30]) rail_lcd_local(); lcd_ghost_local(0); }
@@ -289,6 +345,7 @@ if (VARIANT == "deaf") {
     mic([g_edge[0] - 10, ty + 3, 8]);                     // 1 left front: side shield, outer face
     mic([g_ear_x + 4, ty + 3, g_temple[2]]);              // 2 left back: ear bend
     if (DISPLAY == "optical") translate([20, -ipd / 2 + ax_y, mod_top + 3]) color([0.1, 0.45, 0.35]) cylinder(d = 14, h = 3, $fn = 40);   // 3 right front: on the module (shield is covered)
+    else if (DISPLAY == "lcd_side_rail") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the rail, just ahead of the shield
     else mic([g_edge[0] - 10, -ty - 3, 8], -1);             // 3 right front: side shield (free without the module)
     mic([g_ear_x + 4, -ty, g_temple[2]], -1);             // 4 right back: ear bend
     for (s = [-1, 1]) motor_cup([-75, s * g_edge[1], g_temple[2]], s);   // motors in front of the ears
