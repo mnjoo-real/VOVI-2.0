@@ -1,5 +1,7 @@
 # VoVi HUD — 노트북 프로토타입
 
+> 연구: **VOVI: Two-way Multimodal Live Sign Language Translator Glasses**
+
 카메라에 비친 발화자 옆에 자막을 띄우고, 같은 내용을 **최소 시각 표현 수어**로 보여주는 프로토타입.
 (로드맵: ① 노트북 프로토타입 → ② 태블릿 앱 → ③ 안경형 웨어러블)
 

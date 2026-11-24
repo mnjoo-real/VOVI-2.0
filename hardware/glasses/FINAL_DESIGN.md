@@ -1,4 +1,4 @@
-# VOVI: Two-way Live Sign Language Translator Glasses — 최종 3D 프린팅 설계 계획
+# VOVI: Two-way Multimodal Live Sign Language Translator Glasses — 최종 3D 프린팅 설계 계획
 
 2026-11-24. 지금의 시제품(실제 안경테 + 브레드보드 + 마이크 4개 + 긴 점퍼선)을
 **소형화 + 선 정리**한 최종 안경으로 만든다. 들어가는 것:

@@ -77,18 +77,18 @@ def fig_pipeline():
                                ("음성 인식 (STT)", "ko SenseVoice\nen Whisper small.en"),
                                ("텍스트 후처리", "띄어쓰기 교정\n환각·군말 제거")]):
         box(x, top, t, s_, C[0])
-    for x, (t, s_) in zip(xs, [("문장 유형 판별", "의문·부정·조건\n→ 비수지 표지"), ("글로스 변환", "사전·동의어\n지문자·글자 카드"),
+    for x, (t, s_) in zip(xs, [("문장 유형 판별", "의문·부정·조건\n→ 비수지 표지"), ("글로스 변환", "사전 검색·동의어\n없으면 글자 카드"),
                                ("강도 추정", "정도 부사\n+ 목소리 운율"), ("수어 플레이어", "멈춤·경로 조정\nSVG 렌더러")]):
         box(x, mid, t, s_, C[1])
     box(xs[0], bot, "카메라", "MediaPipe FaceMesh\n최대 4명", C[2])
     box(xs[1], bot, "화자 판정", "입 열림이 큰 얼굴\n+ 목소리 (CAM++)", C[2])
-    box(82, bot, "농인용 안경", "화자 방향·이름\n+ 자막\n+ 수어 아바타\n\n(노트북 → Wi-Fi\nJPEG 화면)", C[3], w=17, h=42)
+    box(82, bot, "농인용 안경", "화자 방향·이름\n+ 자막\n+ 수어 아바타\n+ 진동(방향)\n(노트북 → Wi-Fi\nJPEG 화면)", C[3], w=17, h=42)
     # sign recognition lane (deaf signer -> hearing person)
     rb = -13.5
-    for x, (t, s_) in zip(xs, [("안경 카메라", "청인용 XIAO Sense\n→ Wi-Fi JPEG"),
+    for x, (t, s_) in zip(xs, [("안경 카메라", "청인용 ESP32-CAM\n→ Wi-Fi JPEG"),
                                ("키포인트 추적", "MediaPipe Holistic\n15 fps, 어깨 정규화"),
                                ("수어 분할", "손을 든 구간\n0.5 s 멈추면 끝"),
-                               ("단어 인식", "Transformer (ONNX)\nASL 500단어")]):
+                               ("단어 인식", "Transformer (ONNX)\n고립 수어 KSL/ASL")]):
         box(x, rb, t, s_, C[5])
     for x in xs[:3]:
         arrow([(x + W + 0.4, rb + H / 2), (x + W + 2.6, rb + H / 2)])
@@ -405,11 +405,12 @@ def fig_recog():
     runs = read("models/recog/summary.csv")
     import json
     n_test = {int(r["signs"]): json.load(open(ROOT / "models/recog" / r["run"] / "metrics.json"))["videos"]["test"]
-              for r in runs}
+              for r in runs if r["jitter_aug"] == "False"}
     vp = read("results/recog_viewpoint/summary.csv")
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.7), gridspec_kw={"width_ratios": [0.8, 1.35]})
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.7), gridspec_kw={"width_ratios": [1.0, 1.2]})
     for face, col, lab in ((False, C[0], "손·몸 (얼굴 제외)"), (True, C[1], "손·몸 + 얼굴 표정")):
-        rr = sorted([r for r in runs if (r["face"] == "True") == face], key=lambda r: int(r["signs"]))
+        rr = sorted([r for r in runs if (r["face"] == "True") == face and r["jitter_aug"] == "False"
+                     and r["stabilize"] == "False"], key=lambda r: int(r["signs"]))
         x = [int(r["signs"]) for r in rr]
         t1 = [float(r["test_top1"]) for r in rr]
         ci = [_wilson(p, n_test[s]) for p, s in zip(t1, x)]
@@ -418,14 +419,17 @@ def fig_recog():
                    fmt="o-", color=col, ms=4, lw=1.4, capsize=2.5, label=lab + " top-1")
         a.plot(x, [100 * float(r["test_top5"]) for r in rr], "o:", color=col, ms=3, lw=1, alpha=.7)
         for xi, p, (l, u) in zip(x, t1, ci):
-            a.text(xi + 14, 100 * p + 0.6, f"{100 * p:.1f}", fontsize=6.8, ha="left", va="bottom", color=col)
-    a.set_xticks([100, 300, 500])
-    a.set_xlim(70, 560)
+            a.text(xi * 1.08, 100 * p + (0.7 if not face else -0.9), f"{100 * p:.1f}", fontsize=6.4, ha="left",
+                   va="bottom" if not face else "top", color=col)
+    a.set_xscale("log")
+    a.set_xticks([100, 300, 800, 2731], ["100", "300", "800", "2,731"])
+    a.minorticks_off()
+    a.set_xlim(80, 4200)
     a.set_xlabel("어휘 수 (단어)")
     a.set_ylabel("처음 보는 수어자 정확도 (%)")
-    a.set_ylim(65, 100)
+    a.set_ylim(60, 100)
     a.legend(fontsize=6.6, loc="lower left")
-    a.text(505, 95.5, "점선: top-5", fontsize=6.5, color=INK2, ha="right")
+    a.text(3900, 97.5, "점선: top-5", fontsize=6.5, color=INK2, ha="right")
     a.set_title("(a) 어휘 수와 얼굴 채널 (ASL Citizen)", fontsize=8.5, loc="left")
 
     names = {"original": "원본", "low320": "320 px+JPEG", "far": "0.6배 거리", "low320_far": "저해상도+거리",
@@ -486,6 +490,110 @@ def fig_glasses():
     fig.subplots_adjust(wspace=0.05, hspace=0.12)
     save(fig, "fig11_glasses.png")
 
+# ---------------------------------------------------------------- 12. KSL accuracy vs training signers
+def fig_ksl():
+    import json
+    runs = read("models/recog/summary_ksl.csv")
+    fig, ax = plt.subplots(figsize=(4.6, 2.9))
+    for k, (signs, col) in enumerate(((300, C[0]), (880, C[2]), (2771, C[5]))):
+        rr = sorted([r for r in runs if int(r["signs"]) == signs], key=lambda r: int(r["signers"]))
+        x = np.array([int(r["signers"]) for r in rr])
+        n = json.load(open(ROOT / "models/recog" / f"ksl{signs}_s16" / "metrics.json"))["videos"]["test"]
+        t1 = np.array([float(r["test_top1"]) for r in rr])
+        ci = np.array([_wilson(p, n) for p in t1])
+        xo = x * (1 + 0.035 * (k - 1))                       # small offset so the error bars do not overlap
+        ax.errorbar(xo, 100 * t1, yerr=[100 * (t1 - ci[:, 0]), 100 * (ci[:, 1] - t1)], fmt="o-", color=col, ms=4,
+                    lw=1.4, capsize=2.5, label=f"{signs:,}단어 (n={n}): {100 * t1[0]:.1f} → {100 * t1[-1]:.1f}%")
+        ax.plot(xo, [100 * float(r["test_top5"]) for r in rr], "o:", color=col, ms=3, lw=1, alpha=.7)
+    ax.set_xscale("log")
+    ax.set_xticks([1, 4, 8, 16], ["1", "4", "8", "16"])
+    ax.minorticks_off()
+    ax.set_xlim(0.8, 19)
+    ax.set_ylim(15, 62)
+    ax.set_xlabel("학습에 쓴 AI-Hub 수어자 수 (명)")
+    ax.set_ylabel("처음 보는 수어자 정확도 (%)")
+    ax.legend(fontsize=6.6, loc="lower right")
+    ax.text(0.85, 60, "점선: top-5 · 오차 막대: 95% Wilson 구간", fontsize=6.5, color=INK2, va="top")
+    save(fig, "fig12_ksl.png")
+
+
+# ---------------------------------------------------------------- 13. 11/28 prototype + haptics
+def fig_proto():
+    from PIL import Image
+    G = ROOT / "hardware" / "glasses"
+
+    def trim(p):
+        im = Image.open(p).convert("RGB")
+        arr = np.asarray(im).astype(int)
+        m = np.abs(arr - arr[0, 0]).sum(2) > 18
+        ys, xs = np.where(m)
+        pad = 12
+        return np.asarray(im.crop((max(xs.min() - pad, 0), max(ys.min() - pad, 0),
+                                   min(xs.max() + pad, im.width), min(ys.max() + pad, im.height))))
+
+    fig = plt.figure(figsize=(7.4, 2.9))
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.1, 0.95, 1.05], wspace=0.32)
+    a = fig.add_subplot(gs[0])
+    a.imshow(trim(G / "cad/preview_onepiece_120_iso.png"))
+    a.axis("off")
+    a.set_title("(a) 시제품: 보안경 + LCD 12 cm", fontsize=7.6, loc="left")
+    b = fig.add_subplot(gs[1])
+    b.imshow(trim(G / "drawings/mic_motor_layout.png"))
+    b.axis("off")
+    b.set_title("(b) 마이크 4 · 진동 모터 2", fontsize=7.6, loc="left")
+    c = fig.add_subplot(gs[2])
+    th = np.linspace(-180, 180, 721)
+    bb = (1 + np.sin(np.radians(th))) / 2
+    back = np.abs(th) > 90
+    for lo, hi in ((-180, -90), (90, 180)):
+        c.axvspan(lo, hi, color="#f3e3da", lw=0)
+    c.plot(th, np.sqrt(bb), color=C[2], lw=1.6, label="오른쪽 √b")
+    c.plot(th, np.sqrt(1 - bb), color=C[0], lw=1.6, label="왼쪽 √(1-b)")
+    c.text(-135, 1.07, "뒤: 2번", fontsize=6.2, ha="center", color=C[1])
+    c.text(135, 1.07, "뒤: 2번", fontsize=6.2, ha="center", color=C[1])
+    c.text(0, 1.07, "앞: 1번", fontsize=6.2, ha="center", color=INK2)
+    c.set_xticks([-180, -90, 0, 90, 180], ["-180°\n뒤", "-90°\n왼쪽", "0°\n정면", "90°\n오른쪽", "180°\n뒤"],
+                 fontsize=6.2)
+    c.set_ylim(0, 1.15)
+    c.set_xlim(-180, 180)
+    c.set_ylabel("명령 세기", fontsize=7.2)
+    c.tick_params(axis="y", labelsize=6.8)
+    c.legend(fontsize=6.4, loc="lower center", bbox_to_anchor=(0.5, -0.02))
+    c.set_title("(c) 방향 → 진동 세기", fontsize=7.6, loc="left")
+    save(fig, "fig13_proto.png")
+
+
+# ---------------------------------------------------------------- 14/15. renderer features, SRP-PHAT (from presentation/assets)
+def fig_renderer():
+    """Stack the deck images made by presentation.make_assets (same renderer as the HUD)."""
+    from PIL import Image
+    A = ROOT / "presentation" / "assets"
+    top = Image.open(A / "channel_levels.png").convert("RGB")
+    b1 = Image.open(A / "nmm_wh_ksl_vs_asl.png").convert("RGB")
+    b2 = Image.open(A / "motion_off_on_ksl.png").convert("RGB")
+    W = top.width
+    h = int(b1.height * (W / 2) / b1.width)
+    b1 = b1.resize((W // 2, h))
+    b2 = b2.resize((W - W // 2, int(b2.height * (W - W // 2) / b2.width)))
+    hb = max(b1.height, b2.height)
+    out = Image.new("RGB", (W, top.height + hb), "#10141C")
+    out.paste(top, (0, 0))
+    out.paste(b1, (0, top.height))
+    out.paste(b2, (W // 2, top.height))
+    from PIL import ImageDraw, ImageFont
+    d = ImageDraw.Draw(out)
+    f = ImageFont.truetype("/System/Library/Fonts/Supplemental/AppleGothic.ttf", 48)
+    for xy, t in (((20, 14), "(a)"), ((20, top.height + 14), "(b)"), ((W // 2 + 20, top.height + 14), "(c)")):
+        d.text(xy, t, font=f, fill="#53E4C5")
+    out.save(OUT / "fig14_renderer.png")
+    print("wrote", OUT / "fig14_renderer.png")
+
+
+def fig_srp():
+    from PIL import Image
+    Image.open(ROOT / "presentation" / "assets" / "srp_phat_simulation.png").convert("RGB").save(OUT / "fig15_srp.png")
+    print("wrote", OUT / "fig15_srp.png")
+
 
 if __name__ == "__main__":
     import sys
@@ -493,7 +601,8 @@ if __name__ == "__main__":
     for name, fn in [("pipeline", fig_pipeline), ("nmm", fig_nmm_gallery), ("sentences", fig_sentences),
                      ("intensity", fig_intensity), ("stt", fig_stt), ("stt_en", fig_stt_en),
                      ("denoise", fig_denoise), ("overlap", fig_overlap), ("latency", fig_latency),
-                     ("recog", fig_recog), ("glasses", fig_glasses)]:
+                     ("recog", fig_recog), ("glasses", fig_glasses), ("ksl", fig_ksl), ("proto", fig_proto),
+                     ("renderer", fig_renderer), ("srp", fig_srp)]:
         if not only or name in only:
             res = fn()
             if res is not None:

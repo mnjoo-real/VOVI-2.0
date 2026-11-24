@@ -1,4 +1,4 @@
-# 연구 공백과 기존 기술의 한계 — VoVi 양방향 안경 시스템
+# 연구 공백과 기존 기술의 한계 — VOVI: Two-way Multimodal Live Sign Language Translator Glasses
 
 > 작성: 2026-11-19 · 대상: ISEF / KSEF 심사용 근거 정리
 > 표기: **[논문 n]** = `VoVi_KSEF_논문`의 참고문헌 번호, **[R n]** = 이 문서 끝에 새로 추가한 참고문헌.

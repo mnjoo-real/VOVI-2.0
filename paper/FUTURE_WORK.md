@@ -1,4 +1,4 @@
-# 향후 연구 (Future Work) — VoVi
+# 향후 연구 (Future Work) — VOVI: Two-way Multimodal Live Sign Language Translator Glasses
 
 > 작성: 2026-11-19 · 갱신: 2026-11-24 (KSL·ASL 학습 결과, 진동 방향 결정, XIAO 1개 시연 구성) · 아직 구현하지 않은 계획을 정리한 문서. 진행 중인 작업은 상태를 함께 적는다.
 > 관련 문서: `RESEARCH_GAP.md` (연구 공백), `VoVi_KSEF_논문` 7장 (결론 및 향후 연구)
