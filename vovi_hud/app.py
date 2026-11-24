@@ -170,7 +170,7 @@ class App:
         self._frame_w = args.width
         if args.haptics:
             from .haptics import Haptics
-            self.haptics = Haptics()
+            self.haptics = Haptics(args.haptics_motors)
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -1148,8 +1148,11 @@ def main():
     ap.add_argument("--haptics", action="store_true",
                     help="vibration motors on the glasses temples (hardware/haptics): a tap from a new speaker's "
                          "direction, an emotion pattern for strong utterances; sent to --glasses-host")
+    ap.add_argument("--haptics-motors", type=int, choices=(2, 4), default=2,
+                    help="2 = one motor per temple, left/right strength ratio + double tap from behind (default); "
+                         "4 = front + back on each temple (earlier plan)")
     ap.add_argument("--no-haptics-sim", dest="haptics_sim", action="store_false",
-                    help="with --haptics: no simulator window (4 motors on a head, top view)")
+                    help="with --haptics: no simulator window (the motors on a head, top view)")
     ap.add_argument("--haptics-flip", action="store_true",
                     help="swap left / right (the camera faces the wearer instead of looking where they look)")
     ap.add_argument("--no-skeleton", action="store_true",

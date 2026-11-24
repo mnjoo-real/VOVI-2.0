@@ -1,6 +1,17 @@
 """Vibration on the glasses temples: the speaker's direction and emotion by phantom sensation.
 
-Four motors (hardware/haptics/README.md): front and back on each temple,
+TWO motors (default since 2026-11-24, motors=2): one on each temple. The direction sets the
+left / right strength ratio with the same energy model, across the head:
+    s = sin(theta)  (-1 = left, 0 = ahead / behind, +1 = right),  b = (1 + s) / 2
+    A_right = A * sqrt(b),   A_left = A * sqrt(1 - b)      (squares sum to A^2: equal total strength)
+  ahead -> both 0.71, 30 deg right -> R 0.87 / L 0.50, 90 deg right -> R only.
+  Ahead and behind give the same ratio (sin), so a new speaker BEHIND (|theta| > 90) gets a double tap
+  instead of a single one. Whether people read the ratio as a direction (no phantom point is expected
+  across the head, ~15 cm apart) is an experiment.
+  Sent as the same 4-byte VH message (R in slot 0, L in slot 2, 1 and 3 zero); the firmware merges
+  each side's pair, so it works with either firmware.
+
+Four motors (motors=4, earlier plan, hardware/haptics/README.md): front and back on each temple,
 
     index 0 R-front   1 R-back   2 L-front   3 L-back
 
@@ -20,10 +31,11 @@ Cues (not a constant buzz, which numbs and tires):
   onset(theta)                    a new speaker starts: one 150 ms tap from their direction
   emotion(theta, arousal, val)    a strong utterance: a 1-2 s pattern from their direction
 
-Haptics.frame(now) -> 4 amplitudes 0..1. The app sends them to the glasses (GlassesLink.haptic)
+Haptics.frame(now) -> 4 amplitudes 0..1 (2-motor mode: [R, 0, L, 0]). The app sends them to the glasses (GlassesLink.haptic)
 and/or draws the simulator (draw()).
 
     python -m vovi_hud.haptics            # simulator: arrows / mouse = direction, 1-4 = emotion, space = tap
+    python -m vovi_hud.haptics --motors 4 # the earlier 4-motor layout
 """
 from __future__ import annotations
 
@@ -38,6 +50,7 @@ NAMES = ("R-front", "R-back", "L-front", "L-back")
 FRONT_DEG = 10.0             # this close to straight ahead: both front motors
 A_MAX = 1.0
 ONSET_S, ONSET_A = 0.15, 0.8
+TAP2 = (0.06, 0.05, 0.06)    # 2 motors, speaker behind: on, off, on (s)
 AROUSAL_MIN = 0.35           # weaker utterances get no emotion pattern
 
 
@@ -55,6 +68,16 @@ def weights(theta: float) -> np.ndarray:
     i = 0 if t > 0 else 2                               # right temple: motors 0, 1; left: 2, 3
     w[i], w[i + 1] = math.sqrt(1 - b), math.sqrt(b)
     return w
+
+
+def weights2(theta: float) -> np.ndarray:
+    """2 motors: direction -> [right, 0, left, 0] amplitude share (energy model across the head)."""
+    b = (1.0 + math.sin(math.radians(theta))) / 2.0
+    return np.array([math.sqrt(b), 0.0, math.sqrt(1.0 - b), 0.0])
+
+
+def behind(theta: float) -> bool:
+    return abs((theta + 180.0) % 360.0 - 180.0) > 90.0
 
 
 def arousal_from(text: str, prosody: dict | None) -> float:
@@ -75,16 +98,21 @@ class Cue:
     kind: str                 # "onset" | "emotion"
     arousal: float = 0.0
     valence: float | None = None
+    double: bool = False      # onset as a double tap (2 motors, speaker behind)
 
     @property
     def dur(self) -> float:
-        return ONSET_S if self.kind == "onset" else 1.0 + 1.0 * self.arousal
+        if self.kind == "onset":
+            return sum(TAP2) if self.double else ONSET_S
+        return 1.0 + 1.0 * self.arousal
 
     def envelope(self, t: float) -> float:
         """Strength 0..1 at t seconds after the start."""
         if not 0 <= t < self.dur:
             return 0.0
         if self.kind == "onset":
+            if self.double:
+                return ONSET_A if t < TAP2[0] or t >= TAP2[0] + TAP2[1] else 0.0
             return ONSET_A
         a = 0.45 + 0.55 * self.arousal                   # strength
         hz = 2.0 + 6.0 * self.arousal                    # pulses per second
@@ -98,7 +126,10 @@ class Cue:
 
 
 class Haptics:
-    def __init__(self):
+    def __init__(self, motors: int = 2):
+        if motors not in (2, 4):
+            raise ValueError("motors must be 2 or 4")
+        self.motors = motors
         self.cues: list[Cue] = []
         self.last = np.zeros(4)
         self.theta: float | None = None                  # last cue's direction (for the simulator)
@@ -106,8 +137,9 @@ class Haptics:
 
     def onset(self, theta: float, now: float | None = None):
         now = time.monotonic() if now is None else now
-        self.cues.append(Cue(now, theta, "onset"))
-        self.theta, self.label = theta, f"new speaker {theta:+.0f} deg"
+        dbl = self.motors == 2 and behind(theta)
+        self.cues.append(Cue(now, theta, "onset", double=dbl))
+        self.theta, self.label = theta, f"new speaker {theta:+.0f} deg" + (" (behind: double tap)" if dbl else "")
 
     def emotion(self, theta: float, arousal: float, valence: float | None = None, now: float | None = None):
         if arousal < AROUSAL_MIN:
@@ -117,13 +149,17 @@ class Haptics:
         shape = "smooth" if valence is not None and valence > 0.3 else "sharp" if valence is not None and valence < -0.3 else "pulse"
         self.theta, self.label = theta, f"emotion {theta:+.0f} deg, arousal {arousal:.2f}, {shape}"
 
+    def weights(self, theta: float) -> np.ndarray:
+        return weights2(theta) if self.motors == 2 else weights(theta)
+
     def frame(self, now: float | None = None) -> np.ndarray:
-        """Amplitudes of the 4 motors now (0..1). Overlapping cues: the stronger wins per motor."""
+        """Amplitudes for the 4 VH slots now (0..1; 2 motors use slots 0 = R and 2 = L).
+        Overlapping cues: the stronger wins per motor."""
         now = time.monotonic() if now is None else now
         self.cues = [c for c in self.cues if now - c.t0 < c.dur]
         out = np.zeros(4)
         for c in self.cues:
-            out = np.maximum(out, A_MAX * c.envelope(now - c.t0) * weights(c.theta))
+            out = np.maximum(out, A_MAX * c.envelope(now - c.t0) * self.weights(c.theta))
         self.last = out
         return out
 
@@ -136,7 +172,11 @@ class Haptics:
         cv2.ellipse(img, tuple(c.astype(int)), (int(r * 0.85), int(r)), 0, 0, 360, (215, 205, 195), -1, cv2.LINE_AA)
         cv2.ellipse(img, (int(c[0]), int(c[1] - r)), (14, 10), 0, 180, 360, (215, 205, 195), -1, cv2.LINE_AA)  # nose
         # motors: temples at the sides; front near the eyes, back near the ears (y up = ahead)
-        pos = {0: (r * 0.95, -r * 0.45), 1: (r * 0.95, r * 0.35), 2: (-r * 0.95, -r * 0.45), 3: (-r * 0.95, r * 0.35)}
+        if self.motors == 2:
+            pos = {0: (r * 0.95, 0.0), 2: (-r * 0.95, 0.0)}
+        else:
+            pos = {0: (r * 0.95, -r * 0.45), 1: (r * 0.95, r * 0.35), 2: (-r * 0.95, -r * 0.45), 3: (-r * 0.95, r * 0.35)}
+        names = {0: "R", 2: "L"} if self.motors == 2 else dict(enumerate(NAMES))
         for s in (1, -1):                                                          # temples
             cv2.line(img, (int(c[0] + s * r * 0.95), int(c[1] - r * 0.75)),
                      (int(c[0] + s * r * 0.95), int(c[1] + r * 0.6)), (60, 60, 65), 6, cv2.LINE_AA)
@@ -146,7 +186,7 @@ class Haptics:
             if a > 0.01:
                 cv2.circle(img, p, int(14 + 30 * a), (60, 140, 255), -1, cv2.LINE_AA)
             cv2.circle(img, p, 12, (20, 90, 230) if a > 0.01 else (150, 150, 150), -1, cv2.LINE_AA)
-            cv2.putText(img, f"{NAMES[i]} {a:.2f}", (p[0] - 48 if dx > 0 else p[0] - 50, p[1] + (34 if dy > 0 else -24)),
+            cv2.putText(img, f"{names[i]} {a:.2f}", (p[0] - 48 if dx > 0 else p[0] - 50, p[1] + (34 if dy >= 0 else -24)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.42, (40, 40, 40), 1, cv2.LINE_AA)
         if self.theta is not None:                                                 # direction arrow
             t = math.radians(self.theta)
@@ -161,13 +201,14 @@ def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--glasses-host", default=None, help="also send to the glasses (or the emulator, 127.0.0.1)")
+    ap.add_argument("--motors", type=int, choices=(2, 4), default=2, help="2 = one per temple (default), 4 = earlier plan")
     a = ap.parse_args()
     link = None
     if a.glasses_host:
         from .glasses_link import PORT, GlassesLink
         host, _, port = a.glasses_host.partition(":")
         link = GlassesLink(host, int(port or PORT))
-    h = Haptics()
+    h = Haptics(a.motors)
     theta = 0.0
     win = "VoVi haptics (simulator)"
 
