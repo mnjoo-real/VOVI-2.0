@@ -17,5 +17,7 @@ Estimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, 20 % infill, PL
 | `J_distance_rig_3m.stl` — distance test rig on the 3M safety glasses: rail over the brow guard (ticks = LCD distance from the eye), sliding LCD pocket + magnifier ring, M2 screws lock them - print after measuring the brow guard | ×1 | 3 | 235 × 154 | 50 | ~15 g | 0.5 h ~ 0.7 h |
 | `K_demo1128_per_glasses.stl` — 11/28 demo, ONE SET PER GLASSES (deaf + hearing = x2): side-shield rail held by 2 cable ties + sliding LCD carriage (lock at the 120 mm tick) + electronics pod (Super Mini + battery + switch) and lid - no glasses measurements needed | ×2 | 4 | 227 × 190 | 28 | ~28 g | 0.9 h ~ 1.2 h |
 | `L_lcd_arms_3to12cm.stl` — swappable fixed LCD arms on the side-shield socket base (tied like plate K): LCD 3 / 5 / 7 / 9 / 12 cm from the eye, cm number raised on each arm, M2 screw locks the arm - tree supports under the LCD pockets | ×1 | 6 | 250 × 183 | 66 | ~53 g | 1.5 h ~ 2.1 h |
+| `M1_lcd_onepiece_3_5_7cm.stl` — ONE-PIECE LCD holders (tied side-shield plate + bar + LCD case, no joint): 3 / 5 / 7 cm from the eye - tree supports under the case | ×1 | 3 | 219 × 189 | 66 | ~40 g | 1.2 h ~ 1.6 h |
+| `M2_lcd_onepiece_9_12cm.stl` — ONE-PIECE LCD holders: 9 / 12 cm from the eye (12 cm = the 11/28 demo distance; print x2 for both glasses) | ×1 | 2 | 212 × 189 | 66 | ~30 g | 0.9 h ~ 1.2 h |
 | `E_bench_jig.stl` — optics bench test + fit coupon - print first | ×1 | 5 | 230 × 217 | 27 | ~49 g | 1.4 h ~ 1.9 h |
-| **total** | | | | | **~568 g** | **18 h ~ 24 h** |
+| **total** | | | | | **~638 g** | **20 h ~ 27 h** |

@@ -69,6 +69,11 @@ PARTS = {
     "srail_3m": ("glasses_3m.scad", "srail", {"DISPLAY": "lcd_side_rail"}, "none", True),
     "srail_lcd_3m": ("glasses_3m.scad", "srail_lcd", {"DISPLAY": "lcd_side_rail"}, "lay_r", False),
     "sbase_3m": ("glasses_3m.scad", "sbase", {"DISPLAY": "lcd_side_arm"}, "none", False),
+    "sfixed_30_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 30}, "none", True),
+    "sfixed_50_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 50}, "none", True),
+    "sfixed_70_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 70}, "none", True),
+    "sfixed_90_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 90}, "none", True),
+    "sfixed_120_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 120}, "none", True),
     "sarm_30_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 30}, "none", False),
     "sarm_50_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 50}, "none", False),
     "sarm_70_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 70}, "none", False),
@@ -110,6 +115,10 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
     "L_lcd_arms_3to12cm": (["sbase_3m", "sarm_30_3m", "sarm_50_3m", "sarm_70_3m", "sarm_90_3m", "sarm_120_3m"], 1,
                            "swappable fixed LCD arms on the side-shield socket base (tied like plate K): LCD 3 / 5 / 7 / 9 / 12 cm "
                            "from the eye, cm number raised on each arm, M2 screw locks the arm - tree supports under the LCD pockets"),
+    "M1_lcd_onepiece_3_5_7cm": (["sfixed_30_3m", "sfixed_50_3m", "sfixed_70_3m"], 1,
+                                "ONE-PIECE LCD holders (tied side-shield plate + bar + LCD case, no joint): 3 / 5 / 7 cm from the eye - tree supports under the case"),
+    "M2_lcd_onepiece_9_12cm": (["sfixed_90_3m", "sfixed_120_3m"], 1,
+                               "ONE-PIECE LCD holders: 9 / 12 cm from the eye (12 cm = the 11/28 demo distance; print x2 for both glasses)"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }

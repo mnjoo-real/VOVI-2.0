@@ -23,6 +23,8 @@
 //   DISPLAY = "lcd_side_arm" the same tied plate with a SOCKET instead of the rail, and swappable fixed-length arms with the
 //                       LCD pocket on the end: the LCD sits ARM_D = 30 / 50 / 70 / 90 / 120 mm from the eye (one arm each).
 //                       PART = "sbase" | "sarm" (with ARM_D)
+//   DISPLAY = "lcd_side_fixed" ONE PIECE (most rigid, no joint): tied side-shield plate + bar + LCD case for ARM_D.
+//                       PART = "sfixed" (with ARM_D = 30 / 50 / 70 / 90 / 120)
 //
 // !! The safety-glasses shape below is an ESTIMATE (3M publishes no frame dimensions: 39 g, one PC lens,
 //    fixed temples, brow guard, vented side shields). Replace the MEASURE values when the glasses arrive;
@@ -327,7 +329,28 @@ module sarm(d = ARM_D) {                                           // peg in the
         translate([max(sk[1] + 4, d - 20), yb + 0.5, sr_z + sr_sec[1] / 2 - 0.01]) linear_extrude(0.6) text(str(d / 10), size = 4, halign = "left", valign = "bottom");
     }
 }
-module sarm_only(d) { sarm(d); }                                  // for arm_set_preview.scad
+module sfixed(d = ARM_D) {                                         // one piece: plate + bar + sideways arm + LCD pocket
+    y0 = y_shield;
+    pk_w = lcd_b[0] + 2 * cl3 + 2 * w3;
+    difference() {
+        union() {
+            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);                    // plate
+            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]]) cube([8, 3.01, sp[3] - sp[2]]);   // tie bridges
+            translate([sp[1] - 0.01, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([d + 6 - sp[1], sr_sec[0], sr_sec[1]]);   // bar
+            hull() {                                                                                               // root gusset
+                translate([sp[1] - 14, y0 - sp[4], sr_z - sr_sec[1] / 2]) cube([14, sp[4], sr_sec[1]]);
+                translate([sp[1] + 10, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([0.1, sr_sec[0], sr_sec[1]]);
+            }
+            translate([d, y0 - 0.01, sr_z - 4]) cube([6, (eye3 - pk_w / 2) - y0 + 0.02, 8]);                       // sideways arm
+            translate([d, eye3, 0]) lcd_pocket_local(0);
+            translate([max(sp[1] + 14, d - 20), y0 - sr_sec[0] + 0.5, sr_z + sr_sec[1] / 2 - 0.01])               // cm label
+                linear_extrude(0.6) text(str(d / 10), size = 4, halign = "left", valign = "bottom");
+        }
+        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+    }
+}
+module sarm_only(d) { sarm(d); }
+module sfixed_only(d) { sfixed(d); }                                  // for arm_set_preview.scad
 if (DISPLAY == "lcd_side_arm") echo(str("swappable arm: LCD ", ARM_D, " mm from the eye (", round(2 * atan(lcd_a[0] / 2 / ARM_D)), " deg wide); set: ", ARM_SET));
 if (DISPLAY == "lcd_side_rail") echo(str("side rail: ties around the right side shield; LCD panel at ", LCD_D, " mm from the eye (",
     round(2 * atan(lcd_a[0] / 2 / LCD_D)), " deg), ticks every 10 mm from ", 20, " to ", sr_len - 5));
@@ -350,13 +373,18 @@ if (PART == "rail_mag") rail_mag_local();
 if (PART == "srail") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) srail();         // print: plate face on the bed
 if (PART == "srail_lcd") srail_lcd();
 if (PART == "sbase") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) sbase();
-if (PART == "sarm") rotate([90, 0, 0]) sarm();                          // print: bar on its side, the LCD pocket standing (tree supports)
+if (PART == "sarm") rotate([90, 0, 0]) sarm();
+if (PART == "sfixed") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) sfixed();      // print: plate face on the bed, LCD case standing (tree supports)                          // print: bar on its side, the LCD pocket standing (tree supports)
 if (PART == "assembly") {
 color([0.80, 0.88, 0.95, 0.45]) safety_glasses();
 if (DISPLAY == "optical") translate([0, -ipd / 2, 0]) display_module();   // right eye: module + electronics pod (as glasses_assembled.scad)
 else {
     if (DISPLAY == "toled") at_lens() { color([0.85, 0.45, 0.12]) toled_mount_local(); toled_glass_local(); }
     if (DISPLAY == "lcd") at_lens() { color([0.85, 0.45, 0.12]) lcd_mount_local(); lcd_ghost_local(gap3); }
+    if (DISPLAY == "lcd_side_fixed") {
+        color([0.85, 0.45, 0.12]) sfixed();
+        translate([ARM_D, eye3, 0]) lcd_ghost_local(0);
+    }
     if (DISPLAY == "lcd_side_arm") {
         color([0.85, 0.45, 0.12]) sbase();
         color([0.95, 0.62, 0.30]) sarm();
@@ -390,6 +418,7 @@ if (VARIANT == "deaf") {
     mic([g_ear_x + 4, ty + 3, g_temple[2]]);              // 2 left back: ear bend
     if (DISPLAY == "optical") translate([20, -ipd / 2 + ax_y, mod_top + 3]) color([0.1, 0.45, 0.35]) cylinder(d = 14, h = 3, $fn = 40);   // 3 right front: on the module (shield is covered)
     else if (DISPLAY == "lcd_side_rail") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the rail, just ahead of the shield
+    else if (DISPLAY == "lcd_side_fixed") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the bar
     else if (DISPLAY == "lcd_side_arm") mic([3, y_shield - sr_sec[0] - 2 * w3 - 4, sr_z + 12], -1);   // 3 right front: above the socket
     else mic([g_edge[0] - 10, -ty - 3, 8], -1);             // 3 right front: side shield (free without the module)
     mic([g_ear_x + 4, -ty, g_temple[2]], -1);             // 4 right back: ear bend
