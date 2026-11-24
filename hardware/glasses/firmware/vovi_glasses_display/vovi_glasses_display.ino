@@ -14,6 +14,8 @@
 // Protocol (vovi_hud/glasses_link.py), reply 'A' after drawing:
 //   "VG" + uint32 BE length + JPEG                         -> the (only) display
 //   "VB" + uint32 + JPEG left + uint32 + JPEG right        -> left / right display
+//   "VH" + 4 bytes motor amplitude + uint16 BE hold ms     -> vibration motors (no reply; motors stop
+//                                                             by themselves after hold ms)
 // Camera (vovi_hud/glasses_cam.py), port 3334, glasses -> laptop, laptop replies 'A' per frame:
 //   "VC" + uint32 BE length + JPEG                         (newest frame only: no lag builds up)
 // The laptop already applies each eye's alignment (convergence, calibration) and optical flip,
@@ -50,6 +52,12 @@
 #define PIN_CS_R   2   // D1  right display (the only one when EYES == 1)
 #define PIN_CS_L   5   // D4  left display
 
+// ---- vibration motors (hardware/haptics/README.md): NPN transistor per motor, PWM on the free pins
+#define HAPTICS 1               // 0 = no motors attached
+const int MOTOR_PIN[4] = {6, 43, 44, 8};   // D5 R-front, D6 R-back, D7 L-front, D9 L-back
+#define MOTOR_MAX_DUTY 180      // of 255: ~70 % of a 4.2 V battery = ~3 V average (3 V coin motors)
+#define MOTOR_PWM_HZ   20000    // above hearing: no whine
+
 #define PORT      3333
 #define CAM_PORT  3334
 #define MAX_JPEG  (96 * 1024)
@@ -85,13 +93,42 @@ int drawBlock(JPEGDRAW *d) {
   return 1;
 }
 
+// ---- vibration
+uint32_t motorOff = 0;                          // millis() when the motors stop (0 = off)
+
+void motorsBegin() {
+#if HAPTICS
+  for (int i = 0; i < 4; i++) { ledcAttach(MOTOR_PIN[i], MOTOR_PWM_HZ, 8); ledcWrite(MOTOR_PIN[i], 0); }
+#endif
+}
+
+void motorsSet(const uint8_t *amp, uint16_t hold_ms) {
+#if HAPTICS
+  bool on = false;
+  for (int i = 0; i < 4; i++) {
+    ledcWrite(MOTOR_PIN[i], (uint32_t)amp[i] * MOTOR_MAX_DUTY / 255);
+    on |= amp[i] > 0;
+  }
+  motorOff = on ? (millis() + hold_ms) | 1 : 0;
+#endif
+}
+
+void motorsTick() {                             // safety: stop if the laptop goes quiet
+#if HAPTICS
+  if (motorOff && (int32_t)(millis() - motorOff) >= 0) {
+    for (int i = 0; i < 4; i++) ledcWrite(MOTOR_PIN[i], 0);
+    motorOff = 0;
+  }
+#endif
+}
+
 bool readExact(WiFiClient &c, uint8_t *dst, size_t n, uint32_t timeout_ms = 2000) {
   size_t got = 0;
   uint32_t t0 = millis();
   while (got < n) {
     if (!c.connected() || millis() - t0 > timeout_ms) return false;
     int a = c.available();
-    if (a <= 0) { delay(1); continue; }
+    if (a <= 0) { motorsTick(); delay(1); continue; }
     got += c.read(dst + got, min((size_t)a, n - got));
   }
   return true;
@@ -174,6 +211,7 @@ void cameraTask(void *) {
 #endif
 
 void setup() {
+  motorsBegin();                                // first: motor pins must not float (D6 = boot log pin)
   Serial.begin(115200);
   pinMode(PIN_CS_R, OUTPUT);
 #if EYES == 2
@@ -206,6 +244,7 @@ void setup() {
 
 void loop() {
   WiFiClient c = server.available();
+  motorsTick();
   if (!c) { delay(10); return; }
   c.setNoDelay(true);
   select('B');
@@ -215,6 +254,12 @@ void loop() {
     uint8_t kind[2];
     if (!readExact(c, kind, 2, 10000) || kind[0] != 'V') break;
     uint32_t n0 = 0, n1 = 0;
+    if (kind[1] == 'H') {                       // vibration: 4 amplitudes + hold ms, no reply
+      uint8_t h[6];
+      if (!readExact(c, h, 6)) break;
+      motorsSet(h, ((uint16_t)h[4] << 8) | h[5]);
+      continue;
+    }
     if (kind[1] == 'G') {                       // one image
       if (!readJpeg(c, buf[0], n0)) break;
       select(EYES == 2 ? 'B' : 'R');            // binocular glasses + mono stream: same image on both
@@ -235,5 +280,7 @@ void loop() {
       Serial.printf("%lu frames, %.1f fps\n", frames, frames * 1000.0 / (millis() - t0));
   }
   c.stop();
+  uint8_t zero[4] = {0, 0, 0, 0};
+  motorsSet(zero, 0);                           // laptop gone: motors off
   message(WiFi.localIP().toString());
 }

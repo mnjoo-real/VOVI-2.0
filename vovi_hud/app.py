@@ -163,6 +163,14 @@ class App:
             else:
                 from .glasses_cam import LocalDisplay
                 self.wlink = LocalDisplay()
+        # vibration motors on the temples (hardware/haptics): speaker direction + emotion, --haptics
+        self.haptics = None
+        self._onset_due = None                  # (time, segment start) for the new-speaker tap
+        self._cue_face: tuple[int | None, float] = (None, 0.0)
+        self._frame_w = args.width
+        if args.haptics:
+            from .haptics import Haptics
+            self.haptics = Haptics()
         self.history: deque[str] = deque(maxlen=3)
         self.partial: tuple[int, str] | None = None
         self.seg_speaker: dict[int, int | None] = {}
@@ -231,6 +239,11 @@ class App:
         self.player.amplify = self.style.amplify
         self.player.enqueue(tokens, seg_id, gram)
         self.log.final(seg_id, text, info or {}, len(tokens))
+        if self.haptics is not None:
+            from .haptics import arousal_from
+            th = self.face_theta(face_id)
+            if th is not None:
+                self.haptics.emotion(th, arousal_from(text, pro))
         seq = " ".join((f"[{t.label}]" if t.kind == "sign" else (t.label if t.kind == "fs" else f"'{t.label}'"))
                        + (f"x{t.intensity:.2f}" if abs(t.intensity - 1) > 0.01 else "") for t in tokens)
         print(f"[text] {(info or {}).get('speaker') or ''}{': ' if (info or {}).get('speaker') else ''}{text}\n[gloss] {seq}\n[grammar] {gram.label}  {' '.join(gram.cues)}")
@@ -251,6 +264,7 @@ class App:
             elif kind == "vad_start":
                 self.speaking = True
                 self.faces.reset_talk()
+                self._onset_due = time.monotonic() + 0.5      # by then the talking face is known
             elif kind == "vad_end":
                 self.speaking = False
                 sp = self.faces.speaker()
@@ -268,6 +282,40 @@ class App:
             elif kind == "error":
                 self.status = ev[1]
                 print("[error]", ev[1])
+
+    # ------------------------------------------------------------ vibration
+    def face_theta(self, face_id) -> float | None:
+        """Direction of a face (deg, + = the wearer's right) from its place in the camera image.
+        The camera looks the way the wearer looks (glasses camera); --haptics-flip if it faces them."""
+        f = dict(self.faces.faces).get(face_id) if face_id is not None else None
+        if f is None:
+            return None
+        x = float(f.center[0]) / max(1, self._frame_w)
+        if self.args.mirror and self.display != "passthrough":
+            x = 1.0 - x                                       # faces are found in the mirrored image
+        th = (x - 0.5) * self.args.cam_hfov
+        return -th if self.args.haptics_flip else th
+
+    def step_haptics(self):
+        if self.haptics is None:
+            return
+        now = time.monotonic()
+        if self._onset_due is not None and now >= self._onset_due:
+            self._onset_due = None
+            sp = self.faces.speaker() if self.speaking else None
+            last_id, last_t = self._cue_face
+            if sp is not None and (sp.id != last_id or now - last_t > 10.0):   # a new speaker only
+                th = self.face_theta(sp.id)
+                if th is not None:
+                    self.haptics.onset(th, now)
+                    self._cue_face = (sp.id, now)
+                    print(f"[haptics] new speaker at {th:+.0f} deg")
+        amps = self.haptics.frame(now)
+        if self.link is not None:
+            self.link.haptic(amps)
+        if self.args.haptics_sim and now - getattr(self, "_hsim_t", 0.0) > 0.04:
+            self._hsim_t = now
+            cv2.imshow("VoVi haptics (simulator)", self.haptics.draw())
 
     # ------------------------------------------------------------ drawing
     def draw_captions(self, frame, faces):
@@ -956,6 +1004,8 @@ class App:
                 frame = cv2.flip(raw, 1) if mirror else raw.copy()
                 self.step_front()
                 self.poll_audio()
+                self._frame_w = frame.shape[1]
+                self.step_haptics()
                 live_kp = None
                 if self.mode == "HUD":
                     faces = self.faces.process(frame)
@@ -1095,6 +1145,13 @@ def main():
     ap.add_argument("--sense-fps", type=float, default=15.0, help="frames per second over Wi-Fi (estimate)")
     ap.add_argument("--sense-hfov", type=float, default=None,
                     help="Sense lens horizontal field of view in degrees, if narrower than --cam-hfov (crop)")
+    ap.add_argument("--haptics", action="store_true",
+                    help="vibration motors on the glasses temples (hardware/haptics): a tap from a new speaker's "
+                         "direction, an emotion pattern for strong utterances; sent to --glasses-host")
+    ap.add_argument("--no-haptics-sim", dest="haptics_sim", action="store_false",
+                    help="with --haptics: no simulator window (4 motors on a head, top view)")
+    ap.add_argument("--haptics-flip", action="store_true",
+                    help="swap left / right (the camera faces the wearer instead of looking where they look)")
     ap.add_argument("--no-skeleton", action="store_true",
                     help="hearing window: do not draw the tracked body / hands over the camera image")
     ap.add_argument("--hearing-local", type=int, nargs="?", const=-1, default=None, metavar="CAMERA",

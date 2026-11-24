@@ -6,6 +6,8 @@ and show it (hardware/glasses/firmware/vovi_glasses_display). Protocol, TCP (gla
     one eye:   b"VG" | uint32 big-endian length | JPEG
     two eyes:  b"VB" | uint32 length | JPEG left | uint32 length | JPEG right
     glasses -> laptop, once per shown frame: one byte b"A" (ack)
+    vibration: b"VH" | 4 bytes motor amplitude 0-255 (R-front, R-back, L-front, L-back) |
+               uint16 BE hold ms (the glasses stop the motors if no newer message comes) - no ack
 
 Only the newest frame is kept: if the glasses are still busy, older frames are dropped, so lag
 never builds up. One frame in flight at a time (wait for the ack) caps the rate at what the
@@ -28,6 +30,8 @@ import numpy as np
 PORT = 3333
 MAGIC = b"VG"
 MAGIC2 = b"VB"
+MAGIC_H = b"VH"
+HAPTIC_HOLD_MS = 150
 
 
 class GlassesLink:
@@ -42,6 +46,8 @@ class GlassesLink:
         self.dropped = 0
         self.bytes = 0
         self.rtt_ms = 0.0                        # send -> ack (decode + draw on the glasses)
+        self._haptic: bytes | None = None        # newest unsent vibration message
+        self._h_last, self._h_t = b"\0\0\0\0", 0.0
         self._t = threading.Thread(target=self._run, daemon=True)
         self._t.start()
 
@@ -52,6 +58,18 @@ class GlassesLink:
             if self._frame is not None:
                 self.dropped += 1
             self._frame = img_bgr
+            self._cv.notify()
+
+    def haptic(self, amps) -> None:
+        """Queue the 4 motor amplitudes (0..1). Sent at most every 40 ms while buzzing, and once
+        when it stops; the glasses switch the motors off by themselves after HAPTIC_HOLD_MS."""
+        b = bytes(int(round(255 * min(1.0, max(0.0, float(a))))) for a in amps)
+        now = time.monotonic()
+        if b == self._h_last and (not any(b) or now - self._h_t < 0.04):
+            return
+        self._h_last, self._h_t = b, now
+        with self._cv:
+            self._haptic = MAGIC_H + b + struct.pack(">H", HAPTIC_HOLD_MS)
             self._cv.notify()
 
     def status(self) -> str:
@@ -75,9 +93,12 @@ class GlassesLink:
                     last = 0.0
                     while not self._stop:
                         with self._cv:
-                            while self._frame is None and not self._stop:
+                            while self._frame is None and self._haptic is None and not self._stop:
                                 self._cv.wait(0.5)
                             img, self._frame = self._frame, None
+                            hap, self._haptic = self._haptic, None
+                        if hap is not None:
+                            s.sendall(hap)                  # vibration: no ack, never waits for a frame
                         if img is None:
                             continue
                         wait = self.min_dt - (time.monotonic() - last)
@@ -118,6 +139,10 @@ def emulate(port: int = PORT, scale: int = 2, decode_ms: float = 0.0):
         try:
             while True:
                 kind = _recv(c, 2)
+                if kind == MAGIC_H:                          # vibration: show the 4 motors
+                    m = _recv(c, 6)
+                    _show_motors(m[:4])
+                    continue
                 if kind not in (MAGIC, MAGIC2):
                     raise ConnectionError("bad header")
                 imgs = []
@@ -138,6 +163,18 @@ def emulate(port: int = PORT, scale: int = 2, decode_ms: float = 0.0):
             print(f"[emulator] {e}")
         finally:
             c.close()
+
+
+def _show_motors(amp: bytes):
+    """Emulator: the 4 motors as bars (what the glasses' motors would do)."""
+    img = np.full((120, 360, 3), 245, np.uint8)
+    for i, (name, a) in enumerate(zip(("R-front", "R-back", "L-front", "L-back"), amp)):
+        x = 20 + i * 85
+        cv2.rectangle(img, (x, 95 - int(70 * a / 255)), (x + 50, 95), (20, 90, 230), -1)
+        cv2.rectangle(img, (x, 25), (x + 50, 95), (150, 150, 150), 1)
+        cv2.putText(img, name, (x - 4, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (40, 40, 40), 1)
+    cv2.imshow("glasses motors (emulated)", img)
+    cv2.waitKey(1)
 
 
 def _recv(c, n):

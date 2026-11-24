@@ -1,0 +1,211 @@
+"""Vibration on the glasses temples: the speaker's direction and emotion by phantom sensation.
+
+Four motors (hardware/haptics/README.md): front and back on each temple,
+
+    index 0 R-front   1 R-back   2 L-front   3 L-back
+
+Direction theta (deg, 0 = ahead, + = right, -180/180 = behind) -> where on the temples it buzzes:
+  |theta| < FRONT_DEG     both front motors, equal (straight ahead); likewise both back ones behind
+  right / left            that temple's front + back motor, mixed with the energy model
+                          (Israr & Poupyrev 2011, Tactile Brush):
+                              A_front = A * sqrt(1 - b),  A_back = A * sqrt(b),  b = |theta| / 180
+                          -> a phantom point that slides from the eye (ahead) to the ear (behind)
+
+Emotion -> how it buzzes, at that place (place = direction, rhythm / strength = emotion):
+  arousal 0..1   strength and pulse rate        (calm: slow and soft, excited: fast and strong)
+  valence        pulse shape (hypothesis, to be tested): > 0 smooth swells, < 0 short sharp pulses,
+                 None / ~0 plain on-off pulses
+
+Cues (not a constant buzz, which numbs and tires):
+  onset(theta)                    a new speaker starts: one 150 ms tap from their direction
+  emotion(theta, arousal, val)    a strong utterance: a 1-2 s pattern from their direction
+
+Haptics.frame(now) -> 4 amplitudes 0..1. The app sends them to the glasses (GlassesLink.haptic)
+and/or draws the simulator (draw()).
+
+    python -m vovi_hud.haptics            # simulator: arrows / mouse = direction, 1-4 = emotion, space = tap
+"""
+from __future__ import annotations
+
+import math
+import time
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+NAMES = ("R-front", "R-back", "L-front", "L-back")
+FRONT_DEG = 10.0             # this close to straight ahead: both front motors
+A_MAX = 1.0
+ONSET_S, ONSET_A = 0.15, 0.8
+AROUSAL_MIN = 0.35           # weaker utterances get no emotion pattern
+
+
+def weights(theta: float) -> np.ndarray:
+    """Direction -> amplitude share of the 4 motors (energy model: squares sum to 1)."""
+    t = (theta + 180.0) % 360.0 - 180.0
+    w = np.zeros(4)
+    if abs(t) < FRONT_DEG:
+        w[0] = w[2] = math.sqrt(0.5)
+        return w
+    if abs(t) > 180.0 - FRONT_DEG:                     # straight behind: both back motors
+        w[1] = w[3] = math.sqrt(0.5)
+        return w
+    b = min(1.0, abs(t) / 180.0)
+    i = 0 if t > 0 else 2                               # right temple: motors 0, 1; left: 2, 3
+    w[i], w[i + 1] = math.sqrt(1 - b), math.sqrt(b)
+    return w
+
+
+def arousal_from(text: str, prosody: dict | None) -> float:
+    """0..1 from the voice (prosody.py: utterance level 1.0-1.3 when the voice is raised, word
+    emphasis 1.0-1.4) and '!' in the text. A heuristic until it is checked against people's ratings."""
+    pro = prosody or {}
+    lvl = (float(pro.get("level", 1.0)) - 1.0) / 0.3
+    words = pro.get("words") or [1.0]
+    emph = (max(float(x) for x in words) - 1.0) / 0.4
+    a = 0.6 * lvl + 0.4 * emph + (0.25 if "!" in text else 0.0)
+    return float(np.clip(a, 0.0, 1.0))
+
+
+@dataclass
+class Cue:
+    t0: float
+    theta: float
+    kind: str                 # "onset" | "emotion"
+    arousal: float = 0.0
+    valence: float | None = None
+
+    @property
+    def dur(self) -> float:
+        return ONSET_S if self.kind == "onset" else 1.0 + 1.0 * self.arousal
+
+    def envelope(self, t: float) -> float:
+        """Strength 0..1 at t seconds after the start."""
+        if not 0 <= t < self.dur:
+            return 0.0
+        if self.kind == "onset":
+            return ONSET_A
+        a = 0.45 + 0.55 * self.arousal                   # strength
+        hz = 2.0 + 6.0 * self.arousal                    # pulses per second
+        ph = (t * hz) % 1.0
+        v = self.valence
+        if v is not None and v > 0.3:                    # smooth swells
+            return a * 0.5 * (1 - math.cos(2 * math.pi * ph))
+        if v is not None and v < -0.3:                   # short sharp pulses
+            return a if ph < 0.25 else 0.0
+        return a if ph < 0.5 else 0.0                    # plain on-off
+
+
+class Haptics:
+    def __init__(self):
+        self.cues: list[Cue] = []
+        self.last = np.zeros(4)
+        self.theta: float | None = None                  # last cue's direction (for the simulator)
+        self.label = ""
+
+    def onset(self, theta: float, now: float | None = None):
+        now = time.monotonic() if now is None else now
+        self.cues.append(Cue(now, theta, "onset"))
+        self.theta, self.label = theta, f"new speaker {theta:+.0f} deg"
+
+    def emotion(self, theta: float, arousal: float, valence: float | None = None, now: float | None = None):
+        if arousal < AROUSAL_MIN:
+            return
+        now = time.monotonic() if now is None else now
+        self.cues.append(Cue(now, theta, "emotion", arousal, valence))
+        shape = "smooth" if valence is not None and valence > 0.3 else "sharp" if valence is not None and valence < -0.3 else "pulse"
+        self.theta, self.label = theta, f"emotion {theta:+.0f} deg, arousal {arousal:.2f}, {shape}"
+
+    def frame(self, now: float | None = None) -> np.ndarray:
+        """Amplitudes of the 4 motors now (0..1). Overlapping cues: the stronger wins per motor."""
+        now = time.monotonic() if now is None else now
+        self.cues = [c for c in self.cues if now - c.t0 < c.dur]
+        out = np.zeros(4)
+        for c in self.cues:
+            out = np.maximum(out, A_MAX * c.envelope(now - c.t0) * weights(c.theta))
+        self.last = out
+        return out
+
+    # ------------------------------------------------------------------ simulator
+    def draw(self, size: int = 420) -> np.ndarray:
+        """Top view of the head: the 4 motors glow with their amplitude, the arrow = last direction."""
+        img = np.full((size, size, 3), 245, np.uint8)
+        c = np.array([size / 2, size / 2 + 10])
+        r = size * 0.27
+        cv2.ellipse(img, tuple(c.astype(int)), (int(r * 0.85), int(r)), 0, 0, 360, (215, 205, 195), -1, cv2.LINE_AA)
+        cv2.ellipse(img, (int(c[0]), int(c[1] - r)), (14, 10), 0, 180, 360, (215, 205, 195), -1, cv2.LINE_AA)  # nose
+        # motors: temples at the sides; front near the eyes, back near the ears (y up = ahead)
+        pos = {0: (r * 0.95, -r * 0.45), 1: (r * 0.95, r * 0.35), 2: (-r * 0.95, -r * 0.45), 3: (-r * 0.95, r * 0.35)}
+        for s in (1, -1):                                                          # temples
+            cv2.line(img, (int(c[0] + s * r * 0.95), int(c[1] - r * 0.75)),
+                     (int(c[0] + s * r * 0.95), int(c[1] + r * 0.6)), (60, 60, 65), 6, cv2.LINE_AA)
+        for i, (dx, dy) in pos.items():
+            a = float(self.last[i])
+            p = (int(c[0] + dx), int(c[1] + dy))
+            if a > 0.01:
+                cv2.circle(img, p, int(14 + 30 * a), (60, 140, 255), -1, cv2.LINE_AA)
+            cv2.circle(img, p, 12, (20, 90, 230) if a > 0.01 else (150, 150, 150), -1, cv2.LINE_AA)
+            cv2.putText(img, f"{NAMES[i]} {a:.2f}", (p[0] - 48 if dx > 0 else p[0] - 50, p[1] + (34 if dy > 0 else -24)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, (40, 40, 40), 1, cv2.LINE_AA)
+        if self.theta is not None:                                                 # direction arrow
+            t = math.radians(self.theta)
+            tip = c + np.array([math.sin(t), -math.cos(t)]) * size * 0.46
+            cv2.arrowedLine(img, tuple(c.astype(int)), tuple(tip.astype(int)), (40, 160, 60), 3, cv2.LINE_AA, tipLength=0.08)
+        cv2.putText(img, "ahead", (int(c[0] - 22), 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (90, 90, 90), 1, cv2.LINE_AA)
+        cv2.putText(img, self.label, (10, size - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30, 30, 30), 1, cv2.LINE_AA)
+        return img
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--glasses-host", default=None, help="also send to the glasses (or the emulator, 127.0.0.1)")
+    a = ap.parse_args()
+    link = None
+    if a.glasses_host:
+        from .glasses_link import PORT, GlassesLink
+        host, _, port = a.glasses_host.partition(":")
+        link = GlassesLink(host, int(port or PORT))
+    h = Haptics()
+    theta = 0.0
+    win = "VoVi haptics (simulator)"
+
+    def on_mouse(ev, x, y, *_):
+        nonlocal theta
+        if ev == cv2.EVENT_LBUTTONDOWN:
+            theta = math.degrees(math.atan2(x - 210, -(y - 220)))
+            h.onset(theta)
+    cv2.namedWindow(win)
+    cv2.setMouseCallback(win, on_mouse)
+    print("click = tap from that direction, left/right arrows = turn, space = tap, "
+          "1 calm  2 excited  3 excited+positive  4 excited+negative, q = quit")
+    emo = {ord("1"): (0.4, None), ord("2"): (0.9, None), ord("3"): (0.9, 0.8), ord("4"): (0.9, -0.8)}
+    while True:
+        amps = h.frame()
+        if link is not None:
+            link.haptic(amps)
+        img = h.draw()
+        cv2.putText(img, f"direction {theta:+.0f} deg", (10, 44), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (30, 30, 30), 1)
+        cv2.imshow(win, img)
+        k = cv2.waitKeyEx(20)
+        if k in (ord("q"), 27):
+            break
+        if k in (2, 63234, 65361):                       # left arrow (mac / linux)
+            theta = (theta - 22.5 + 180) % 360 - 180
+            h.onset(theta)
+        elif k in (3, 63235, 65363):                     # right arrow
+            theta = (theta + 22.5 + 180) % 360 - 180
+            h.onset(theta)
+        elif k == ord(" "):
+            h.onset(theta)
+        elif k & 0xFF in emo:
+            h.emotion(theta, *emo[k & 0xFF])
+    if link is not None:
+        link.haptic(np.zeros(4))
+        time.sleep(0.2)
+        link.close()
+
+
+if __name__ == "__main__":
+    main()
