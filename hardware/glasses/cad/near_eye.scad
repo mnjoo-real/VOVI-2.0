@@ -38,7 +38,7 @@ toled      = [42.04, 27.22, 1.2];   // transparent OLED glass: width, height, th
 toled_area = [35.05, 17.51];        // its active area - MEASURE
 toled_fpc  = 13;                    // flex cable width where it leaves the glass (top edge, centred) - MEASURE
 toled_drv  = [37, 22, 5];           // driver board: length (along the bar), depth, height incl. parts - MEASURE
-lcd_board  = [33, 44, 5];           // 1.69" LCD module board: width, height, thickness (panel side to back) - MEASURE (= module_geom board)
+lcd_board  = [31.1, 48.0, 3.1];     // 1.69" LCD module board: width, height, thickness - MEASURED 2026-11-24 (glass 30.0 x 37.5 x 1.8, centred top/bottom)
 lcd_area   = [27.97, 32.63];        // LCD active area (datasheet)
 lens       = [25, 4.0, 45];         // magnifier: diameter, edge thickness (slot), focal length - MEASURE
 EYE_RELIEF = 18;                    // lens plane in front of the pupil (clears the lashes)

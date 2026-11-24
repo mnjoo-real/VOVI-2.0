@@ -13,7 +13,7 @@
 
 PART = "assembly";
 
-xiao     = [21.0, 17.8, 1.2];   // board (Seeed wiki: 21 x 17.8 mm; with Sense board 21 x 17.8 x 15)
+xiao     = [21.5, 17.6, 1.2];   // board MEASURED 2026-11-24: 21.5 x 17.6, 4.5 thick with the shield can, USB-C sticks out 1.3, U.FL at the far end from the USB
 xiao_h   = 6;                   // board + parts (4.5), widened so the SS-12F15 switch body (5.5 wide) hangs above the XIAO
 sense_h  = 16;                  // XIAO + Sense board stack (wiki 15) incl. camera connector; heat sink adds height - MEASURE
 battery  = [40, 26, 6.5];       // YJ602535 (35 x 25 x 6 mm, 500 mAh) + PCM / tape bulge / wire bend room

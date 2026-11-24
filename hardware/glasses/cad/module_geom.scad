@@ -3,9 +3,10 @@
 // Coordinates: the eye's pupil at the origin, x forward, y toward the nose, z up (right eye).
 
 // ---------------------------------------------------------------- parts you buy (MEASURE)
-board = [33, 44, 5];         // display board pocket: width (y), height (z), board + panel thickness (x) - MEASURE
-                             // v2 (compact): 1.69" panel 30.1 x 37.4 mm + PCB margin (estimate); measure the board
-                             // and use measured + 1 mm (v1 was a loose 46 x 46 for any board)
+board = [32.1, 49.0, 3.6];   // display board pocket: width (y), height (z), board + panel thickness (x)
+                             // MEASURED 2026-11-24: board 31.1 x 48.0, total 3.1 thick (glass 1.8); glass 30.0 x 37.5,
+                             // 5.0 from the top and bottom edges, flush with one long edge (0.55 off centre - ignored);
+                             // pin row along the bottom edge, 1.0 from it. Pocket = measured + 1 (+0.5 thickness)
 board_back = 8;              // room behind the board for pins / cable
 lens_t = 5.5;                // lens slot: holds the lens EDGE (bought lens: 2 mm edge, tape shim);
                              // the 7 mm biconvex centre bulges into the open cavity / exit hole
