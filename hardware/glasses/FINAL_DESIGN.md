@@ -136,6 +136,11 @@
 출력 판 `D_temple_R` / `D_temple_L` / `D_temple_L_hearing` (다리, 각 약 7 g) · `G_haptics` (클립 3 + 컵 12, 약 11 g) ·
 미리보기 `cad/preview_temple.png`, `cad/preview_deaf_haptics.png`
 
+**배치 (2026-11-24 확정 — 마이크 4 · 진동 모터 2)**: 마이크는 각 다리 바깥 면의 앞 끝과 귀 꺾임 (앞↔뒤 약 104 mm, 좌↔우 약 155 mm),
+진동 모터는 각 다리 안쪽 면 귀 앞. 그림: `drawings/mic_motor_layout.png` (원본 `.svg`)
+
+![마이크·진동 모터 배치](drawings/mic_motor_layout.png)
+
 | 항목 | 설계 |
 |---|---|
 | 단면 | 3 × 6 mm 막대 → **5 × 10 mm 속 빈 다리** (머리 쪽 면은 그대로, 바깥·위로 커짐 — 앞부분 나사 탭·모듈 케이블타이 다리와 그대로 맞음) |
