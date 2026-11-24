@@ -54,7 +54,11 @@
 
 // ---- vibration motors (hardware/haptics/README.md): NPN transistor per motor, PWM on the free pins
 #define HAPTICS 1               // 0 = no motors attached
-const int MOTOR_PIN[4] = {6, 43, 44, 8};   // D5 R-front, D6 R-back, D7 L-front, D9 L-back
+// 2 motors (2026-11-24): one per temple. The laptop still sends 4 amplitudes (R-front, R-back, L-front,
+// L-back); each side's pair is merged with the same energy model (sqrt(a^2 + b^2)), so left/right and
+// "both = in front" come through unchanged. D6/D7 are free again (D6 is the boot-log pin).
+#define MOTORS 2
+const int MOTOR_PIN[MOTORS] = {6, 8};      // D5 = right temple, D9 = left temple
 #define MOTOR_MAX_DUTY 180      // of 255: ~70 % of a 4.2 V battery = ~3 V average (3 V coin motors)
 #define MOTOR_PWM_HZ   20000    // above hearing: no whine
 
@@ -98,16 +102,18 @@ uint32_t motorOff = 0;                          // millis() when the motors stop
 
 void motorsBegin() {
 #if HAPTICS
-  for (int i = 0; i < 4; i++) { ledcAttach(MOTOR_PIN[i], MOTOR_PWM_HZ, 8); ledcWrite(MOTOR_PIN[i], 0); }
+  for (int i = 0; i < MOTORS; i++) { ledcAttach(MOTOR_PIN[i], MOTOR_PWM_HZ, 8); ledcWrite(MOTOR_PIN[i], 0); }
 #endif
 }
 
 void motorsSet(const uint8_t *amp, uint16_t hold_ms) {
 #if HAPTICS
   bool on = false;
-  for (int i = 0; i < 4; i++) {
-    ledcWrite(MOTOR_PIN[i], (uint32_t)amp[i] * MOTOR_MAX_DUTY / 255);
-    on |= amp[i] > 0;
+  for (int i = 0; i < MOTORS; i++) {            // side i merges message bytes 2i, 2i+1
+    float a = sqrtf((float)amp[2 * i] * amp[2 * i] + (float)amp[2 * i + 1] * amp[2 * i + 1]);
+    uint32_t v = a > 255.0f ? 255 : (uint32_t)(a + 0.5f);
+    ledcWrite(MOTOR_PIN[i], v * MOTOR_MAX_DUTY / 255);
+    on |= v > 0;
   }
   motorOff = on ? (millis() + hold_ms) | 1 : 0;
 #endif
@@ -116,7 +122,7 @@ void motorsSet(const uint8_t *amp, uint16_t hold_ms) {
 void motorsTick() {                             // safety: stop if the laptop goes quiet
 #if HAPTICS
   if (motorOff && (int32_t)(millis() - motorOff) >= 0) {
-    for (int i = 0; i < 4; i++) ledcWrite(MOTOR_PIN[i], 0);
+    for (int i = 0; i < MOTORS; i++) ledcWrite(MOTOR_PIN[i], 0);
     motorOff = 0;
   }
 #endif
@@ -211,7 +217,7 @@ void cameraTask(void *) {
 #endif
 
 void setup() {
-  motorsBegin();                                // first: motor pins must not float (D6 = boot log pin)
+  motorsBegin();                                // first: motor pins must not float
   Serial.begin(115200);
   pinMode(PIN_CS_R, OUTPUT);
 #if EYES == 2

@@ -11,8 +11,8 @@
 //   head-side plate with 1 mm FOAM tape (not VHB, not glue): the foam keeps the vibration in the cup
 //   instead of shaking the whole frame - otherwise the two motors' positions blur. The cup's height
 //   fills the gap between temple and skin: print 3 / 5 / 7 mm floors and keep the one that just touches.
-// Right front motor: the right temple runs over the display module there, so stick a cup (foam tape)
-//   on the module's head-side wall next to the temple of the head instead of using a clip.
+// 2 motors (2026-11-24): one clip per temple, both at the same distance behind the screw on the slope
+//   behind the display module (default 70 mm). The sliding clip still lets you find the spot that touches.
 //
 // PART: "assembly" | "clip" | "cup"  (CUP_H = 2 | 4 | 6)          Parts are made print-ready (flat on z = 0).
 

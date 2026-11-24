@@ -10,8 +10,8 @@ Estimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, 20 % infill, PL
 | `D_temple_R.stl` — right hollow temple (shell + cover, mic bosses) - every pair of glasses | ×3 | 2 | 202 × 205 | 4 | ~7 g | 0.4 h ~ 0.4 h |
 | `D_temple_L.stl` — left hollow temple with mic bosses - deaf glasses (mono, binocular) | ×2 | 2 | 202 × 205 | 4 | ~7 g | 0.4 h ~ 0.4 h |
 | `D_temple_L_hearing.stl` — left hollow temple without mics - hearing glasses (the camera pod goes there) | ×1 | 2 | 202 × 200 | 4 | ~7 g | 0.3 h ~ 0.4 h |
-| `G_haptics.stl` — vibration motor clips (3: L-front, L-back, R-back) + cups 3/5/7 mm x 4 - per deaf glasses | ×2 | 15 | 245 × 142 | 14 | ~13 g | 0.5 h ~ 0.6 h |
+| `G_haptics.stl` — vibration motor clips (2: left + right temple) + cups 3/5/7 mm x 2 - per deaf glasses | ×2 | 8 | 204 × 135 | 14 | ~7 g | 0.3 h ~ 0.4 h |
 | `F_camera_esp32.stl` — ESP32-CAM camera pod for the left temple (hearing glasses) - measure the parts first | ×1 | 2 | 183 × 143 | 10 | ~9 g | 0.4 h ~ 0.5 h |
 | `H_near_eye.stl` — near-eye display versions (transparent OLED / LCD / LCD + lens) - eye side down, tree supports under the arm + clip | ×1 | 5 | 229 × 169 | 52 | ~32 g | 1.0 h ~ 1.3 h |
 | `E_bench_jig.stl` — optics bench test + fit coupon - print first | ×1 | 5 | 230 × 217 | 27 | ~49 g | 1.4 h ~ 1.9 h |
-| **total** | | | | | **~421 g** | **14 h ~ 18 h** |
+| **total** | | | | | **~409 g** | **13 h ~ 18 h** |

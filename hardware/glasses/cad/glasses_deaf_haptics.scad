@@ -1,8 +1,8 @@
-// VoVi deaf glasses with the vibration motors (preview for slides / experiment E1).
-// Left temple: L-front and L-back motor clips SPACING mm apart (3 / 5 / 7 cm, ticks on the temple).
-// Right temple: R-back clip on the slope; R-front motor cup is foam-taped to the display module's
-// head-side wall (the right temple runs over the module there).
-//   openscad -o out.png -D SPACING=50 glasses_deaf_haptics.scad
+// VoVi deaf glasses with the vibration motors (preview for slides).
+// 2 motors (2026-11-24): one clip per temple, MOTOR_D mm behind the temple screw - on the slope behind
+// the display module, where the temples rest on the head in front of the ears (the right temple runs
+// over the module further forward, so it cannot touch the skin there).
+//   openscad -o out.png -D MOTOR_D=70 glasses_deaf_haptics.scad
 
 include <params.scad>
 include <module_geom.scad>
@@ -10,8 +10,7 @@ use <glasses_frame.scad>
 use <glasses_assembled.scad>
 use <haptic_parts.scad>
 
-SPACING = 50;                  // L-front -> L-back, mm along the temple
-FRONT_D = 30;                  // L-front clip: mm behind the temple screw (clips fit 30..103, see the frame's echo)
+MOTOR_D = 70;                  // both clips: mm behind the temple screw (clips fit 29..103, see the frame's echo)
 CUP = 5;
 
 ipd = 61;
@@ -29,8 +28,5 @@ module clip_at(d) {
 
 color([0.20, 0.22, 0.25]) { front(); for (s = [-1, 1]) nose_arm(s); temple(); temple_left(); }
 translate([0, -ipd / 2, 0]) display_module();
-clip_at(FRONT_D);
-clip_at(FRONT_D + SPACING);
-mirror([0, 1, 0]) clip_at(FRONT_D + SPACING + 15);                     // R-back
-// R-front: cup on the module's head-side wall
-color([0.3, 0.6, 0.8]) translate([rear_x + 14, -ipd / 2 + ax_y + in_w / 2 + wall, 10]) rotate([-90, 0, 0]) cylinder(d = 14, h = CUP + 2.4);
+clip_at(MOTOR_D);                                                     // left
+mirror([0, 1, 0]) clip_at(MOTOR_D);                                   // right
