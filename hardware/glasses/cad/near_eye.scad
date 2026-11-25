@@ -34,10 +34,15 @@ Z_OFF = 0;                      // display centre height vs the pupil (+ = up: l
 Y_OFF = -3;                     // no-lens versions: shift toward the temple so the bezel clears the nose arm
 
 // ---------------------------------------------------------------- parts (MEASURE)
-toled      = [42.04, 27.22, 1.2];   // transparent OLED glass: width, height, thickness - MEASURE (seller drawing)
-toled_area = [35.05, 17.51];        // its active area - MEASURE
-toled_fpc  = 13;                    // flex cable width where it leaves the glass (top edge, centred) - MEASURE
-toled_drv  = [37, 22, 5];           // driver board: length (along the bar), depth, height incl. parts - MEASURE
+toled      = [42.0, 27.1, 1.3];     // glass width, height, thickness - MEASURED 2026-11-25
+toled_area = [35.7, 18.6];          // active area - MEASURED (2.5 from the left edge, 3.1 from the top, flex cable at the BOTTOM)
+// Mounted UPSIDE DOWN (flex cable up, the 3.8 mm opaque strip at the top): the image is turned 180 deg in software.
+// In that position the active area sits 0.65 mm toward the temple and 1.15 mm low of the glass centre (seen from the eye),
+// and the flex cable (centre 19.6 from the left edge as delivered) 1.4 mm toward the temple.
+toled_off  = [-0.65, -1.15];        // active area centre - glass centre: along the lens (y, + = nose side), up (z)
+toled_fpc  = 12.6;                  // flex cable width - MEASURED (length 35.5)
+toled_fpc_dy = -1.4;                // flex cable centre - glass centre (y)
+toled_drv  = [41.1, 22.9, 7.2];     // driver board: length, width, height incl. the connector - MEASURED (holes 20.1 apart, dia 3.5)
 lcd_board  = [31.1, 48.0, 3.1];     // 1.69" LCD module board: width, height, thickness - MEASURED 2026-11-24 (glass 30.0 x 37.5 x 1.8, centred top/bottom)
 lcd_area   = [27.97, 32.63];        // LCD active area (datasheet)
 lens       = [25, 4.0, 45];         // magnifier: diameter, edge thickness (slot), focal length - MEASURE
@@ -81,7 +86,8 @@ module bezel() {
     t = 0.8 + depth + 0.4 + 0.8;
     difference() {
         translate([pnl_x - 0.8, cy - hold_w / 2, cz - hold_h / 2]) cube([t, hold_w, hold_h]);
-        translate([pnl_x - 2, cy - area[0] / 2 - 0.5, cz - area[1] / 2 - 0.5]) cube([t + 4, area[0] + 1, area[1] + 1]);   // window
+        aoff = DISPLAY == "toled" ? toled_off : [0, 0];
+        translate([pnl_x - 2, cy + aoff[0] - area[0] / 2 - 0.5, cz + aoff[1] - area[1] / 2 - 0.5]) cube([t + 4, area[0] + 1, area[1] + 1]);   // window
         translate([pnl_x, cy - panel[0] / 2 - ncl, cz - panel[1] / 2 - ncl])                                      // groove, open at the top
             cube([depth + 0.4, panel[0] + 2 * ncl, panel[1] + 2 * ncl + bez + 1]);
         if (DISPLAY == "lcd")                                                                                              // LCD: wires / pins out of the back
@@ -150,7 +156,7 @@ module driver_box() {
         translate([db_x0, eye_y - o[1] / 2, zT + bar[1] / 2 - 2]) cube(o);
         translate([db_x0 + w, eye_y - dbin[0] / 2, zT + bar[1] / 2 - 2 + w]) cube([dbin[1], dbin[0], dbin[2] + 1]);
         translate([bx - bar[0] / 2 - 0.3, eye_y - o[1] / 2 - 1, zT - bar[1] / 2]) cube([bar[0] + 0.6, o[1] + 2, bar[1] / 2 + 2 + 0.01]);  // sits on the bar
-        translate([bx + bar[0] / 2 + 1, eye_y - toled_fpc / 2 - 1, zT]) cube([2.5, toled_fpc + 2, 10]);           // flex cable in (front of the bar)
+        translate([bx + bar[0] / 2 + 1, eye_y + toled_fpc_dy - toled_fpc / 2 - 1, zT]) cube([2.5, toled_fpc + 2, 10]);   // flex cable in (front of the bar)
         translate([db_x0 - 1, eye_y + o[1] / 2 - 9, zT + bar[1] / 2 - 2 + w + 1]) cube([w + 2, 6, 3]);           // wires to the XIAO (toward the right temple: -y side below)
         for (y = [eye_y - o[1] * 0.3, eye_y + o[1] * 0.3])                                                          // cable-tie tunnels across the bar
             translate([db_x0 - 1, y - 2.3, zT + bar[1] / 2 - 2 + 0.6]) cube([o[0] + 2, 4.6, 1.6]);

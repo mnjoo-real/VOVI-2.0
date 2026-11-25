@@ -99,10 +99,15 @@ module safety_glasses() {
 // Built in a local frame at the lens's outer surface in front of the right pupil: x = out of the lens
 // (forward, normal to it), y = along the lens (left), z = up. The lens is curved, so the frame is turned to be
 // tangent to it there. Sizes MEASURE: the glass, the driver board, the brow guard (estimate above).
-toled      = [42.04, 27.22, 1.2];   // glass width, height, thickness (Waveshare-type 1.51", seller drawing) - MEASURE
-toled_area = [35.05, 17.51];        // active area - MEASURE
-toled_fpc  = 13;                    // flex cable width (top edge, centred) - MEASURE
-toled_drv  = [37, 22, 5];           // driver board: length (along the lens), depth, height incl. parts - MEASURE
+toled      = [42.0, 27.1, 1.3];     // glass width, height, thickness - MEASURED 2026-11-25
+toled_area = [35.7, 18.6];          // active area - MEASURED (2.5 from the left edge, 3.1 from the top, flex cable at the BOTTOM)
+// Mounted UPSIDE DOWN (flex cable up, the 3.8 mm opaque strip at the top): the image is turned 180 deg in software.
+// In that position the active area sits 0.65 mm toward the temple and 1.15 mm low of the glass centre (seen from the eye),
+// and the flex cable (centre 19.6 from the left edge as delivered) 1.4 mm toward the temple.
+toled_off  = [-0.65, -1.15];        // active area centre - glass centre: along the lens (y, + = nose side), up (z)
+toled_fpc  = 12.6;                  // flex cable width - MEASURED (length 35.5)
+toled_fpc_dy = -1.4;                // flex cable centre - glass centre (y)
+toled_drv  = [41.1, 22.9, 7.2];     // driver board: length, width, height incl. the connector - MEASURED (holes 20.1 apart, dia 3.5)
 TOLED_Z    = 0;                     // glass centre height vs the pupil (+ = up, look under it)
 w3 = 1.6; cl3 = 0.2; bez3 = 2.5; gap3 = 0.5;
 eye3 = -ipd / 2;
@@ -127,11 +132,11 @@ module toled_mount_local() {
             translate([-g_brow - cl3 - w3, -db_in[0] / 2 - w3, gtop + cl3])
                 cube([db_in[1] + 2 * w3, db_in[0] + 2 * w3, db_in[2] + w3]);
         }
-        translate([x0 - 1, -toled_area[0] / 2 - 0.5, TOLED_Z - toled_area[1] / 2 - 0.5]) cube([bz_t + 2, toled_area[0] + 1, toled_area[1] + 1]);  // window
+        translate([x0 - 1, toled_off[0] - toled_area[0] / 2 - 0.5, TOLED_Z + toled_off[1] - toled_area[1] / 2 - 0.5]) cube([bz_t + 2, toled_area[0] + 1, toled_area[1] + 1]);  // window
         translate([x0 + 0.8, -toled[0] / 2 - cl3, TOLED_Z - toled[1] / 2 - cl3])                       // glass groove, open at the top
             cube([toled[2] + 0.4, toled[0] + 2 * cl3, toled[1] + 2 * cl3 + bez3 + 1]);
         translate([-g_brow - cl3, -db_in[0] / 2, gtop + cl3 + w3]) cube([db_in[1], db_in[0], db_in[2] + 1]);   // box cavity
-        translate([x0 + 0.8, -toled_fpc / 2 - 1, TOLED_Z + toled[1] / 2]) cube([2.5, toled_fpc + 2, gtop + 10]); // flex cable up into the box
+        translate([x0 + 0.8, toled_fpc_dy - toled_fpc / 2 - 1, TOLED_Z + toled[1] / 2]) cube([2.5, toled_fpc + 2, gtop + 10]); // flex cable up into the box
         translate([-g_brow - cl3 - w3 - 1, db_in[0] / 2 - 8, gtop + cl3 + w3 + 1]) cube([w3 + 2, 6, 3]);        // wires to the XIAO / Super Mini pod
     }
 }
