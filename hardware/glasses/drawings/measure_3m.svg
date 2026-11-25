@@ -1,43 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="980" height="640" viewBox="0 0 980 640" font-family="Apple SD Gothic Neo, Noto Sans KR, sans-serif">
-<title>3M 1611 측정 위치</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700" font-family="Apple SD Gothic Neo, Noto Sans KR, sans-serif">
+<title>3M 1611 측정 위치 (실물 기준)</title>
 <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5"/></marker></defs>
-<rect width="980" height="640" fill="#fff"/>
-<text x="30" y="34" font-size="18" font-weight="500" fill="#2C2C2A">3M 1611 보안경 — 잴 곳 (mm, 자/캘리퍼스)</text>
-<text x="30" y="70" font-size="14" font-weight="500" fill="#2C2C2A">① 정면 (밖에서 봄)</text>
-<rect x="70" y="108" width="360" height="12" rx="4" fill="#5F5E5A"/>
-<path d="M70 120 L430 120 Q450 120 450 145 L445 220 Q440 250 400 255 L290 258 Q262 258 252 232 Q245 214 238 232 Q228 258 200 258 L100 255 Q60 250 55 220 L50 145 Q50 120 70 120 Z" fill="#B5D4F4" fill-opacity="0.45" stroke="#185FA5"/>
-<circle cx="150" cy="180" r="6" fill="#E24B4A"/><text x="150" y="275" text-anchor="middle" font-size="11" fill="#A32D2D">쓴 사람의 오른쪽 눈</text>
-<g stroke="#5F5E5A"><line x1="50" y1="92" x2="450" y2="92" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="112" y1="108" x2="112" y2="256" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
-<g stroke="#E24B4A"><line x1="175" y1="108" x2="175" y2="180" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="150" y1="200" x2="245" y2="200" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="150" y1="186" x2="150" y2="205"/></g>
-<line x1="480" y1="50" x2="480" y2="330" stroke="#D3D1C7" stroke-dasharray="5 5"/>
-<text x="500" y="70" font-size="14" font-weight="500" fill="#2C2C2A">② 위에서 (앞이 위쪽)</text>
-<path d="M560 250 Q735 40 910 250" fill="none" stroke="#185FA5" stroke-width="4"/>
-<path d="M565 238 Q735 62 905 238" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-dasharray="3 3"/>
-<g stroke="#185FA5" stroke-width="4"><line x1="560" y1="250" x2="566" y2="318"/><line x1="910" y1="250" x2="904" y2="318"/></g>
-<g stroke="#888780" stroke-width="3"><line x1="566" y1="318" x2="572" y2="320"/><line x1="568" y1="318" x2="574" y2="420"/><line x1="902" y1="318" x2="896" y2="420"/></g>
-<g stroke="#5F5E5A"><line x1="560" y1="268" x2="910" y2="268" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="735" y1="146" x2="735" y2="266" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
-<g stroke="#E24B4A"><line x1="572" y1="335" x2="898" y2="335" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
-<text x="655" y="100" font-size="11" fill="#5F5E5A">점선 = 이마 쪽 차양</text>
-<line x1="30" y1="330" x2="470" y2="330" stroke="#D3D1C7" stroke-dasharray="5 5"/>
-<text x="30" y="358" font-size="14" font-weight="500" fill="#2C2C2A">③ 오른쪽 옆에서 (앞이 오른쪽)</text>
-<rect x="414" y="380" width="10" height="135" rx="3" fill="#B5D4F4" stroke="#185FA5"/>
-<rect x="414" y="372" width="18" height="8" fill="#5F5E5A"/>
-<path d="M414 390 L320 398 L320 470 L414 485 Z" fill="#B5D4F4" fill-opacity="0.45" stroke="#185FA5"/>
-<g fill="#185FA5" fill-opacity="0.5"><rect x="395" y="415" width="4" height="40"/><rect x="380" y="415" width="4" height="40"/><rect x="365" y="415" width="4" height="40"/></g>
-<path d="M322 392 L100 398 L100 410 L322 406 Z" fill="#888780"/>
-<path d="M100 398 Q70 410 60 450 L72 452 Q80 420 100 410 Z" fill="#888780"/>
-<g stroke="#5F5E5A"><line x1="320" y1="560" x2="414" y2="560" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="100" y1="380" x2="322" y2="380" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
-<g stroke="#E24B4A"><line x1="300" y1="406" x2="300" y2="470" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="440" y1="380" x2="440" y2="485" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="320" y1="470" x2="320" y2="560" stroke-dasharray="3 3"/><line x1="414" y1="515" x2="414" y2="560" stroke-dasharray="3 3"/></g>
-<g fill="#FAECE7" stroke="#993C1D"><circle cx="250" cy="92" r="11"/><circle cx="96" cy="182" r="11"/><circle cx="190" cy="144" r="11"/><circle cx="198" cy="200" r="11"/><circle cx="735" cy="268" r="11"/><circle cx="750" cy="200" r="11"/><circle cx="735" cy="335" r="11"/><circle cx="367" cy="560" r="11"/><circle cx="211" cy="380" r="11"/><circle cx="300" cy="438" r="11"/><circle cx="456" cy="432" r="11"/></g>
-<g font-size="13" font-weight="500" fill="#712B13" text-anchor="middle" dominant-baseline="central"><text x="250" y="92">A</text><text x="96" y="182">B</text><text x="190" y="144">C</text><text x="198" y="200">D</text><text x="735" y="268">E</text><text x="750" y="200">F</text><text x="735" y="335">G</text><text x="367" y="560">H</text><text x="211" y="380">I</text><text x="300" y="438">J</text><text x="456" y="432">K</text></g>
+<rect width="1000" height="700" fill="#fff"/>
+<text x="30" y="34" font-size="18" font-weight="500" fill="#2C2C2A">3M 1611 — 잴 곳 (실물 사진 기준, mm)</text>
+<text x="30" y="68" font-size="14" font-weight="500" fill="#2C2C2A">① 옆에서 (앞 = 오른쪽): 옆 가리개 + 다리는 한 덩어리</text>
+<!-- lens edge -->
+<rect x="590" y="110" width="14" height="190" rx="5" fill="#B5D4F4" stroke="#185FA5"/>
+<!-- side piece: tall at front, tapering into the temple -->
+<path d="M590 118 L470 128 L330 150 L120 158 Q80 160 60 200 L40 250 L56 256 L76 210 Q92 178 120 176 L330 178 L470 262 L590 292 Z" fill="#B5D4F4" fill-opacity="0.45" stroke="#185FA5"/>
+<circle cx="582" cy="126" r="4" fill="#185FA5"/><circle cx="582" cy="284" r="4" fill="#185FA5"/>
+<text x="560" y="105" font-size="11" fill="#185FA5">경첩</text>
+<!-- vent window -->
+<rect x="400" y="160" width="140" height="70" fill="#fff" stroke="#185FA5"/>
+<g stroke="#185FA5" stroke-width="2"><line x1="420" y1="160" x2="420" y2="230"/><line x1="440" y1="160" x2="440" y2="230"/><line x1="460" y1="160" x2="460" y2="230"/><line x1="480" y1="160" x2="480" y2="230"/><line x1="500" y1="160" x2="500" y2="230"/><line x1="520" y1="160" x2="520" y2="230"/></g>
+<!-- dims -->
+<g stroke="#5F5E5A"><line x1="625" y1="118" x2="625" y2="292" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="330" y1="320" x2="590" y2="320" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="315" y1="150" x2="315" y2="178" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="120" y1="130" x2="330" y2="130" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
+<g stroke="#E24B4A"><line x1="540" y1="250" x2="590" y2="250" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="400" y1="245" x2="540" y2="245" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="385" y1="160" x2="385" y2="230" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="560" y1="122" x2="560" y2="160" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
+<g stroke="#D3D1C7" stroke-dasharray="3 3"><line x1="330" y1="150" x2="330" y2="320"/><line x1="590" y1="292" x2="590" y2="320"/></g>
+<line x1="30" y1="360" x2="970" y2="360" stroke="#D3D1C7" stroke-dasharray="5 5"/>
+<text x="30" y="392" font-size="14" font-weight="500" fill="#2C2C2A">② 위에서 (앞 = 위)</text>
+<path d="M80 600 Q80 430 240 425 Q400 430 400 600" fill="none" stroke="#185FA5" stroke-width="4"/>
+<path d="M90 598 Q92 445 240 440 Q388 445 390 598" fill="none" stroke="#5F5E5A" stroke-width="2" stroke-dasharray="3 3"/>
+<g stroke="#185FA5" stroke-width="4"><line x1="80" y1="600" x2="83" y2="660"/><line x1="400" y1="600" x2="397" y2="660"/></g>
+<g stroke="#5F5E5A"><line x1="80" y1="615" x2="400" y2="615" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="240" y1="427" x2="240" y2="613" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
+<g stroke="#E24B4A"><line x1="86" y1="648" x2="394" y2="648" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
+<text x="250" y="470" font-size="11" fill="#5F5E5A">점선 = 위쪽 두꺼운 턱</text>
+<text x="440" y="392" font-size="14" font-weight="500" fill="#2C2C2A">③ 정면 (밖에서)</text>
+<rect x="460" y="420" width="300" height="10" rx="4" fill="#5F5E5A"/>
+<path d="M460 430 L760 430 L755 520 Q750 540 720 540 L660 540 Q645 540 640 515 Q632 482 610 482 Q588 482 580 515 Q575 540 560 540 L500 540 Q470 540 465 520 Z" fill="#B5D4F4" fill-opacity="0.45" stroke="#185FA5"/>
+<circle cx="535" cy="475" r="6" fill="#E24B4A"/>
+<g stroke="#5F5E5A"><line x1="478" y1="420" x2="478" y2="540" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
+<g stroke="#E24B4A"><line x1="555" y1="420" x2="555" y2="475" marker-start="url(#ar)" marker-end="url(#ar)"/><line x1="535" y1="500" x2="610" y2="500" marker-start="url(#ar)" marker-end="url(#ar)"/></g>
+<text x="535" y="560" text-anchor="middle" font-size="11" fill="#A32D2D">쓴 사람의 오른쪽 눈</text>
+<g fill="#FAECE7" stroke="#993C1D"><circle cx="641" cy="205" r="11"/><circle cx="460" cy="320" r="11"/><circle cx="299" cy="164" r="11"/><circle cx="225" cy="130" r="11"/><circle cx="565" cy="266" r="11"/><circle cx="470" cy="262" r="11"/><circle cx="369" cy="195" r="11"/><circle cx="576" cy="141" r="11"/><circle cx="240" cy="615" r="11"/><circle cx="255" cy="540" r="11"/><circle cx="240" cy="648" r="11"/><circle cx="494" cy="480" r="11"/><circle cx="571" cy="447" r="11"/><circle cx="572" cy="512" r="11"/></g>
+<g font-size="13" font-weight="500" fill="#712B13" text-anchor="middle" dominant-baseline="central"><text x="641" y="205">A</text><text x="460" y="320">B</text><text x="299" y="164">C</text><text x="225" y="130">D</text><text x="565" y="266">E</text><text x="470" y="262">F</text><text x="369" y="195">G</text><text x="576" y="141">H</text><text x="240" y="615">I</text><text x="255" y="540">J</text><text x="240" y="648">K</text><text x="494" y="480">L</text><text x="571" y="447">M</text><text x="572" y="512">N</text></g>
 <g font-size="13" fill="#3d3d3a">
-<text x="500" y="450" font-weight="500" fill="#2C2C2A">먼저: 쓰고 거울을 보며, 오른쪽 눈동자 앞 렌즈에 네임펜 점 (지워짐)</text>
-<text x="500" y="474">A 렌즈 전체 가로 (직선) · B 렌즈 세로 (차양 위 ~ 아래, 눈 앞에서)</text>
-<text x="500" y="496">C 차양 위 끝 → 눈 점 · D 코 가운데 → 눈 점</text>
-<text x="500" y="518">E 양쪽 옆 가리개 앞 끝 사이 (직선) · F 그 선 → 렌즈 맨 앞</text>
-<text x="500" y="540">G 옆 가리개 뒤 끝 사이 안쪽 폭 (머리 들어가는 폭)</text>
-<text x="500" y="562">H 옆 가리개 길이 (렌즈 끝 → 뒤 끝) · K 옆 가리개 높이 (앞쪽)</text>
-<text x="500" y="584">J 옆 가리개 높이 (뒤쪽) · I 다리: 옆 가리개 뒤 → 귀에서 꺾이는 곳</text>
-<text x="500" y="606">+ 다리 두께 · 다리 높이 · 렌즈 두께 · 차양이 뒤로 나온 길이</text>
+<text x="660" y="90" font-weight="500" fill="#2C2C2A">옆 (한쪽만 재면 돼요)</text>
+<text x="660" y="112">A 옆 가리개 앞쪽 높이 (경첩 위 ~ 아래)</text>
+<text x="660" y="134">B 넓은 부분 길이 (렌즈 끝 → 좁아지는 곳)</text>
+<text x="660" y="156">C 다리 높이 (좁아진 뒤) · + 다리 두께</text>
+<text x="660" y="178">D 좁아진 곳 → 귀에서 꺾이는 곳</text>
+<text x="660" y="200">E 렌즈 끝 → 환기창 앞 끝</text>
+<text x="660" y="222">F 환기창 길이 · G 환기창 높이</text>
+<text x="660" y="244">H 가리개 위 끝 → 환기창 위 끝</text>
+<text x="660" y="266">+ 가리개 판 두께 (환기창 옆에서)</text>
+<text x="780" y="420" font-weight="500" fill="#2C2C2A">위 · 정면</text>
+<text x="780" y="442">I 양쪽 경첩 사이 (밖, 직선)</text>
+<text x="780" y="464">J 그 선 → 렌즈 맨 앞</text>
+<text x="780" y="486">K 넓은 부분 뒤 끝 사이 안쪽 폭</text>
+<text x="780" y="508">L 렌즈 세로 (턱 위 ~ 아래, 눈 앞)</text>
+<text x="780" y="530">M 턱 위 → 눈 점 · N 코 가운데 → 눈 점</text>
+<text x="780" y="552">+ 위 턱이 뒤로 나온 길이</text>
+<text x="780" y="584" font-weight="500" fill="#A32D2D">눈 점: 쓰고 거울 보며 오른쪽</text>
+<text x="780" y="604" font-weight="500" fill="#A32D2D">눈동자 앞 렌즈에 네임펜 점</text>
 </g>
 </svg>
