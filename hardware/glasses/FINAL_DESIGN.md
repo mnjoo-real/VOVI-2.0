@@ -333,8 +333,8 @@
 | 카메라 | **ESP32-CAM ×2, 양옆** — 노트북이 **수어하는 사람이 더 잘 보이는 쪽**을 1초마다 골라 씀 (얼굴 크기·가운데 정도, 바꿀 때 1.3배 차이 필요) | – |
 | 진동 모터 | – | **4개: 다리마다 앞 + 뒤** (48 mm 간격, 머리 쪽 면, 부드러운 폼 위) → 소리 방향이 머리 둘레 4개 사이를 미끄러짐 (앞뒤도 진동 위치로 구분, 두 번 진동 불필요) |
 | 마이크 | – | **4개: 양쪽 힌지 (앞) + 양쪽 귀 꺾이는 곳 (뒤)** → 앞/뒤 + 왼쪽/오른쪽 (앞뒤 약 90 mm, 좌우 150~166 mm) |
-| 보드 · 전원 | Super Mini (또는 XIAO) + **배터리 1개로 보드 + 카메라 2개**, LDO는 카메라마다 1개 | Super Mini + 배터리 |
-- 펌웨어: 농인용 `MOTORS 4` (Super Mini: 오른쪽 앞 GPIO8 · 뒤 GPIO3, 왼쪽 앞 GPIO9 · 뒤 GPIO44; XIAO는 핀이 모자라 2개), `MICS 4` (기본: 왼쪽 쌍 GPIO13, 오른쪽 쌍 GPIO12, 힌지 L/R→GND, 귀 L/R→3V3; 힌지 2개만 달면 `MICS 2`). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
+| 보드 · 전원 | Super Mini + **배터리 1개로 보드 + 카메라 2개**, LDO는 카메라마다 1개 | Super Mini + 배터리 |
+- 펌웨어: 농인용 `MOTORS 4` (오른쪽 앞 GPIO8 · 뒤 GPIO3, 왼쪽 앞 GPIO9 · 뒤 GPIO44). **두 안경 모두 Super Mini (11/25 도착 2개)** — XIAO는 쓰지 않음, `MICS 4` (기본: 왼쪽 쌍 GPIO13, 오른쪽 쌍 GPIO12, 힌지 L/R→GND, 귀 L/R→3V3; 힌지 2개만 달면 `MICS 2`). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
 - 노트북: `--hearing-cam vovi-cam-left.local,vovi-cam-right.local` (쉼표로 여러 개 = 더 잘 보이는 쪽, `glasses_cam.BestOfCameras`, 테스트 `tests/test_best_camera.py`).
   마이크 방향 `vovi_hud/glasses_mic.py`: 실측 보안경 위치 (4개 = 360°, 2개 = −90~+90°), `tests/test_glasses_mic.py`.
 - 배선 `drawings/wiring_deaf.png` (마이크 4), `drawings/wiring_hearing.png` (카메라 2, LDO 2). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
