@@ -718,7 +718,19 @@
      "max_ms": 16.8
     }
    },
-   "4_rearranging_to_text": "isolated signs: recognised gloss shown directly (no sentence model), ~0 ms"
+   "4_rearranging_to_text": {
+    "per_sign_rebuild": {
+     "n": 980,
+     "median_ms": 0.1,
+     "mean_ms": 0.1,
+     "p95_ms": 0.3,
+     "min_ms": 0.0,
+     "max_ms": 0.9
+    },
+    "sentences": 18,
+    "pause_to_finish_s": 2.0,
+    "note": "the display updates at every sign, so the pause only finalises (copula / history)"
+   }
   },
   "end_to_end": {
    "sign_end_to_text": {
@@ -728,7 +740,8 @@
     "p95_ms": 588.4,
     "min_ms": 585.2,
     "max_ms": 594.6
-   }
+   },
+   "sign_end_to_sentence_text_median_ms": 586.5
   },
   "per_clip": [
    {

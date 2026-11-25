@@ -13,7 +13,7 @@ SLT (signing video -> text), the same calls as App.step_haptics:
     1 Video               glasses camera VGA JPEG decode (ESP32-CAM sends 640x480 JPEG)
     2 Motion Tracking     MediaPipe Holistic (complexity 1, as in training) per frame
     3 Gloss Recognition   end-of-sign wait (GAP_S, fixed) + SignRecognizer classify (onnx)
-    4 Rearranging -> Text isolated signs: the gloss is shown as is (no model, ~0 ms)
+    4 Rearranging -> Text vovi_recog.sentence: KSL order -> Korean sentence, rebuilt at every sign
 
 Speech audio: Zeroth-Korean test wavs (data/eval/zeroth). Signing video: AI-Hub REAL word
 clips, front view (수어 영상_경량데이터). Wi-Fi transfer to / from the glasses is not included.
@@ -250,11 +250,31 @@ def bench_slt(n_video: int) -> dict:
             "1_video_jpeg_decode": ms(dec),
             "2_motion_tracking_per_frame": ms(track),
             "3_gloss_recognition": {"end_of_sign_wait": ms(waits), "classify": ms(cls_only)},
-            "4_rearranging_to_text": "isolated signs: recognised gloss shown directly (no sentence model), ~0 ms",
+            "4_rearranging_to_text": bench_sentence(),
         },
         "end_to_end": {"sign_end_to_text": ms(e2e)},
         "per_clip": per,
     }
+
+
+def bench_sentence(reps: int = 20) -> dict:
+    """SentenceBuilder.add for every sign of the test sentences (what the app runs per recognised sign)."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from tests.test_sentence import KSL
+    from vovi_recog.sentence import SentenceBuilder
+    sb = SentenceBuilder("KSL")
+    sb.add("워밍업", 0.0)
+    xs = []
+    for r in range(reps):
+        for n, (gl, _) in enumerate(KSL):
+            t0 = 1000.0 * (r * len(KSL) + n)          # far apart: a new sentence each time
+            for i, g in enumerate(gl):
+                a = time.perf_counter()
+                sb.add(g, t0 + 0.5 * i)
+                xs.append(time.perf_counter() - a)
+    return {"per_sign_rebuild": ms(xs), "sentences": len(KSL), "pause_to_finish_s": sb.end_s,
+            "note": "the display updates at every sign, so the pause only finalises (copula / history)"}
 
 
 def main():

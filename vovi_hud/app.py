@@ -229,6 +229,7 @@ class App:
         self.head_faces = FaceTracker(max_faces=1) if self.front_cap is not None and args.parallax else None
         self.recog_shown: tuple[str, float] | None = None      # (text, until)
         self._recog_t = 0.0
+        self.sentence = None                                    # recognised signs -> sentence (--no-sentence: words)
         if args.recog:
             from vovi_recog.live import SignRecognizer
             if args.recog_model is None:                  # KSL model for Korean, ASL otherwise
@@ -244,6 +245,11 @@ class App:
             if self.recog.allowed is not None:
                 print(f"[recog] vocabulary limited to {int(self.recog.allowed.sum())} signs ({args.recog_vocab})")
             self.recog_holistic = HolisticTracker(complexity=1, blendshapes=False)   # as in training
+            if args.sentence:
+                from vovi_recog.sentence import SentenceBuilder
+                self.sentence = SentenceBuilder(self.recog.lang, end_s=args.sentence_pause)
+                self.sentence.add("워밍업")                               # load Kiwi now, not at the first sign
+                self.sentence.glosses = []
             print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
                   f"camera {('laptop (hearing side)' if self.args.hearing_local is not None else 'hearing glasses') if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
 
@@ -981,6 +987,12 @@ class App:
         if self.recog is None:
             return
         now = time.monotonic()
+        if self.sentence is not None and (done := self.sentence.poll(now)):   # pause: sentence finished
+            self.history.append(f"[{self.recog.lang} → {self.args.lang}] {done}")
+            if self.recog_hist:                         # '저 회사 …' -> '저는 회사예요.' on the display
+                _, p, t = self.recog_hist[-1]
+                self.recog_hist[-1] = (done, p, t)
+            print(f"[sentence] {done}")
         if now - self._recog_t < 1 / 15 - 0.005:
             return
         self._recog_t = now
@@ -1000,9 +1012,18 @@ class App:
             text = r.gloss if r.prob >= 0.5 else f"{r.gloss}?"
             self.recog_shown = (f"{self.recog.lang} ▶ {text}  ({r.prob * 100:.0f}%)", now + 4.0)
             self.history.append(f"[{self.recog.lang}] {text}")
-            self.recog_hist.append((text, r.prob, now))
             alts = ", ".join(f"{g} {p * 100:.0f}%" for g, p in r.top[1:])
             print(f"[recog] {r.gloss} {r.prob:.2f} ({r.frames} frames, {1000 * (r.t_done - r.t_end):.0f} ms) | {alts}")
+            if self.sentence is not None:               # signs so far -> one sentence (vovi_recog.sentence)
+                same = self.sentence.open
+                sent = self.sentence.add(r.gloss, now)
+                if same and self.recog_hist:            # the hearing display shows the growing sentence
+                    self.recog_hist[-1] = (sent, r.prob, now)
+                else:
+                    self.recog_hist.append((sent, r.prob, now))
+                print(f"[sentence] {' '.join(self.sentence.glosses)} -> {sent} ({self.sentence.ms:.1f} ms)")
+            else:
+                self.recog_hist.append((text, r.prob, now))
 
     def draw_recog(self, frame):
         if self.recog is None:
@@ -1238,6 +1259,11 @@ def main():
     ap.add_argument("--recog", action="store_true",
                     help="recognise the user's signs (isolated signs) and show them as text: ASL "
                          "(500-sign ASL Citizen model, default) or KSL (--recog-model models/recog/ksl...)")
+    ap.add_argument("--no-sentence", dest="sentence", action="store_false",
+                    help="show each recognised sign on its own instead of joining the signs into a sentence "
+                         "(KSL order -> Korean with particles / endings, vovi_recog/sentence.py)")
+    ap.add_argument("--sentence-pause", type=float, default=2.0,
+                    help="seconds without a new sign that end the sentence (the next sign starts a new one)")
     ap.add_argument("--recog-model", default=None,
                     help="model folder from vovi_recog.train (model.onnx + model_meta.npz); default: "
                          "models/recog/ksl for --lang ko if it exists, else models/recog/t500_noface (ASL)")
