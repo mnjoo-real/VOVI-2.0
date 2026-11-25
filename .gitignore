@@ -3,7 +3,18 @@ __pycache__/
 *.pyc
 .DS_Store
 data/eval/
-models/
+models/*
+!models/recog/
+models/recog/*
+# trained sign-recognition models used at runtime (private repo, team only)
+!models/recog/ksl/
+!models/recog/t500_noface/
+models/recog/ksl/*
+models/recog/t500_noface/*
+!models/recog/ksl/model.onnx
+!models/recog/ksl/model_meta.npz
+!models/recog/t500_noface/model.onnx
+!models/recog/t500_noface/model_meta.npz
 logs/
 
 # AI-Hub data: licence forbids redistribution; keep local

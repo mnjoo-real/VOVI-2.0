@@ -19,7 +19,8 @@ Simulated live use on 600 test-split clips (unseen signers, frame by frame with 
 whole-clip top-1 78.8 %; live segmentation + MIN_PROB 0.2 / MIN_FRAMES 5: 79.0 % correct,
 84.5 % of shown results correct, 6.5 % of signs give no result, 2.3 % more than one.
 (0.35 / 8: 74.2 % correct, 87.8 % precision, 19 % silent.) Classification 6 ms per sign.
-ASL Citizen licence: research use - the model stays on this computer (models/ is git-ignored).
+ASL Citizen licence: research use - only model.onnx + model_meta.npz of the runtime models (ksl,
+t500_noface) are in the private repo for the team; training data and other runs stay local.
 """
 from __future__ import annotations
 
