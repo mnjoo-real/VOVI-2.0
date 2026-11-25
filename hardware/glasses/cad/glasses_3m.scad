@@ -28,9 +28,8 @@
 //   DISPLAY = "toled_side_fixed" the same one piece with the TRANSPARENT OLED (glass upside down, driver tray on top).
 //                       PART = "tfixed" (with ARM_D). 11/28: hearing glasses.
 //
-// !! The safety-glasses shape below is an ESTIMATE (3M publishes no frame dimensions: 39 g, one PC lens,
-//    fixed temples, brow guard, vented side shields). Replace the MEASURE values when the glasses arrive;
-//    the clamps that hold the parts on them are designed after that. Mounting is not modelled here.
+// The safety-glasses shape below is MEASURED (2026-11-25, drawings/measure_3m.png); still estimated: lens front vs
+//    the pupil (g_front), side piece top height (g_side_top), top lip depth, ear hook, and which way the louvers stand.
 // Known clash to check: the display module's inner wall (y = -71.4) touches the side shield (~ -71..-73).
 //
 //   openscad -o out.png -D 'VARIANT="hearing"' glasses_3m.scad
@@ -49,19 +48,33 @@ PART = "assembly";
 HEAD = true;
 ipd = 61;
 
-// ---------------------------------------------------------------- 3M 1611 (ESTIMATE - MEASURE)
-g_R      = 100;         // lens curvature radius in top view (wraparound)
-g_front  = 22;          // lens front at the nose bridge, mm in front of the pupils
-g_ang    = 45;          // lens wraps this far round each side (deg)
-g_lens_z = [-28, 22];   // lens bottom / top (pupils = 0)
-g_t      = 2;           // lens / shield thickness
-g_brow   = 9;           // brow guard depth (back from the lens top)
-g_shield = [33, -18, 20];   // side shield: length back from the lens edge, bottom z, top z
-g_temple = [3, 10, 13];     // temple thickness, height, centre z
-g_ear_x  = -100;            // temple to the ear bend
-g_hook   = [18, 26];        // ear hook: back, down
+// ---------------------------------------------------------------- 3M 1611 - MEASURED 2026-11-25 (drawings/measure_3m.png)
+// Hinge-to-hinge 143.9 (I), hinge line -> lens front 30.0 (J) -> lens arc R 101.3, wraps 45.25 deg each side.
+// Lens 58.2 tall incl. the top lip (L), lip top -> pupil 25.1 (M), nose centre -> pupil 30.9 (N: ipd ~ 62).
+// Side piece = side shield + temple in ONE part, hinged at the lens corner: 45.1 tall at the front (A), tapers over
+// 79.3 (B) to the 10.6 temple (C, 2.5 thick), 12.1 more to the ear bend (D). It flares out: 155.6 inside at the
+// back of the wide part (K) vs 143.9 at the hinges -> ~6 deg. Trapezoid vent: 6.9 behind the lens edge (E), 27.0 long
+// (F), 24.1 tall at the front / 14.4 at the back (G), top 9.2 below the shield top (H); 7.7 thick there (louvers).
+g_R      = 101.3;       // lens curvature radius in top view (wraparound)
+g_front  = 22;          // lens front at the nose bridge, mm in front of the pupils (ESTIMATE: not measured)
+g_ang    = 45.25;       // lens wraps this far round each side (deg)
+g_lens_z = [-33.1, 24.1];   // lens bottom / top below the lip (pupils = 0): lip top = +25.1
+g_t      = 2;           // lens thickness
+g_brow   = 9;           // top lip depth (back from the lens top) - ESTIMATE
+g_side   = [79.3, 45.1, 10.6, 2.5];   // side piece: wide part length, front height, temple height, thickness
+g_side_top = 21;        // side piece top edge z (ESTIMATE: the hinge sits just under the lip)
+g_vent   = [6.9, 27.0, 24.1, 14.4, 9.2, 7.7];   // vent: from the lens edge, length, front / back height, below the top, depth
+g_flare  = atan((155.6 / 2 + 2.5 - 143.9 / 2) / 79.3);   // side pieces open outwards going back (deg)
+g_temple = [g_side[3], g_side[2], g_side_top - g_side[2] / 2];   // temple thickness, height, centre z
+g_hook   = [18, 26];        // ear hook: back, down (ESTIMATE)
 gc = [g_front - g_R, 0];                                  // lens circle centre (top view)
-g_edge = [gc[0] + g_R * cos(g_ang), g_R * sin(g_ang)];    // lens side edge (x, |y|)
+g_edge = [gc[0] + g_R * cos(g_ang), g_R * sin(g_ang)];    // lens side edge = hinge (x, |y|)
+g_rear = g_edge[0] - g_side[0];                           // back of the wide part (x)
+g_earx = g_rear - 12.1;                                   // ear bend (x)
+function ysh(x) = g_edge[1] + (g_edge[0] - x) * tan(g_flare);   // side piece outer face |y| at x
+function zbot(x) = (g_side_top - g_side[1]) + (g_edge[0] - x) / g_side[0] * (g_side[1] - g_side[2]);   // its bottom edge
+vent_x = [g_edge[0] - g_vent[0] - g_vent[1], g_edge[0] - g_vent[0]];   // vent x from, to
+vent_bulge = g_vent[5] - g_side[3];                       // louvers stand out this far (ASSUMED outwards - check)
 
 module lens_band(r_out, r_in, z0, z1) {
     translate([gc[0], 0, z0]) linear_extrude(z1 - z0) intersection() {
@@ -77,22 +90,26 @@ module safety_glasses() {
         }
         translate([g_front + 5, 0, g_lens_z[0] - 2]) scale([1, 0.55, 1]) rotate([0, 90, 0]) cylinder(r = 22, h = 60, center = true);   // nose
     }
-    for (s = [-1, 1]) {
-        sy = s * g_edge[1];
-        // side shield with vent slots
+    for (s = [-1, 1]) mirror([0, s < 0 ? 1 : 0, 0]) {                 // side pieces (built for the left, mirrored)
+        // wide part: flared plate, top edge straight, bottom edge rising to the temple; trapezoid vent with louvers
         difference() {
-            translate([g_edge[0] - g_shield[0], sy - (s > 0 ? 0 : g_t), g_shield[1]]) cube([g_shield[0] + 1, g_t, g_shield[2] - g_shield[1]]);
-            for (i = [0 : 4]) translate([g_edge[0] - 8 - 5 * i, sy - 2, -6]) cube([2, 4, 18]);
+            hull() for (x = [g_edge[0], g_rear]) translate([x, ysh(x) - g_side[3], zbot(x)]) cube([0.1, g_side[3], g_side_top - zbot(x)]);
+            hull() for (i = [0, 1]) let(x = vent_x[1 - i], h = g_vent[2 + i])
+                translate([x, ysh(x) - 5, g_side_top - g_vent[4] - h]) cube([0.1, 10, h]);
+        }
+        intersection() {                                                 // louvers, standing out
+            hull() for (i = [0, 1]) let(x = vent_x[1 - i], h = g_vent[2 + i])
+                translate([x, ysh(x) - g_side[3], g_side_top - g_vent[4] - h]) cube([0.1, g_vent[5], h]);
+            for (k = [0 : 5]) translate([vent_x[0] + 2 + k * 4.6, 0, -40]) cube([1.2, 200, 80]);
         }
         // temple + ear hook
-        ty = sy + s * g_temple[0] / 2;
         hull() {
-            translate([g_edge[0] - g_shield[0], ty, g_temple[2]]) cube([1, g_temple[0], g_temple[1]], center = true);
-            translate([g_ear_x, ty, g_temple[2]]) cube([1, g_temple[0], g_temple[1]], center = true);
+            translate([g_rear, ysh(g_rear) - g_side[3], g_side_top - g_side[2]]) cube([0.1, g_side[3], g_side[2]]);
+            translate([g_earx, ysh(g_earx) - g_side[3], g_side_top - g_side[2]]) cube([0.1, g_side[3], g_side[2]]);
         }
         hull() {
-            translate([g_ear_x, ty, g_temple[2]]) cube([1, g_temple[0], g_temple[1]], center = true);
-            translate([g_ear_x - g_hook[0], ty, g_temple[2] - g_hook[1]]) rotate([90, 0, 0]) cylinder(d = 6, h = g_temple[0], center = true);
+            translate([g_earx, ysh(g_earx) - g_side[3], g_side_top - g_side[2]]) cube([0.1, g_side[3], g_side[2]]);
+            translate([g_earx - g_hook[0], ysh(g_earx) - g_side[3] / 2, g_temple[2] - g_hook[1]]) rotate([90, 0, 0]) cylinder(d = 6, h = g_side[3], center = true);
         }
     }
 }
@@ -266,23 +283,33 @@ if (DISPLAY == "lcd_rail") echo(str("distance rig: panel ", x_of(20) > sl_l ? 20
 sr_len  = 150;                    // rail reaches this far ahead of the eye (LCD up to ~140 mm)
 sr_sec  = [5, 9];                 // rail thickness (y), height (z)
 sr_z    = 2;                      // rail centre height (about the eye)
-y_shield = -(g_edge[1] + g_t);    // right side shield outer face (estimate)
-sp      = [-36, -6, -16, 18, 3];  // plate: x from, x to, z from, z to, thickness (clear of the electronics pod behind it)
+sp      = [vent_x[0] + 1, vent_x[1] - 1, zbot(vent_x[1]) + 4, g_side_top - 3, 3];  // plate over the vent: x from, x to, z from, z to, thickness
+y_shield = -(ysh(sp[1]) + vent_bulge);   // plate inner face at its front end (on the louvers); it follows the flare going back
+module flare() { translate([sp[1], 0, 0]) multmatrix([[1, 0, 0, 0], [tan(g_flare), 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]) translate([-sp[1], 0, 0]) children(); }
+module splate_add() {                                              // plate + 2 tie bridges (vertical tunnels round the whole side piece)
+    y0 = y_shield;
+    flare() {
+        translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);
+        for (x = [sp[0] + 5, sp[1] - 5]) translate([x - 4, y0 - sp[4] - 3, sp[2]]) cube([8, 3.01, sp[3] - sp[2]]);
+    }
+}
+module splate_cut() {
+    y0 = y_shield;
+    flare() for (x = [sp[0] + 5, sp[1] - 5]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+}
 tie_t   = [4.6, 2.0];             // cable-tie tunnel (3.6 mm TIS ties)
 module srail() {
     y0 = y_shield;                                                 // plate inner face = shield outer face
     difference() {
         union() {
-            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);        // plate
-            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]])              // tie bridges (vertical tunnels)
-                cube([8, 3.01, sp[3] - sp[2]]);
+            splate_add();
             translate([sp[1] - 0.01, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([sr_len - sp[1], sr_sec[0], sr_sec[1]]);   // rail
             hull() {                                                                               // root gusset
                 translate([sp[1] - 14, y0 - sp[4], sr_z - sr_sec[1] / 2]) cube([14, sp[4], sr_sec[1]]);
                 translate([sp[1] + 10, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([0.1, sr_sec[0], sr_sec[1]]);
             }
         }
-        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+        splate_cut();
         for (d = [20 : 10 : sr_len - 5]) if (d > sp[1] + 12)                                        // ticks on top = distance from the eye
             translate([d - 0.3, y0 - sr_sec[0] - 0.01, sr_z + sr_sec[1] / 2 - 0.5]) cube([0.6, d % 50 == 0 ? sr_sec[0] + 0.02 : 2.5, 0.51]);
     }
@@ -307,18 +334,17 @@ module srail_lcd() {                                               // carriage: 
 // ---------------------------------------------------------------- tied socket base + swappable fixed arms (DISPLAY = "lcd_side_arm")
 ARM_D   = 120;                                                     // LCD panel distance from the eye for this arm
 ARM_SET = [30, 50, 70, 90, 120];
-sk      = [-6, 12, 14];                                            // socket: x from, x to (open end), bore depth from the open end
+sk      = [sp[1], sp[1] + 18, 14];                                            // socket: x from, x to (open end), bore depth from the open end
 sk_cl   = 0.25;
 module sbase() {
     y0 = y_shield;
     difference() {
         union() {
-            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);        // plate
-            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]]) cube([8, 3.01, sp[3] - sp[2]]);   // tie bridges
+            splate_add();
             translate([sk[0] - 0.01, y0 - sr_sec[0] - 2 * w3, sr_z - sr_sec[1] / 2 - w3]) cube([sk[1] - sk[0], sr_sec[0] + 2 * w3, sr_sec[1] + 2 * w3]);  // socket
             translate([sk[1] - 9, y0 - sr_sec[0] - 2 * w3 - 2.4, sr_z - 3]) cube([6, 2.41, 6]);          // screw boss
         }
-        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+        splate_cut();
         translate([sk[1] - sk[2], y0 - sr_sec[0] - w3 - sk_cl, sr_z - sr_sec[1] / 2 - sk_cl]) cube([sk[2] + 1, sr_sec[0] + 2 * sk_cl, sr_sec[1] + 2 * sk_cl]);   // bore
         translate([sk[1] - 6, y0 - sr_sec[0] - 2 * w3 - 3, sr_z]) rotate([90, 0, 0]) cylinder(d = 1.8, h = 8, center = true, $fn = 16);   // M2 locks the arm
     }
@@ -341,8 +367,7 @@ module sfixed(d = ARM_D) {                                         // one piece:
     pk_w = lcd_b[0] + 2 * cl3 + 2 * w3;
     difference() {
         union() {
-            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);                    // plate
-            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]]) cube([8, 3.01, sp[3] - sp[2]]);   // tie bridges
+            splate_add();
             translate([sp[1] - 0.01, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([d + 6 - sp[1], sr_sec[0], sr_sec[1]]);   // bar
             hull() {                                                                                               // root gusset
                 translate([sp[1] - 14, y0 - sp[4], sr_z - sr_sec[1] / 2]) cube([14, sp[4], sr_sec[1]]);
@@ -353,7 +378,7 @@ module sfixed(d = ARM_D) {                                         // one piece:
             translate([max(sp[1] + 14, d - 20), y0 - sr_sec[0] + 0.5, sr_z + sr_sec[1] / 2 - 0.01])               // cm label
                 linear_extrude(0.6) text(str(d / 10), size = 4, halign = "left", valign = "bottom");
         }
-        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+        splate_cut();
     }
 }
 // ---------------------------------------------------------------- one-piece TRANSPARENT OLED holders (DISPLAY = "toled_side_fixed")
@@ -399,8 +424,7 @@ module tfixed(d = ARM_D) {                                           // one piec
     ye = eye3 + tg_c[0] - hw3 / 2;                                   // bezel's temple-side edge
     difference() {
         union() {
-            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);                    // plate
-            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]]) cube([8, 3.01, sp[3] - sp[2]]);   // tie bridges
+            splate_add();
             translate([sp[1] - 0.01, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([d + 6 - sp[1], sr_sec[0], sr_sec[1]]);   // bar
             hull() {                                                                                               // root gusset
                 translate([sp[1] - 14, y0 - sp[4], sr_z - sr_sec[1] / 2]) cube([14, sp[4], sr_sec[1]]);
@@ -411,7 +435,7 @@ module tfixed(d = ARM_D) {                                           // one piec
             translate([max(sp[1] + 14, d - 20), y0 - sr_sec[0] + 0.5, sr_z + sr_sec[1] / 2 - 0.01])               // cm label
                 linear_extrude(0.6) text(str(d / 10), size = 4, halign = "left", valign = "bottom");
         }
-        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+        splate_cut();
         translate([d - 1, eye3 - toled_area[0] / 2 - 0.5, -toled_area[1] / 2 - 0.5]) cube([bz_t + 2, toled_area[0] + 1, toled_area[1] + 1]);   // keep the window clear
     }
 }
@@ -482,24 +506,24 @@ else {
         color([0.6, 0.8, 1.0, 0.5]) translate([gap3 + w3, 0, LCD_Z]) rotate([0, 90, 0]) cylinder(d = mag[0], h = mag[1], $fn = 64);
     }
     // electronics pod (board + battery + switch) on the right temple's outer face
-    color([0.85, 0.45, 0.12]) translate([-86, -(g_edge[1] + g_temple[0]), g_temple[2] - 14]) mirror([0, 1, 0]) elec_pod();
+    color([0.85, 0.45, 0.12]) translate([-86, -ysh(-86), g_temple[2] - 14]) mirror([0, 1, 0]) elec_pod();
 }
 mod_top = top_z;                                          // top of the module housing
 
 if (VARIANT == "deaf") {
-    ty = g_edge[1] + g_temple[0];                         // temple outer face |y|
-    mic([g_edge[0] - 10, ty + 3, 8]);                     // 1 left front: side shield, outer face
-    mic([g_ear_x + 4, ty + 3, g_temple[2]]);              // 2 left back: ear bend
+    ty = ysh(g_edge[0] - 3);                              // side piece outer face |y| near the hinge
+    mic([g_edge[0] - 3, ty + 3, 8]);                      // 1 left front: side piece ahead of the vent, outer face
+    mic([g_earx + 4, ysh(g_earx) + 3, g_temple[2]]);      // 2 left back: ear bend
     if (DISPLAY == "optical") translate([20, -ipd / 2 + ax_y, mod_top + 3]) color([0.1, 0.45, 0.35]) cylinder(d = 14, h = 3, $fn = 40);   // 3 right front: on the module (shield is covered)
     else if (DISPLAY == "lcd_side_rail") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the rail, just ahead of the shield
     else if (DISPLAY == "lcd_side_fixed" || DISPLAY == "toled_side_fixed") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the bar
     else if (DISPLAY == "lcd_side_arm") mic([3, y_shield - sr_sec[0] - 2 * w3 - 4, sr_z + 12], -1);   // 3 right front: above the socket
-    else mic([g_edge[0] - 10, -ty - 3, 8], -1);             // 3 right front: side shield (free without the module)
-    mic([g_ear_x + 4, -ty, g_temple[2]], -1);             // 4 right back: ear bend
-    for (s = [-1, 1]) motor_cup([-75, s * g_edge[1], g_temple[2]], s);   // motors in front of the ears
+    else mic([g_edge[0] - 3, -ty - 3, 8], -1);             // 3 right front: side shield (free without the module)
+    mic([g_earx + 4, -ysh(g_earx), g_temple[2]], -1);     // 4 right back: ear bend
+    for (s = [-1, 1]) motor_cup([-75, s * (ysh(-75) - g_side[3]), g_temple[2]], s);   // motors in front of the ears
 }
 if (VARIANT == "hearing" && CAM) {                        // ESP32-CAM pod on the left side shield, lens forward + 10 deg down
-    translate([g_edge[0] - 1 - cam_pod_len(), g_edge[1] - cam_pod_temple_y() + g_t, 6]) {
+    translate([g_edge[0] - 1 - cam_pod_len(), ysh(g_edge[0] - 1) + vent_bulge - cam_pod_temple_y(), 6]) {   // straight (lens forward): the flare leaves a wedge gap behind - foam tape
         color([0.85, 0.45, 0.12]) pod();
         color([0.95, 0.62, 0.30]) lid_placed();
     }
