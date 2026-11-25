@@ -14,11 +14,16 @@ Large dictionaries (ASL Citizen, ~2.7k clips / ~1.2 GB) carry an `_index.json`
 (gloss -> file, words, tracking score). Then only the index is read at start-up and a
 clip's frames are loaded the first time a sentence needs it. Clips whose tracking score
 is below `min_score` are left out.
+
+A parsed clip is kept as a pickle in `<dir>/_cache/` (rebuilt when its JSON is newer), because
+JSON parsing was ~90 % of the text -> gloss time (~18 ms per clip vs ~2 ms from the cache).
+Build it for every clip once:  python -m vovi_hud.sign.dictionary data/signs data/signs_asl
 """
 from __future__ import annotations
 
 import json
 import os
+import pickle
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -47,7 +52,42 @@ def safe_name(gloss: str) -> str:
     return re.sub(r"[^\w가-힣ㄱ-ㅣ]+", "_", gloss).strip("_") or "sign"
 
 
-def read_clip(p: Path) -> SignClip | None:
+CACHE = "_cache"   # parsed clips (pickle) next to the JSON files: ~8x faster to load, ~4x smaller
+
+
+def _cache_path(p: Path) -> Path:
+    return p.parent / CACHE / (p.stem + ".pkl")
+
+
+def _read_cached(p: Path) -> SignClip | None:
+    """The clip from its pickle cache if the cache is newer than the JSON file, else None."""
+    c = _cache_path(p)
+    try:
+        if c.stat().st_mtime_ns < p.stat().st_mtime_ns:
+            return None
+        with open(c, "rb") as f:
+            d = pickle.load(f)
+        return SignClip(d["gloss"], d["words"], d["fps"], d["frames"], d["source"], p)
+    except (OSError, EOFError, KeyError, pickle.UnpicklingError, AttributeError, ValueError):
+        return None
+
+
+def _write_cache(p: Path, clip: SignClip) -> None:
+    c = _cache_path(p)
+    try:
+        c.parent.mkdir(exist_ok=True)
+        tmp = c.with_suffix(f".tmp{os.getpid()}")
+        with open(tmp, "wb") as f:
+            pickle.dump({"gloss": clip.gloss, "words": clip.words, "fps": clip.fps, "frames": clip.frames,
+                         "source": clip.source}, f, protocol=pickle.HIGHEST_PROTOCOL)
+        tmp.replace(c)
+    except OSError as e:  # read-only folder: the JSON still works
+        print(f"[sign] no cache for {p.name}: {e}")
+
+
+def read_clip(p: Path, cache: bool = True) -> SignClip | None:
+    if cache and (clip := _read_cached(p)) is not None:
+        return clip if clip.frames else None
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
         clip = SignClip(d["gloss"], d.get("words") or [d["gloss"]], float(d.get("fps", 25)),
@@ -55,7 +95,23 @@ def read_clip(p: Path) -> SignClip | None:
     except (OSError, KeyError, ValueError, json.JSONDecodeError) as e:
         print(f"[sign] skip {p.name}: {e}")
         return None
+    if cache:
+        _write_cache(p, clip)
     return clip if clip.frames else None
+
+
+def build_cache(root: Path = DEFAULT_DIR) -> int:
+    """Parse every clip once so that no sentence pays for JSON parsing (python -m vovi_hud.sign.dictionary)."""
+    ps = [p for p in sorted(root.glob("*.json")) if not p.name.startswith("_")]
+    n = 0
+    for i, p in enumerate(ps):
+        if _read_cached(p) is None:
+            read_clip(p)
+            n += 1
+        if (i + 1) % 500 == 0:
+            print(f"[sign] cache {i + 1}/{len(ps)} ({n} built)")
+    print(f"[sign] cache: {n} built, {len(ps) - n} already up to date -> {root / CACHE}")
+    return n
 
 
 class LazyClips(Mapping):
@@ -173,3 +229,9 @@ def reindex(out: Path = DEFAULT_DIR) -> Path:
     tmp.replace(path)
     print(f"[sign] index: {len(idx)} clips -> {path}")
     return path
+
+
+if __name__ == "__main__":
+    import sys
+    for d in sys.argv[1:] or [str(DEFAULT_DIR)]:
+        build_cache(Path(d))

@@ -1,0 +1,841 @@
+{
+ "machine": "MacBook Pro, Intel i7-7820HQ (4C/8T), no GPU",
+ "date": "2026-11-25 19:13",
+ "slp": {
+  "setup": {
+   "stt": "SenseVoice-Small int8 (sherpa-onnx), beam 2, Kiwi re-spacing",
+   "stt_threads": 3,
+   "speaker_id": true,
+   "audio": "Zeroth-Korean test",
+   "dictionary_load_s": 5.35,
+   "audio_s_mean": 10.58
+  },
+  "stages": {
+   "1_speech_to_text": {
+    "vad_end_wait_ms": 700.0,
+    "stt": {
+     "n": 30,
+     "median_ms": 575.3,
+     "mean_ms": 656.8,
+     "p95_ms": 1252.7,
+     "min_ms": 379.9,
+     "max_ms": 1278.0
+    },
+    "stt_rtf_median": 0.054,
+    "speaker_id_alone (parallel to STT)": {
+     "n": 30,
+     "median_ms": 142.9,
+     "mean_ms": 163.8,
+     "p95_ms": 327.3,
+     "min_ms": 73.7,
+     "max_ms": 343.4
+    },
+    "speaker_id_extra_wait": {
+     "n": 30,
+     "median_ms": 0.0,
+     "mean_ms": 0.0,
+     "p95_ms": 0.0,
+     "min_ms": 0.0,
+     "max_ms": 0.0
+    },
+    "prosody": {
+     "n": 30,
+     "median_ms": 88.4,
+     "mean_ms": 92.5,
+     "p95_ms": 132.5,
+     "min_ms": 50.9,
+     "max_ms": 165.3
+    },
+    "total_after_vad_end": {
+     "n": 30,
+     "median_ms": 665.1,
+     "mean_ms": 749.4,
+     "p95_ms": 1366.1,
+     "min_ms": 430.9,
+     "max_ms": 1443.4
+    }
+   },
+   "2_gloss_mapping": {
+    "n": 30,
+    "median_ms": 132.2,
+    "mean_ms": 131.8,
+    "p95_ms": 235.4,
+    "min_ms": 4.5,
+    "max_ms": 243.2
+   },
+   "3_rearranging_sentence": {
+    "n": 30,
+    "median_ms": 25.3,
+    "mean_ms": 27.1,
+    "p95_ms": 45.0,
+    "min_ms": 10.1,
+    "max_ms": 61.6
+   },
+   "4_avatar_animation": {
+    "first_frame": {
+     "n": 30,
+     "median_ms": 27.5,
+     "mean_ms": 28.4,
+     "p95_ms": 36.7,
+     "min_ms": 23.0,
+     "max_ms": 38.4
+    },
+    "per_frame_hud": {
+     "n": 30,
+     "median_ms": 25.7,
+     "mean_ms": 25.9,
+     "p95_ms": 30.0,
+     "min_ms": 22.3,
+     "max_ms": 34.0
+    },
+    "per_frame_glasses_neon": {
+     "n": 30,
+     "median_ms": 29.0,
+     "mean_ms": 29.6,
+     "p95_ms": 34.5,
+     "min_ms": 24.5,
+     "max_ms": 35.9
+    },
+    "glasses_jpeg_240": {
+     "n": 30,
+     "median_ms": 0.5,
+     "mean_ms": 0.6,
+     "p95_ms": 0.7,
+     "min_ms": 0.5,
+     "max_ms": 0.7
+    }
+   }
+  },
+  "end_to_end": {
+   "speech_end_to_text": {
+    "n": 30,
+    "median_ms": 1365.1,
+    "mean_ms": 1449.4,
+    "p95_ms": 2066.1,
+    "min_ms": 1130.9,
+    "max_ms": 2143.4
+   },
+   "speech_end_to_first_sign_frame": {
+    "n": 30,
+    "median_ms": 1581.2,
+    "mean_ms": 1636.8,
+    "p95_ms": 2334.5,
+    "min_ms": 1211.8,
+    "max_ms": 2461.4
+   }
+  },
+  "per_utterance": [
+   {
+    "id": "105_003_0029",
+    "audio_s": 10.45,
+    "text": "몬터규는 자녀들이 사랑을 제대로 못 받고 크면 매우 심각한 결과가 초래된다는 결론을 내렸습니다.",
+    "n_tokens": 12,
+    "stt": 0.4698,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1307,
+    "prosody": 0.0822,
+    "speech_to_text": 0.5522,
+    "gloss": 0.1322,
+    "rearrange": 0.0212,
+    "first_frame": 0.0244,
+    "frame_hud": 0.0245,
+    "frame_glasses": 0.0271,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_0565",
+    "audio_s": 8.54,
+    "text": "지난해 이들 크루즈 관광객의 평균 체류 기간은 오. 구사 시간.",
+    "n_tokens": 10,
+    "stt": 0.4296,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.3273,
+    "prosody": 0.0699,
+    "speech_to_text": 0.4996,
+    "gloss": 0.1718,
+    "rearrange": 0.0309,
+    "first_frame": 0.0331,
+    "frame_hud": 0.03,
+    "frame_glasses": 0.0345,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_0668",
+    "audio_s": 8.16,
+    "text": "평소 오전 아홉 시에서 오후 일곱 시까지 일하면 하루 이만 원 정도를 번다.",
+    "n_tokens": 10,
+    "stt": 0.3988,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1087,
+    "prosody": 0.0689,
+    "speech_to_text": 0.4677,
+    "gloss": 0.1516,
+    "rearrange": 0.0254,
+    "first_frame": 0.0232,
+    "frame_hud": 0.0264,
+    "frame_glasses": 0.0287,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_0699",
+    "audio_s": 13.55,
+    "text": "박준영 돈 안 되는 공익 사건 남들 다 박수 쳐 주는 사건은 제가 하고 당신네들은 사무실 운영해야 되니깐 돈 버는 사건 당신네들이 해라.",
+    "n_tokens": 22,
+    "stt": 0.6637,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.185,
+    "prosody": 0.1089,
+    "speech_to_text": 0.7726,
+    "gloss": 0.1996,
+    "rearrange": 0.0616,
+    "first_frame": 0.0283,
+    "frame_hud": 0.0269,
+    "frame_glasses": 0.0325,
+    "jpeg": 0.0007
+   },
+   {
+    "id": "105_003_0725",
+    "audio_s": 8.93,
+    "text": "야권은 여당에서 분명한 입장을 표해야한다고 연일 압박 수위를 높이고 있다.",
+    "n_tokens": 9,
+    "stt": 0.9059,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1226,
+    "prosody": 0.0698,
+    "speech_to_text": 0.9758,
+    "gloss": 0.101,
+    "rearrange": 0.0177,
+    "first_frame": 0.0277,
+    "frame_hud": 0.0273,
+    "frame_glasses": 0.0319,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_0846",
+    "audio_s": 11.56,
+    "text": "독일을 보호하기 위하여 회 스는 약이 백만 명의 인명을 앗아 가는 일을 주의 휘 하였는데 그 중 대부분이 유대인이었습니다.",
+    "n_tokens": 15,
+    "stt": 1.2527,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.231,
+    "prosody": 0.1133,
+    "speech_to_text": 1.3661,
+    "gloss": 0.2113,
+    "rearrange": 0.03,
+    "first_frame": 0.0272,
+    "frame_hud": 0.0282,
+    "frame_glasses": 0.0326,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_1010",
+    "audio_s": 9.22,
+    "text": "젠슨황은엔비디아에서 매출의 삼십 퍼센트 이상을 연구 개발에 투자한다.",
+    "n_tokens": 8,
+    "stt": 0.5658,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1222,
+    "prosody": 0.0733,
+    "speech_to_text": 0.6392,
+    "gloss": 0.2095,
+    "rearrange": 0.0394,
+    "first_frame": 0.0367,
+    "frame_hud": 0.0248,
+    "frame_glasses": 0.0281,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1049",
+    "audio_s": 14.59,
+    "text": "이번에발견된화석은에우노토사우르스처럼등딱지배딱지가없지만등뼈가슴뼈등골교구는오돈토켈리스를 닮았다.",
+    "n_tokens": 22,
+    "stt": 1.278,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.3434,
+    "prosody": 0.1653,
+    "speech_to_text": 1.4434,
+    "gloss": 0.2354,
+    "rearrange": 0.0442,
+    "first_frame": 0.0384,
+    "frame_hud": 0.0255,
+    "frame_glasses": 0.0315,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1057",
+    "audio_s": 8.51,
+    "text": "몽둥이와 함께 변 씨의 가게에선 쇠 파이프와 곡 갱이 자루까지 발견됐습니다.",
+    "n_tokens": 10,
+    "stt": 0.4731,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1165,
+    "prosody": 0.0868,
+    "speech_to_text": 0.5599,
+    "gloss": 0.0917,
+    "rearrange": 0.0168,
+    "first_frame": 0.0285,
+    "frame_hud": 0.024,
+    "frame_glasses": 0.0269,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1136",
+    "audio_s": 10.37,
+    "text": "하지만 싫증 나면 버리리면 그만이라는 식의 사고방식은 단지 물건에만 영향을 미치는 데서 그치지 않습니다.",
+    "n_tokens": 11,
+    "stt": 0.5052,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1247,
+    "prosody": 0.078,
+    "speech_to_text": 0.5832,
+    "gloss": 0.1481,
+    "rearrange": 0.025,
+    "first_frame": 0.0248,
+    "frame_hud": 0.0259,
+    "frame_glasses": 0.0278,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1160",
+    "audio_s": 14.57,
+    "text": "지난달사일고서점가인도쿄의간다진보정 한국 서점 전문 북카페 책 거리에서는 미생의 일본 팬들이 모임을 가졌다.",
+    "n_tokens": 12,
+    "stt": 0.8226,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.171,
+    "prosody": 0.105,
+    "speech_to_text": 0.9277,
+    "gloss": 0.1619,
+    "rearrange": 0.0257,
+    "first_frame": 0.0279,
+    "frame_hud": 0.0252,
+    "frame_glasses": 0.029,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1370",
+    "audio_s": 10.96,
+    "text": "경기 성남 중원은 새누리당에서 십 칠 십 팔 대 국회 의원을 지낸 신상 진당협 위원장이 후보로 꼽힌다.",
+    "n_tokens": 17,
+    "stt": 0.5607,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1467,
+    "prosody": 0.0958,
+    "speech_to_text": 0.6566,
+    "gloss": 0.1777,
+    "rearrange": 0.0352,
+    "first_frame": 0.0273,
+    "frame_hud": 0.0264,
+    "frame_glasses": 0.0317,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1386",
+    "audio_s": 11.9,
+    "text": "이날 박 창 진 사무장은 내 지인으로부터 메신저 연락이 왔는데 나에 대한 찌 라 시가 돌고 있다고 한다고 전했다.",
+    "n_tokens": 18,
+    "stt": 0.7707,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.2282,
+    "prosody": 0.1206,
+    "speech_to_text": 0.8914,
+    "gloss": 0.1406,
+    "rearrange": 0.036,
+    "first_frame": 0.031,
+    "frame_hud": 0.026,
+    "frame_glasses": 0.0286,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_1408",
+    "audio_s": 11.74,
+    "text": "국내 경기가 여전히 침체된 상태에서 금리마저 올라가면 경기 회복 보 국면에 찬물을 끼얹을 수도 있다는 진단이다.",
+    "n_tokens": 15,
+    "stt": 0.7656,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1639,
+    "prosody": 0.0899,
+    "speech_to_text": 0.8556,
+    "gloss": 0.1394,
+    "rearrange": 0.0337,
+    "first_frame": 0.0274,
+    "frame_hud": 0.0274,
+    "frame_glasses": 0.0342,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_1440",
+    "audio_s": 10.65,
+    "text": "애플 입장에선 이천십이 년 맥 북 프로 레 티나 버전 이후 처음으로 맥북 디자인을 확 바꿨다.",
+    "n_tokens": 15,
+    "stt": 0.7687,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1379,
+    "prosody": 0.0821,
+    "speech_to_text": 0.8509,
+    "gloss": 0.1276,
+    "rearrange": 0.0227,
+    "first_frame": 0.0262,
+    "frame_hud": 0.0262,
+    "frame_glasses": 0.0291,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_1490",
+    "audio_s": 11.82,
+    "text": "임하섭특파원미국내브레스카주오마하의 동물원에 만취한 여성이 몰래 들어갔다가 호랑이에 물렸다.",
+    "n_tokens": 8,
+    "stt": 0.8712,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.256,
+    "prosody": 0.1245,
+    "speech_to_text": 0.9958,
+    "gloss": 0.1377,
+    "rearrange": 0.0273,
+    "first_frame": 0.0303,
+    "frame_hud": 0.0241,
+    "frame_glasses": 0.028,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1861",
+    "audio_s": 10.54,
+    "text": "지금은 대통령한테 줄을 대서 당선을 보겠다 이런 이미지를 주는 경향이 없지 않다고 생각합니다.",
+    "n_tokens": 12,
+    "stt": 0.5671,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1392,
+    "prosody": 0.088,
+    "speech_to_text": 0.6551,
+    "gloss": 0.1321,
+    "rearrange": 0.022,
+    "first_frame": 0.0272,
+    "frame_hud": 0.0245,
+    "frame_glasses": 0.03,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1963",
+    "audio_s": 11.5,
+    "text": "십 이 일 경주에서 발생한 지진으로 포항시 남구의 한 마트 진열장에 쌓여 있던 상품들이 바닥에 떨어져 있다.",
+    "n_tokens": 14,
+    "stt": 0.6079,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1226,
+    "prosody": 0.0922,
+    "speech_to_text": 0.7001,
+    "gloss": 0.1219,
+    "rearrange": 0.0251,
+    "first_frame": 0.0233,
+    "frame_hud": 0.0259,
+    "frame_glasses": 0.0293,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_1973",
+    "audio_s": 11.13,
+    "text": "국회에서 청문 보고서가 채택되지 않아도 대통령이 임명 권한을 갖고 경찰청장 임명을 강행할 수 있다.",
+    "n_tokens": 12,
+    "stt": 0.5835,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1641,
+    "prosody": 0.0887,
+    "speech_to_text": 0.6723,
+    "gloss": 0.0937,
+    "rearrange": 0.0233,
+    "first_frame": 0.0325,
+    "frame_hud": 0.0245,
+    "frame_glasses": 0.0286,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2046",
+    "audio_s": 6.95,
+    "text": "아울러 미약하게나마 제가 할 수 있는 일을 찾아 실천하겠습니다.",
+    "n_tokens": 8,
+    "stt": 0.3799,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.0737,
+    "prosody": 0.0509,
+    "speech_to_text": 0.4309,
+    "gloss": 0.0396,
+    "rearrange": 0.0152,
+    "first_frame": 0.0262,
+    "frame_hud": 0.0223,
+    "frame_glasses": 0.0245,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2059",
+    "audio_s": 10.66,
+    "text": "아바의엄마크리스탄은 아이가 치료에 대한 두려움이 확 줄었다면서 동병상련을 느끼는지 서로가 서로를 의지한다고 밝혔다.",
+    "n_tokens": 13,
+    "stt": 0.5381,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1316,
+    "prosody": 0.087,
+    "speech_to_text": 0.6251,
+    "gloss": 0.1749,
+    "rearrange": 0.0303,
+    "first_frame": 0.0264,
+    "frame_hud": 0.0235,
+    "frame_glasses": 0.0263,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2066",
+    "audio_s": 9.18,
+    "text": "이미 알려진 대로 미군은 한반도의 세 사드 포 드 기지 배치가 필요하다는 입장이다.",
+    "n_tokens": 12,
+    "stt": 0.4928,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.114,
+    "prosody": 0.0742,
+    "speech_to_text": 0.5671,
+    "gloss": 0.1061,
+    "rearrange": 0.0205,
+    "first_frame": 0.026,
+    "frame_hud": 0.0247,
+    "frame_glasses": 0.0292,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2094",
+    "audio_s": 10.09,
+    "text": "랜덤 채팅 앱이란 불특정 이용자와의 만남을 주선해 주는 스마트폰 프로그램을 말한다.",
+    "n_tokens": 10,
+    "stt": 0.6756,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1484,
+    "prosody": 0.0903,
+    "speech_to_text": 0.7659,
+    "gloss": 0.0818,
+    "rearrange": 0.012,
+    "first_frame": 0.0323,
+    "frame_hud": 0.0237,
+    "frame_glasses": 0.0272,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2095",
+    "audio_s": 7.63,
+    "text": "손재주가 별로 없는 사람들은 처음에 자주 상처를 입었을 것입니다.",
+    "n_tokens": 8,
+    "stt": 0.3918,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1044,
+    "prosody": 0.0731,
+    "speech_to_text": 0.465,
+    "gloss": 0.1058,
+    "rearrange": 0.0246,
+    "first_frame": 0.0273,
+    "frame_hud": 0.034,
+    "frame_glasses": 0.0359,
+    "jpeg": 0.0007
+   },
+   {
+    "id": "105_003_2227",
+    "audio_s": 12.49,
+    "text": "하나느님께서는 누구에게 우리가 우리의 형상대로 우리의 모양을 따라 사람을 만들자라는 말씀을 하셨나요?",
+    "n_tokens": 12,
+    "stt": 0.6376,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1798,
+    "prosody": 0.1066,
+    "speech_to_text": 0.7443,
+    "gloss": 0.1132,
+    "rearrange": 0.0338,
+    "first_frame": 0.0262,
+    "frame_hud": 0.028,
+    "frame_glasses": 0.0339,
+    "jpeg": 0.0007
+   },
+   {
+    "id": "105_003_2232",
+    "audio_s": 14.79,
+    "text": "이삼 달러를 더 달라고 해서 공항 경찰들과 말다툼을 벌이는 경우는 종종 봤지만 결국 대부분 요구하는 대로 몇 푼 더 조사서 문제를 해결했다.",
+    "n_tokens": 18,
+    "stt": 1.1075,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.2552,
+    "prosody": 0.1325,
+    "speech_to_text": 1.2401,
+    "gloss": 0.2432,
+    "rearrange": 0.045,
+    "first_frame": 0.023,
+    "frame_hud": 0.0236,
+    "frame_glasses": 0.0269,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2266",
+    "audio_s": 7.58,
+    "text": "하지만 때때로 해로운 병균 때문에 몸의 이상을 느끼기도합니다.",
+    "n_tokens": 7,
+    "stt": 0.5579,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1722,
+    "prosody": 0.0999,
+    "speech_to_text": 0.6578,
+    "gloss": 0.0257,
+    "rearrange": 0.0139,
+    "first_frame": 0.0278,
+    "frame_hud": 0.0258,
+    "frame_glasses": 0.0293,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2284",
+    "audio_s": 7.61,
+    "text": "떴다방 분양권 불법 전매 다운 계약서 등에 대한 단속을 피해서다.",
+    "n_tokens": 9,
+    "stt": 0.402,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1083,
+    "prosody": 0.0684,
+    "speech_to_text": 0.4705,
+    "gloss": 0.0861,
+    "rearrange": 0.0156,
+    "first_frame": 0.0275,
+    "frame_hud": 0.0255,
+    "frame_glasses": 0.0301,
+    "jpeg": 0.0006
+   },
+   {
+    "id": "105_003_2511",
+    "audio_s": 12.34,
+    "text": "이천오 년에 실시한 뉴스 여론 조사에 따르면 미국이 오 십 일 퍼센트는 진화론을 믿지 않는다.",
+    "n_tokens": 13,
+    "stt": 0.7657,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1693,
+    "prosody": 0.1136,
+    "speech_to_text": 0.8793,
+    "gloss": 0.0896,
+    "rearrange": 0.0304,
+    "first_frame": 0.0296,
+    "frame_hud": 0.0246,
+    "frame_glasses": 0.0268,
+    "jpeg": 0.0005
+   },
+   {
+    "id": "105_003_2573",
+    "audio_s": 9.39,
+    "text": "국회 추천이라고 했으니까 새누리당은 사사건건 딴지를 걸면서 시간을 끌 것이다.",
+    "n_tokens": 9,
+    "stt": 0.4955,
+    "speaker_wait": 0.0,
+    "speaker_alone": 0.1164,
+    "prosody": 0.0764,
+    "speech_to_text": 0.572,
+    "gloss": 0.0045,
+    "rearrange": 0.0101,
+    "first_frame": 0.0338,
+    "frame_hud": 0.0264,
+    "frame_glasses": 0.029,
+    "jpeg": 0.0005
+   }
+  ],
+  "gloss_mapping_cache": {
+   "what": "data/signs/_cache pickle clips + sorted phrase list kept (vovi_hud/sign/dictionary.py, gloss.py); output identical on 68 sentences",
+   "isolated_30_sentences_ms": {
+    "json (before)": {
+     "median": [
+      116.3,
+      147.7
+     ],
+     "p95": [
+      204.4,
+      254.5
+     ],
+     "max": [
+      288.2,
+      389.6
+     ]
+    },
+    "cache (after)": {
+     "median": [
+      20.2,
+      16.7
+     ],
+     "p95": [
+      35.0,
+      45.0
+     ],
+     "max": [
+      62.7,
+      64.0
+     ]
+    }
+   },
+   "estimated_e2e_after_ms": {
+    "speech_end_to_first_sign_frame_median": 1467.5,
+    "note": "idle-run median minus the Gloss Mapping saving (132.2 -> ~18.5 ms); not a new end-to-end run"
+   }
+  }
+ },
+ "slt": {
+  "setup": {
+   "tracker": "MediaPipe Holistic complexity 1",
+   "recogniser": "ksl (onnx, 2 threads)",
+   "glosses": 2791,
+   "video": "AI-Hub REAL word clips, front view, VGA, 15 fps",
+   "gap_s": 0.5,
+   "fps": 15.0
+  },
+  "stages": {
+   "1_video_jpeg_decode": {
+    "n": 940,
+    "median_ms": 1.1,
+    "mean_ms": 1.3,
+    "p95_ms": 2.1,
+    "min_ms": 0.9,
+    "max_ms": 35.8
+   },
+   "2_motion_tracking_per_frame": {
+    "n": 940,
+    "median_ms": 43.8,
+    "mean_ms": 48.4,
+    "p95_ms": 69.2,
+    "min_ms": 37.7,
+    "max_ms": 260.0
+   },
+   "3_gloss_recognition": {
+    "end_of_sign_wait": {
+     "n": 13,
+     "median_ms": 533.0,
+     "mean_ms": 533.0,
+     "p95_ms": 533.0,
+     "min_ms": 533.0,
+     "max_ms": 533.0
+    },
+    "classify": {
+     "n": 13,
+     "median_ms": 8.6,
+     "mean_ms": 9.3,
+     "p95_ms": 10.6,
+     "min_ms": 7.4,
+     "max_ms": 16.8
+    }
+   },
+   "4_rearranging_to_text": "isolated signs: recognised gloss shown directly (no sentence model), ~0 ms"
+  },
+  "end_to_end": {
+   "sign_end_to_text": {
+    "n": 13,
+    "median_ms": 586.4,
+    "mean_ms": 587.1,
+    "p95_ms": 588.4,
+    "min_ms": 585.2,
+    "max_ms": 594.6
+   }
+  },
+  "per_clip": [
+   {
+    "video": "NIA_SL_WORD1501_REAL01_F.mp4",
+    "gloss": "운전면허",
+    "prob": 0.996,
+    "frames": 36,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0168
+   },
+   {
+    "video": "NIA_SL_WORD1502_REAL01_F.mp4",
+    "gloss": "골키퍼",
+    "prob": 0.915,
+    "frames": 23,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0081
+   },
+   {
+    "video": "NIA_SL_WORD1503_REAL01_F.mp4",
+    "gloss": "이화여자대학교",
+    "prob": 0.214,
+    "frames": 26,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0081
+   },
+   {
+    "video": "NIA_SL_WORD1504_REAL01_F.mp4",
+    "gloss": "성토",
+    "prob": 0.992,
+    "frames": 32,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0082
+   },
+   {
+    "video": "NIA_SL_WORD1505_REAL01_F.mp4",
+    "gloss": "권투",
+    "prob": 0.999,
+    "frames": 26,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0075
+   },
+   {
+    "video": "NIA_SL_WORD1506_REAL01_F.mp4",
+    "gloss": "그립다",
+    "prob": 0.998,
+    "frames": 28,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0088
+   },
+   {
+    "video": "NIA_SL_WORD1508_REAL01_F.mp4",
+    "gloss": "힘",
+    "prob": 0.96,
+    "frames": 23,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0096
+   },
+   {
+    "video": "NIA_SL_WORD1509_REAL01_F.mp4",
+    "gloss": "망가지다",
+    "prob": 0.977,
+    "frames": 25,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0086
+   },
+   {
+    "video": "NIA_SL_WORD1510_REAL01_F.mp4",
+    "gloss": "꿈",
+    "prob": 0.996,
+    "frames": 28,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0096
+   },
+   {
+    "video": "NIA_SL_WORD1512_REAL01_F.mp4",
+    "gloss": "여자",
+    "prob": 0.544,
+    "frames": 32,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0097
+   },
+   {
+    "video": "NIA_SL_WORD1513_REAL01_F.mp4",
+    "gloss": "운전면허정지",
+    "prob": 0.997,
+    "frames": 45,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0106
+   },
+   {
+    "video": "NIA_SL_WORD1514_REAL01_F.mp4",
+    "gloss": "노래",
+    "prob": 0.979,
+    "frames": 29,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0077
+   },
+   {
+    "video": "NIA_SL_WORD1515_REAL01_F.mp4",
+    "gloss": "놀다",
+    "prob": 0.833,
+    "frames": 26,
+    "end_wait_s": 0.533,
+    "classify_s": 0.0074
+   }
+  ]
+ },
+ "note": "slp re-run at 2026-11-25 19:16 on an idle machine (first run overlapped another STT eval); slt from 2026-11-25 19:13"
+}

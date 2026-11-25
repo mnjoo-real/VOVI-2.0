@@ -119,7 +119,12 @@ class GlossTranslator:
         """Multi-syllable triggers matched on raw text (longest first, no overlap)."""
         spans: list[tuple[int, int, str]] = []
         taken = [False] * len(text)
-        for w in sorted((w for w in self.dic.word_index if len(w) >= 3 and w not in NO_PHRASE), key=len, reverse=True):
+        key = (id(self.dic.word_index), len(self.dic.word_index))      # re-sort only when words are added
+        if getattr(self, "_phrases_key", None) != key:
+            self._phrases = sorted((w for w in self.dic.word_index if len(w) >= 3 and w not in NO_PHRASE),
+                                   key=len, reverse=True)
+            self._phrases_key = key
+        for w in self._phrases:
             start = text.find(w)
             while start != -1:
                 end = start + len(w)
