@@ -74,6 +74,11 @@ PARTS = {
     "sfixed_70_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 70}, "none", True),
     "sfixed_90_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 90}, "none", True),
     "sfixed_120_3m": ("glasses_3m.scad", "sfixed", {"DISPLAY": "lcd_side_fixed", "ARM_D": 120}, "none", True),
+    "tfixed_30_3m": ("glasses_3m.scad", "tfixed", {"DISPLAY": "toled_side_fixed", "ARM_D": 30}, "none", True),
+    "tfixed_50_3m": ("glasses_3m.scad", "tfixed", {"DISPLAY": "toled_side_fixed", "ARM_D": 50}, "none", True),
+    "tfixed_70_3m": ("glasses_3m.scad", "tfixed", {"DISPLAY": "toled_side_fixed", "ARM_D": 70}, "none", True),
+    "tfixed_90_3m": ("glasses_3m.scad", "tfixed", {"DISPLAY": "toled_side_fixed", "ARM_D": 90}, "none", True),
+    "tfixed_120_3m": ("glasses_3m.scad", "tfixed", {"DISPLAY": "toled_side_fixed", "ARM_D": 120}, "none", True),
     "sarm_30_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 30}, "none", False),
     "sarm_50_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 50}, "none", False),
     "sarm_70_3m": ("glasses_3m.scad", "sarm", {"DISPLAY": "lcd_side_arm", "ARM_D": 70}, "none", False),
@@ -119,6 +124,11 @@ PLATES = {          # sized for the Bambu Lab X1 Carbon (256 x 256 mm bed)
                                 "ONE-PIECE LCD holders (tied side-shield plate + bar + LCD case, no joint): 3 / 5 / 7 cm from the eye - tree supports under the case"),
     "M2_lcd_onepiece_9_12cm": (["sfixed_90_3m", "sfixed_120_3m"], 1,
                                "ONE-PIECE LCD holders: 9 / 12 cm from the eye (12 cm = the 11/28 demo distance; print x2 for both glasses)"),
+    "N1_toled_onepiece_3_5_7cm": (["tfixed_30_3m", "tfixed_50_3m", "tfixed_70_3m"], 1,
+                                  "HEARING glasses, 11/28: ONE-PIECE transparent-OLED holders (tied side-shield plate + bar + bezel + driver tray): "
+                                  "3 / 5 / 7 cm from the eye - glass slides in from the top, flex cable up - tree supports under the bezel and tray"),
+    "N2_toled_onepiece_9_12cm": (["tfixed_90_3m", "tfixed_120_3m"], 1,
+                                 "HEARING glasses: one-piece transparent-OLED holders 9 / 12 cm from the eye"),
     "E_bench_jig": (["jig_rail", "jig_display", "jig_lens", "jig_bs", "jig_coupon"], 1,
                     "optics bench test + fit coupon - print first"),
 }

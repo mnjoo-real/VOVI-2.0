@@ -19,5 +19,7 @@ Estimate from the part volumes (0.2 mm layers, 4 walls = 1.6 mm, 20 % infill, PL
 | `L_lcd_arms_3to12cm.stl` — swappable fixed LCD arms on the side-shield socket base (tied like plate K): LCD 3 / 5 / 7 / 9 / 12 cm from the eye, cm number raised on each arm, M2 screw locks the arm - tree supports under the LCD pockets | ×1 | 6 | 250 × 183 | 66 | ~53 g | 1.5 h ~ 2.1 h |
 | `M1_lcd_onepiece_3_5_7cm.stl` — ONE-PIECE LCD holders (tied side-shield plate + bar + LCD case, no joint): 3 / 5 / 7 cm from the eye - tree supports under the case | ×1 | 3 | 219 × 189 | 66 | ~40 g | 1.2 h ~ 1.6 h |
 | `M2_lcd_onepiece_9_12cm.stl` — ONE-PIECE LCD holders: 9 / 12 cm from the eye (12 cm = the 11/28 demo distance; print x2 for both glasses) | ×1 | 2 | 212 × 189 | 66 | ~30 g | 0.9 h ~ 1.2 h |
+| `N1_toled_onepiece_3_5_7cm.stl` — HEARING glasses, 11/28: ONE-PIECE transparent-OLED holders (tied side-shield plate + bar + bezel + driver tray): 3 / 5 / 7 cm from the eye - glass slides in from the top, flex cable up - tree supports under the bezel and tray | ×1 | 3 | 204 × 200 | 72 | ~41 g | 1.2 h ~ 1.6 h |
+| `N2_toled_onepiece_9_12cm.stl` — HEARING glasses: one-piece transparent-OLED holders 9 / 12 cm from the eye | ×1 | 2 | 229 × 175 | 72 | ~31 g | 0.9 h ~ 1.3 h |
 | `E_bench_jig.stl` — optics bench test + fit coupon - print first | ×1 | 5 | 230 × 217 | 27 | ~49 g | 1.4 h ~ 1.9 h |
-| **total** | | | | | **~640 g** | **20 h ~ 27 h** |
+| **total** | | | | | **~711 g** | **22 h ~ 30 h** |

@@ -25,6 +25,8 @@
 //                       PART = "sbase" | "sarm" (with ARM_D)
 //   DISPLAY = "lcd_side_fixed" ONE PIECE (most rigid, no joint): tied side-shield plate + bar + LCD case for ARM_D.
 //                       PART = "sfixed" (with ARM_D = 30 / 50 / 70 / 90 / 120)
+//   DISPLAY = "toled_side_fixed" the same one piece with the TRANSPARENT OLED (glass upside down, driver tray on top).
+//                       PART = "tfixed" (with ARM_D). 11/28: hearing glasses.
 //
 // !! The safety-glasses shape below is an ESTIMATE (3M publishes no frame dimensions: 39 g, one PC lens,
 //    fixed temples, brow guard, vented side shields). Replace the MEASURE values when the glasses arrive;
@@ -354,6 +356,68 @@ module sfixed(d = ARM_D) {                                         // one piece:
         for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
     }
 }
+// ---------------------------------------------------------------- one-piece TRANSPARENT OLED holders (DISPLAY = "toled_side_fixed")
+// Same tied side-shield plate + bar as sfixed, but a TOLED bezel at ARM_D: the glass slides in from the top,
+// mounted UPSIDE DOWN (flex cable up -> rotate the image 180 deg in the firmware), active area centred on the pupil.
+// The driver board lies flat in an open tray on top of the bezel, its FPC end at the glass (cable 35.5 long:
+// up out of the glass, bend forward into the connector); header wires leave at the far end. A cable tie through
+// the floor slots (or tape) holds the board. PART = "tfixed" (with ARM_D = 30 / 50 / 70 / 90 / 120).
+tg_c  = [-toled_off[0], -toled_off[1]];                              // glass centre vs the pupil line (y, z)
+tray  = [toled_drv[0] + 1, toled_drv[1] + 1, 4];                     // tray inside: along x (forward), along y, wall height
+module toled_pocket_local(x0) {                                      // bezel, eye-side face at x0, active area centred on (y, z) = 0
+    yc = tg_c[0]; zc = tg_c[1];
+    ty = yc + toled_fpc_dy;                                          // tray / flex cable centre (y)
+    zt = zc + hh3 / 2;                                               // bezel top = tray floor bottom
+    difference() {
+        union() {
+            translate([x0, yc - hw3 / 2, zc - hh3 / 2]) cube([bz_t, hw3, hh3]);                                     // bezel
+            translate([x0 + bz_t - 0.01, ty - tray[1] / 2 - w3, zt - 0.01])                                          // tray: floor + 2 side walls + front wall
+                difference() {
+                    cube([tray[0] + w3, tray[1] + 2 * w3, w3 + tray[2]]);
+                    translate([-1, w3, w3]) cube([tray[0] + 1, tray[1], tray[2] + 1]);
+                }
+            for (s = [-1, 1]) hull() {                                                                              // ribs under the tray, in the bezel's top band
+                translate([x0 + bz_t - 0.01, ty + s * (tray[1] / 2 + w3 / 2) - w3 / 2, zt - 5]) cube([0.1, w3, 5]);
+                translate([x0 + bz_t - 0.01, ty + s * (tray[1] / 2 + w3 / 2) - w3 / 2, zt - 0.01]) cube([18, w3, 0.1]);
+            }
+        }
+        translate([x0 - 1, -toled_area[0] / 2 - 0.5, -toled_area[1] / 2 - 0.5]) cube([bz_t + 2, toled_area[0] + 1, toled_area[1] + 1]);   // window
+        translate([x0 + 0.8, yc - toled[0] / 2 - cl3, zc - toled[1] / 2 - cl3])                                       // glass groove, open at the top
+            cube([toled[2] + 0.4, toled[0] + 2 * cl3, toled[1] + 2 * cl3 + bez3 + 1]);
+        translate([x0 + 0.8, ty - toled_fpc / 2 - 1, zc]) cube([2.5, toled_fpc + 2, hh3]);                          // flex cable out of the top
+        for (xs = [12, tray[0] - 10]) translate([x0 + bz_t + xs, ty - tray[1] / 2 + 3, zt - 1]) cube([tie_t[1] + 1, tray[1] - 6, w3 + 2]);   // tie slots
+        translate([x0 + bz_t + tray[0] - 1, ty - 7, zt + w3]) cube([w3 + 2, 14, tray[2] + 1]);                       // header wires out of the front wall
+    }
+}
+module toled_ghost_local(x0) {
+    color([0.75, 0.9, 1.0, 0.45]) translate([x0 + 0.8, tg_c[0] - toled[0] / 2, tg_c[1] - toled[1] / 2]) cube([toled[2], toled[0], toled[1]]);
+    color([0.1, 0.3, 0.7]) translate([x0 + bz_t + 0.5, tg_c[0] + toled_fpc_dy - toled_drv[1] / 2, tg_c[1] + hh3 / 2 + w3]) cube([toled_drv[0], toled_drv[1], 1.6]);
+    color([0.9, 0.6, 0.1]) translate([x0 + 1.2, tg_c[0] + toled_fpc_dy - toled_fpc / 2, tg_c[1] + toled[1] / 2]) cube([0.3, toled_fpc, hh3 / 2 - toled[1] / 2 + w3 + 3]);
+}
+module tfixed(d = ARM_D) {                                           // one piece: plate + bar + sideways arm + TOLED bezel + driver tray
+    y0 = y_shield;
+    ye = eye3 + tg_c[0] - hw3 / 2;                                   // bezel's temple-side edge
+    difference() {
+        union() {
+            translate([sp[0], y0 - sp[4], sp[2]]) cube([sp[1] - sp[0], sp[4], sp[3] - sp[2]]);                    // plate
+            for (x = [sp[0] + 7, sp[1] - 8]) translate([x - 4, y0 - sp[4] - 3, sp[2]]) cube([8, 3.01, sp[3] - sp[2]]);   // tie bridges
+            translate([sp[1] - 0.01, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([d + 6 - sp[1], sr_sec[0], sr_sec[1]]);   // bar
+            hull() {                                                                                               // root gusset
+                translate([sp[1] - 14, y0 - sp[4], sr_z - sr_sec[1] / 2]) cube([14, sp[4], sr_sec[1]]);
+                translate([sp[1] + 10, y0 - sr_sec[0], sr_z - sr_sec[1] / 2]) cube([0.1, sr_sec[0], sr_sec[1]]);
+            }
+            translate([d, y0 - 0.01, sr_z - 4]) cube([6, ye - y0 + 0.02 + 1, 8]);                                  // sideways arm
+            translate([d, eye3, 0]) toled_pocket_local(0);
+            translate([max(sp[1] + 14, d - 20), y0 - sr_sec[0] + 0.5, sr_z + sr_sec[1] / 2 - 0.01])               // cm label
+                linear_extrude(0.6) text(str(d / 10), size = 4, halign = "left", valign = "bottom");
+        }
+        for (x = [sp[0] + 7, sp[1] - 8]) translate([x - tie_t[0] / 2, y0 - sp[4] - 3 + 0.5, sp[2] - 1]) cube([tie_t[0], tie_t[1], sp[3] - sp[2] + 2]);
+        translate([d - 1, eye3 - toled_area[0] / 2 - 0.5, -toled_area[1] / 2 - 0.5]) cube([bz_t + 2, toled_area[0] + 1, toled_area[1] + 1]);   // keep the window clear
+    }
+}
+module tfixed_only(d) { tfixed(d); }
+if (DISPLAY == "toled_side_fixed") echo(str("transparent OLED one-piece: glass ", ARM_D + 0.8, " mm from the eye, picture ",
+    round(2 * atan(toled_area[0] / 2 / ARM_D)), " x ", round(2 * atan(toled_area[1] / 2 / ARM_D)), " deg"));
 module sarm_only(d) { sarm(d); }
 module sfixed_only(d) { sfixed(d); }                                  // for arm_set_preview.scad
 if (DISPLAY == "lcd_side_arm") echo(str("swappable arm: LCD ", ARM_D, " mm from the eye (", round(2 * atan(lcd_a[0] / 2 / ARM_D)), " deg wide); set: ", ARM_SET));
@@ -379,6 +443,7 @@ if (PART == "srail") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) srail();  
 if (PART == "srail_lcd") srail_lcd();
 if (PART == "sbase") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) sbase();
 if (PART == "sarm") rotate([90, 0, 0]) sarm();
+if (PART == "tfixed") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) tfixed();      // print like sfixed (tree supports under the bezel / tray)
 if (PART == "sfixed") rotate([-90, 0, 0]) translate([0, -y_shield, 0]) sfixed();      // print: plate face on the bed, LCD case standing (tree supports)                          // print: bar on its side, the LCD pocket standing (tree supports)
 if (PART == "assembly") {
 color([0.80, 0.88, 0.95, 0.45]) safety_glasses();
@@ -389,6 +454,10 @@ else {
     if (DISPLAY == "lcd_side_fixed") {
         color([0.85, 0.45, 0.12]) sfixed();
         translate([ARM_D, eye3, 0]) lcd_ghost_local(0);
+    }
+    if (DISPLAY == "toled_side_fixed") {
+        color([0.85, 0.45, 0.12]) tfixed();
+        translate([ARM_D, eye3, 0]) toled_ghost_local(0);
     }
     if (DISPLAY == "lcd_side_arm") {
         color([0.85, 0.45, 0.12]) sbase();
@@ -423,7 +492,7 @@ if (VARIANT == "deaf") {
     mic([g_ear_x + 4, ty + 3, g_temple[2]]);              // 2 left back: ear bend
     if (DISPLAY == "optical") translate([20, -ipd / 2 + ax_y, mod_top + 3]) color([0.1, 0.45, 0.35]) cylinder(d = 14, h = 3, $fn = 40);   // 3 right front: on the module (shield is covered)
     else if (DISPLAY == "lcd_side_rail") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the rail, just ahead of the shield
-    else if (DISPLAY == "lcd_side_fixed") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the bar
+    else if (DISPLAY == "lcd_side_fixed" || DISPLAY == "toled_side_fixed") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the bar
     else if (DISPLAY == "lcd_side_arm") mic([3, y_shield - sr_sec[0] - 2 * w3 - 4, sr_z + 12], -1);   // 3 right front: above the socket
     else mic([g_edge[0] - 10, -ty - 3, 8], -1);             // 3 right front: side shield (free without the module)
     mic([g_ear_x + 4, -ty, g_temple[2]], -1);             // 4 right back: ear bend
@@ -437,3 +506,4 @@ if (VARIANT == "hearing" && CAM) {                        // ESP32-CAM pod on th
 }
 if (HEAD) head();
 }
+module toled_ghost_at(d) { translate([d, eye3, 0]) toled_ghost_local(0); }
