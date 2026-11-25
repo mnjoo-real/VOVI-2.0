@@ -41,10 +41,24 @@ def test_double_tap_behind():
     assert a.max() > 0 and a[0] > a[2]
 
 
-def test_four_motor_unchanged():
+def test_four_motor_ring():
     from vovi_hud.haptics import Haptics, weights
+    assert Haptics().motors == 4                                          # default since 2026-11-25
     assert np.allclose(Haptics(4).weights(90), weights(90))
-    assert np.allclose(weights(90), [math.sqrt(0.5), math.sqrt(0.5), 0, 0])
+    assert np.allclose(weights(90), [math.sqrt(0.5), math.sqrt(0.5), 0, 0])   # middle of the right temple
+    assert np.allclose(weights(0), [math.sqrt(0.5), 0, math.sqrt(0.5), 0])    # ahead: both fronts
+    assert np.allclose(weights(180), [0, math.sqrt(0.5), 0, math.sqrt(0.5)])  # behind: both backs
+    assert np.allclose(weights(45), [1, 0, 0, 0]) and np.allclose(weights(-135), [0, 0, 0, 1])
+    prev = weights(-180)
+    for th in np.arange(-179.5, 180.5, 0.5):                              # continuous, equal energy all round
+        w = weights(th)
+        assert abs(float((w ** 2).sum()) - 1.0) < 1e-9
+        assert np.abs(w - prev).max() < 0.08, th
+        prev = w
+    assert not np.allclose(weights(30), weights(150))                     # front / back differ: no double tap
+    h = Haptics(4)
+    h.onset(170, now=0.0)
+    assert h.cues[-1].double is False
 
 
 def _on_times(cue, step=0.005):
@@ -87,7 +101,7 @@ def test_gain_keeps_direction_ratio():
 if __name__ == "__main__":
     test_two_motor_ratio()
     test_double_tap_behind()
-    test_four_motor_unchanged()
+    test_four_motor_ring()
     test_emotion_rhythm_not_tied_to_arousal()
     test_gain_keeps_direction_ratio()
     print("ok")

@@ -89,8 +89,10 @@
 #define PIN_DC     6
 #define PIN_RST    7
 #define PIN_CS_L  -1
-#define PIN_MOTOR_R  8
-#define PIN_MOTOR_L  9
+#define PIN_MOTOR_R  8      // right temple FRONT (MOTORS 2: the right motor)
+#define PIN_MOTOR_L  9      // left temple FRONT  (MOTORS 2: the left motor)
+#define PIN_MOTOR_RB 3      // right temple BACK (MOTORS 4) - strapping pin, fine as an output after boot
+#define PIN_MOTOR_LB 44     // left temple BACK  (MOTORS 4) - U0RXD, free with USB CDC on boot
 #define PIN_MIC_SCK  10  // I2S bit clock (shared)
 #define PIN_MIC_WS   11  // I2S word select (shared)
 #define PIN_MIC_SD_R 12  // MICS 4: right hinge + right ear bend | MICS 2: both hinge mics
@@ -131,11 +133,19 @@
 #else
 #define HAPTICS 1               // 0 = no motors attached
 #endif
-// 2 motors (2026-11-24): one per temple. The laptop still sends 4 amplitudes (R-front, R-back, L-front,
-// L-back); each side's pair is merged with the same energy model (sqrt(a^2 + b^2)), so left/right and
-// "both = in front" come through unchanged. D6/D7 are free again (D6 is the boot-log pin).
-#define MOTORS 2
+// 4 motors (final, 2026-11-25): front + back on each temple; the laptop's 4 amplitudes (R-front, R-back,
+// L-front, L-back) drive them one to one (phantom point along each temple, vovi_hud/haptics.py).
+// 2 motors: one per temple; each side's pair of amplitudes is merged with the energy model (sqrt(a^2 + b^2)).
+#if BOARD == 1
+#define MOTORS 4
+#else
+#define MOTORS 2                // XIAO: no pins left for the back motors next to the 4 mics
+#endif
+#if MOTORS == 4
+const int MOTOR_PIN[MOTORS] = {PIN_MOTOR_R, PIN_MOTOR_RB, PIN_MOTOR_L, PIN_MOTOR_LB};   // same order as the laptop
+#else
 const int MOTOR_PIN[MOTORS] = {PIN_MOTOR_R, PIN_MOTOR_L};   // right temple, left temple
+#endif
 #define MOTOR_MAX_DUTY 180      // of 255: ~70 % of a 4.2 V battery = ~3 V average (3 V coin motors)
 #define MOTOR_PWM_HZ   20000    // above hearing: no whine
 
@@ -234,8 +244,12 @@ void motorsBegin() {
 void motorsSet(const uint8_t *amp, uint16_t hold_ms) {
 #if HAPTICS
   bool on = false;
-  for (int i = 0; i < MOTORS; i++) {            // side i merges message bytes 2i, 2i+1
-    float a = sqrtf((float)amp[2 * i] * amp[2 * i] + (float)amp[2 * i + 1] * amp[2 * i + 1]);
+  for (int i = 0; i < MOTORS; i++) {
+#if MOTORS == 4
+    float a = amp[i];                           // one byte per motor
+#else
+    float a = sqrtf((float)amp[2 * i] * amp[2 * i] + (float)amp[2 * i + 1] * amp[2 * i + 1]);   // side i merges bytes 2i, 2i+1
+#endif
     uint32_t v = a > 255.0f ? 255 : (uint32_t)(a + 0.5f);
     ledcWrite(MOTOR_PIN[i], v * MOTOR_MAX_DUTY / 255);
     on |= v > 0;

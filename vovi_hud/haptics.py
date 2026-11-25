@@ -1,26 +1,24 @@
 """Vibration on the glasses temples: the speaker's direction and emotion by phantom sensation.
 
-TWO motors (default since 2026-11-24, motors=2): one on each temple. The direction sets the
-left / right strength ratio with the same energy model, across the head:
-    s = sin(theta)  (-1 = left, 0 = ahead / behind, +1 = right),  b = (1 + s) / 2
-    A_right = A * sqrt(b),   A_left = A * sqrt(1 - b)      (squares sum to A^2: equal total strength)
-  ahead -> both 0.71, 30 deg right -> R 0.87 / L 0.50, 90 deg right -> R only.
-  Ahead and behind give the same ratio (sin), so a new speaker BEHIND (|theta| > 90) gets a double tap
-  instead of a single one. Whether people read the ratio as a direction (no phantom point is expected
-  across the head, ~15 cm apart) is an experiment.
-  Sent as the same 4-byte VH message (R in slot 0, L in slot 2, 1 and 3 zero); the firmware merges
-  each side's pair, so it works with either firmware.
-
-Four motors (motors=4, earlier plan, hardware/haptics/README.md): front and back on each temple,
+FOUR motors (default since 2026-11-25, motors=4): front and back on each temple of the deaf user's glasses,
 
     index 0 R-front   1 R-back   2 L-front   3 L-back
 
-Direction theta (deg, 0 = ahead, + = right, -180/180 = behind) -> where on the temples it buzzes:
-  |theta| < FRONT_DEG     both front motors, equal (straight ahead); likewise both back ones behind
-  right / left            that temple's front + back motor, mixed with the energy model
-                          (Israr & Poupyrev 2011, Tactile Brush):
-                              A_front = A * sqrt(1 - b),  A_back = A * sqrt(b),  b = |theta| / 180
-                          -> a phantom point that slides from the eye (ahead) to the ear (behind)
+Direction theta (deg, 0 = ahead, + = right, -180/180 = behind) -> the motors sit on a ring round the head
+(MOTOR_AZ: fronts at +-45, backs at +-135); the sound's direction falls between two neighbours, which share it
+with the energy model (Israr & Poupyrev 2011, Tactile Brush; Alles 1970):
+    f = how far theta is from motor a to motor b (0..1),   A_a = A * sqrt(1 - f),   A_b = A * sqrt(f)
+  ahead -> both fronts 0.71 · 45 right -> R-front only · 90 right -> R-front + R-back 0.71 each (a phantom point
+  in the middle of the right temple) · 135 right -> R-back only · behind -> both backs.
+  Continuous all the way round (no jump), and front / back is told by WHERE on the temple it buzzes, so no
+  double tap is needed. Along one temple (front <-> back, ~5-7 cm apart) is where a phantom point is expected;
+  across the head (ahead / behind) it is a left-right balance. Mount each motor on soft foam so the stiff temple
+  does not carry the buzz to the other motor.
+
+Two motors (motors=2, 11/24 plan): one per temple, left / right ratio across the head:
+    s = sin(theta),  b = (1 + s) / 2,   A_right = A * sqrt(b),   A_left = A * sqrt(1 - b)
+  Ahead and behind give the same ratio, so a new speaker BEHIND gets a double tap. Sent as R in slot 0,
+  L in slot 2 (the firmware with MOTORS 2 merges each side's pair).
 
 Emotion -> how it buzzes, at that place (place = direction, rhythm / strength = emotion):
   arousal 0..1   strength and length only        (Yoo et al. WHC 2015, Wilson & Brewster CHI 2017:
@@ -47,7 +45,7 @@ Haptics.frame(now) -> 4 amplitudes 0..1 (2-motor mode: [R, 0, L, 0]). The app se
 and/or draws the simulator (draw()).
 
     python -m vovi_hud.haptics            # simulator: arrows / mouse = direction, 1-4 = emotion, space = tap
-    python -m vovi_hud.haptics --motors 4 # the earlier 4-motor layout
+    python -m vovi_hud.haptics --motors 2 # the 2-motor layout
 """
 from __future__ import annotations
 
@@ -59,7 +57,7 @@ import cv2
 import numpy as np
 
 NAMES = ("R-front", "R-back", "L-front", "L-back")
-FRONT_DEG = 10.0             # this close to straight ahead: both front motors
+MOTOR_AZ = (45.0, 135.0, -45.0, -135.0)   # where each motor "points" on the ring round the head (deg, + = right)
 A_MAX = 1.0
 ONSET_S, ONSET_A = 0.15, 0.8
 TAP2 = (0.06, 0.05, 0.06)    # 2 motors, speaker behind: on, off, on (s)
@@ -80,18 +78,19 @@ def rhythm_of(valence: float | None) -> str:
 
 
 def weights(theta: float) -> np.ndarray:
-    """Direction -> amplitude share of the 4 motors (energy model: squares sum to 1)."""
+    """4 motors: direction -> amplitude share (energy model between the two neighbouring motors on the ring;
+    squares sum to 1)."""
     t = (theta + 180.0) % 360.0 - 180.0
+    ring = sorted(range(4), key=lambda i: MOTOR_AZ[i])           # L-back, L-front, R-front, R-back
+    az = [MOTOR_AZ[i] for i in ring]
     w = np.zeros(4)
-    if abs(t) < FRONT_DEG:
-        w[0] = w[2] = math.sqrt(0.5)
-        return w
-    if abs(t) > 180.0 - FRONT_DEG:                     # straight behind: both back motors
-        w[1] = w[3] = math.sqrt(0.5)
-        return w
-    b = min(1.0, abs(t) / 180.0)
-    i = 0 if t > 0 else 2                               # right temple: motors 0, 1; left: 2, 3
-    w[i], w[i + 1] = math.sqrt(1 - b), math.sqrt(b)
+    for k in range(4):
+        a0, a1 = az[k], az[(k + 1) % 4] + (360.0 if k == 3 else 0.0)
+        tt = t + 360.0 if (k == 3 and t < a0) else t
+        if a0 <= tt <= a1:
+            f = (tt - a0) / (a1 - a0)
+            w[ring[k]], w[ring[(k + 1) % 4]] = math.sqrt(1.0 - f), math.sqrt(f)
+            return w
     return w
 
 
@@ -147,7 +146,7 @@ class Cue:
 
 
 class Haptics:
-    def __init__(self, motors: int = 2, gain: float = 1.0):
+    def __init__(self, motors: int = 4, gain: float = 1.0):
         if motors not in (2, 4):
             raise ValueError("motors must be 2 or 4")
         self.motors = motors
@@ -222,7 +221,7 @@ def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--glasses-host", default=None, help="also send to the glasses (or the emulator, 127.0.0.1)")
-    ap.add_argument("--motors", type=int, choices=(2, 4), default=2, help="2 = one per temple (default), 4 = earlier plan")
+    ap.add_argument("--motors", type=int, choices=(2, 4), default=4, help="4 = front + back on each temple (default), 2 = one per temple")
     ap.add_argument("--gain", type=float, default=1.0, help="overall strength 0..1 (keys - / = change it)")
     a = ap.parse_args()
     link = None

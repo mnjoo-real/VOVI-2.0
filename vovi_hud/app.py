@@ -1268,9 +1268,9 @@ def main():
     ap.add_argument("--haptics", action="store_true",
                     help="vibration motors on the glasses temples (hardware/haptics): a tap from a new speaker's "
                          "direction, an emotion pattern for strong utterances; sent to --glasses-host")
-    ap.add_argument("--haptics-motors", type=int, choices=(2, 4), default=2,
-                    help="2 = one motor per temple, left/right strength ratio + double tap from behind (default); "
-                         "4 = front + back on each temple (earlier plan)")
+    ap.add_argument("--haptics-motors", type=int, choices=(2, 4), default=4,
+                    help="4 = front + back on each temple, the direction slides round a ring of 4 (default, firmware "
+                         "MOTORS 4); 2 = one motor per temple, left/right ratio + double tap from behind")
     ap.add_argument("--haptics-gain", type=float, default=1.0,
                     help="overall vibration strength 0..1 for this wearer (people feel vibration differently); "
                          "the left / right ratio is kept")
