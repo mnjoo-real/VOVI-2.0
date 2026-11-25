@@ -147,8 +147,16 @@ class App:
                 idx = int(li) if li else -1
                 self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, None)
             else:
-                chost, _, cport = (args.hearing_cam or host).partition(":")
-                self.hcam = GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate)
+                addrs = (args.hearing_cam or host).split(",")
+                cams = []
+                for a in addrs:                         # "a,b" = one ESP32-CAM per side (11/28): use the better view
+                    chost, _, cport = a.strip().partition(":")
+                    cams.append(GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate))
+                if len(cams) == 1:
+                    self.hcam = cams[0]
+                else:
+                    from .glasses_cam import BestOfCameras
+                    self.hcam = BestOfCameras(cams, [a.split(".")[0].split(":")[0] for a in addrs])
             args.recog = True
         elif args.hearing_local is not None:            # no second board: hearing side on the laptop
             from .glasses_cam import LocalCamera, LocalDisplay, SenseCamera
@@ -1242,7 +1250,8 @@ def main():
                          "together with --glasses-host (the deaf user's glasses). Test: "
                          "python -m vovi_hud.glasses_cam --emulate + python -m vovi_hud.glasses_link --emulate --port 3335")
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
-                    help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334); "
+                    help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334); two or more "
+                         "comma-separated (vovi-cam-left.local,vovi-cam-right.local) = use whichever sees the signer best; "
                          "'local' = this laptop's webcam (or local:N) while the hearing glasses have no camera")
     ap.add_argument("--hearing-res", default=None, metavar="WxH",
                     help="hearing glasses' display size if not the square LCD: 128x64 = the transparent OLED "

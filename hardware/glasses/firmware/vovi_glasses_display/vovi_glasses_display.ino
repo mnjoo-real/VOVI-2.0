@@ -59,12 +59,15 @@
 // 4: mic 1+2 (left temple) on SD_L, mic 3+4 (right temple) on SD_R, SCK + WS shared -> two I2S ports, the
 //    second one a slave of the first, so the 4 channels are sampled at the same instants (time differences
 //    between ALL mics, left-right included). XIAO only: the LCD backlight is then wired to 3V3 (D0 is a mic line).
-// 2: right temple pair only.   0: no mics.
-// In each pair the front mic has L/R -> GND (left slot), the back mic L/R -> 3V3 (right slot).
+// 2 (11/28 build, 2026-11-25): ONE mic at each hinge, both on ONE data line (PIN_MIC_SD_R) with the shared SCK / WS:
+//    LEFT hinge mic L/R -> GND (left slot = channel 1), RIGHT hinge mic L/R -> 3V3 (right slot = channel 2).
+//    Gives left / right (144 mm apart = 0.42 ms); front / back cannot be told apart with two mics.
+// 4 (earlier plan): in each temple pair the front mic L/R -> GND (left slot), the back mic L/R -> 3V3 (right slot).
+// 0: no mics.
 #if ROLE == 1
 #define MICS 0
 #else
-#define MICS 4                  // 0 = no mics soldered yet (the display and motors still work)
+#define MICS 2                  // 0 = no mics soldered yet (the display and motors still work); 4 = the 4-mic layout
 #endif
 #define MIC_RATE 32000          // samples/s per mic (front-back 104 mm = 0.30 ms = ~10 samples)
 #define MIC_SHIFT 14            // INMP441 24-bit in a 32-bit slot -> int16 (14 = x4 gain; 16 = no gain)
@@ -89,8 +92,8 @@
 #define PIN_MOTOR_L  9
 #define PIN_MIC_SCK  10  // I2S bit clock (shared)
 #define PIN_MIC_WS   11  // I2S word select (shared)
-#define PIN_MIC_SD_R 12  // mic 3 + 4 (right temple)
-#define PIN_MIC_SD_L 13  // mic 1 + 2 (left temple)
+#define PIN_MIC_SD_R 12  // MICS 2: both hinge mics | MICS 4: mic 3 + 4 (right temple)
+#define PIN_MIC_SD_L 13  // MICS 4 only: mic 1 + 2 (left temple)
 #else
 // XIAO ESP32S3 pin labels -> GPIO
 #define PIN_SCK    7   // D8
@@ -369,8 +372,8 @@ void micTask(void *) {
       *o++ = micSample(raw[1][2 * i]);                // mic 1: left temple front (left slot)
       *o++ = micSample(raw[1][2 * i + 1]);            // mic 2: left temple back
 #endif
-      *o++ = micSample(raw[0][2 * i]);                // mic 3: right temple front
-      *o++ = micSample(raw[0][2 * i + 1]);            // mic 4: right temple back
+      *o++ = micSample(raw[0][2 * i]);                // MICS 4: mic 3 right temple front | MICS 2: LEFT hinge
+      *o++ = micSample(raw[0][2 * i + 1]);            // MICS 4: mic 4 right temple back  | MICS 2: RIGHT hinge
     }
     size_t n = 4 + frames * MICS * 2;
     if (c.write(out, n) != n) { c.stop(); Serial.println("mic: laptop gone"); }

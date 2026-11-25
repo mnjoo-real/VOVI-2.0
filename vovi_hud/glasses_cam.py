@@ -295,3 +295,67 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+class BestOfCameras:
+    """Several cameras (11/28 hearing glasses: an ESP32-CAM on each side); .latest() gives the frames of the
+    one that currently sees the signer best, so turning the head a little does not lose them.
+    Every `every` seconds each camera's newest frame is scored by a quick face check (a big face near the
+    middle = the person signing to the wearer); the best one is kept until another scores clearly higher
+    (hysteresis, no flicker). A camera with no frame for a second scores nothing.
+    Same interface as GlassesCamera: latest() -> (frame, frame number, age s), status(), close()."""
+
+    def __init__(self, cams: list, names: list[str] | None = None, every: float = 1.0, margin: float = 1.3):
+        import cv2
+        self.cams, self.names = cams, names or [f"cam {i + 1}" for i in range(len(cams))]
+        self.every, self.margin = every, margin
+        self.face = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        self.active, self._t, self._last = 0, -1e9, (-1, -1)
+        self.n = 0
+        self.scores = [0.0] * len(cams)
+
+    def score(self, img) -> float:
+        """Biggest face's area (fraction of the frame) x how central it is; 0 when there is no face."""
+        import cv2
+        if img is None:
+            return 0.0
+        h, w = img.shape[:2]
+        k = 320 / max(w, h)
+        g = cv2.cvtColor(cv2.resize(img, (int(w * k), int(h * k))), cv2.COLOR_BGR2GRAY)
+        faces = self.face.detectMultiScale(g, 1.15, 4, minSize=(16, 16))
+        best = 0.0
+        for x, y, fw, fh in faces:
+            cx = (x + fw / 2) / g.shape[1] - 0.5
+            best = max(best, (fw * fh) / (g.shape[0] * g.shape[1]) * (1.0 - min(1.0, abs(cx) * 1.5)))
+        return best
+
+    def pick(self, now: float | None = None):
+        now = time.monotonic() if now is None else now
+        if now - self._t < self.every:
+            return
+        self._t = now
+        s = []
+        for c in self.cams:
+            img, _, age = c.latest()
+            s.append(self.score(img) if age < 1.0 else 0.0)
+        self.scores = s
+        best = max(range(len(s)), key=lambda i: s[i])
+        cur_ok = self.cams[self.active].latest()[2] < 1.0
+        if not cur_ok or s[best] > self.margin * s[self.active] + 1e-4:
+            self.active = best
+
+    def latest(self):
+        self.pick()
+        img, n, age = self.cams[self.active].latest()
+        key = (self.active, n)
+        if key != self._last:                       # a new frame (or a switch) -> new number
+            self._last, self.n = key, self.n + 1
+        return img, self.n, age
+
+    def status(self) -> str:
+        parts = [f"{nm}{' *' if i == self.active else ''} {self.scores[i]:.3f}" for i, nm in enumerate(self.names)]
+        return f"{self.names[self.active]} in use ({' | '.join(parts)}) - " + self.cams[self.active].status()
+
+    def close(self):
+        for c in self.cams:
+            c.close()

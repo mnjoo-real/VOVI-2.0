@@ -5,15 +5,15 @@
 import numpy as np
 
 
-def _signal(angle, fs=32000, n=16000, noise=0.3, seed=0):
-    from vovi_hud.glasses_mic import arrival_delays, fractional_delay
+def _signal(angle, fs=32000, n=16000, noise=0.3, seed=0, ch=4):
+    from vovi_hud.glasses_mic import arrival_delays, fractional_delay, mic_pos
     rng = np.random.default_rng(seed)
     src = rng.standard_normal(n + 64)
     spec = np.fft.rfft(src)
     fr = np.fft.rfftfreq(len(src), 1 / fs)
     spec[(fr < 200) | (fr > 6000)] = 0
     src = np.fft.irfft(spec, len(src))
-    d = arrival_delays(angle) * fs
+    d = arrival_delays(angle, mic_pos(ch)) * fs
     sig = np.stack([fractional_delay(src, di)[32:32 + n] for di in d], -1)
     return sig + noise * sig.std() * rng.standard_normal(sig.shape)
 
@@ -35,7 +35,18 @@ def test_delays_geometry():
     assert d[2] < d[0] and abs((d[0] - d[2]) - 0.155 / C_SOUND) < 1e-9
 
 
+def test_two_hinge_mics():
+    """11/28 build: one mic per hinge -> left / right in -90..90; a source behind folds to its front mirror."""
+    from vovi_hud.glasses_mic import direction
+    for ang in (0, 20, 45, 70, -30, -60):
+        th, conf = direction(_signal(ang, seed=abs(ang) % 5, ch=2), 32000)
+        assert abs(th - ang) <= 4, (ang, th)
+    th, _ = direction(_signal(150, ch=2), 32000)             # 150 deg (behind, right) looks like 30 deg
+    assert abs(th - 30) <= 4, th
+
+
 if __name__ == "__main__":
+    test_two_hinge_mics()
     test_front_back_left_right()
     test_delays_geometry()
     print("ok")

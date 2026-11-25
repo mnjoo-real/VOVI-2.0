@@ -510,24 +510,19 @@ else {
 }
 mod_top = top_z;                                          // top of the module housing
 
+// 11/28 build (2026-11-25): deaf = LCD + ONE motor per temple + ONE mic at each hinge (left / right);
+// hearing = transparent OLED + an ESP32-CAM on EACH side (the laptop uses the better view), one battery for all.
 if (VARIANT == "deaf") {
-    ty = ysh(g_edge[0] - 3);                              // side piece outer face |y| near the hinge
-    mic([g_edge[0] - 3, ty + 3, 8]);                      // 1 left front: side piece ahead of the vent, outer face
-    mic([g_earx + 4, ysh(g_earx) + 3, g_temple[2]]);      // 2 left back: ear bend
-    if (DISPLAY == "optical") translate([20, -ipd / 2 + ax_y, mod_top + 3]) color([0.1, 0.45, 0.35]) cylinder(d = 14, h = 3, $fn = 40);   // 3 right front: on the module (shield is covered)
-    else if (DISPLAY == "lcd_side_rail") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the rail, just ahead of the shield
-    else if (DISPLAY == "lcd_side_fixed" || DISPLAY == "toled_side_fixed") mic([8, y_shield - sr_sec[0] - 3, sr_z], -1);   // 3 right front: on the bar
-    else if (DISPLAY == "lcd_side_arm") mic([3, y_shield - sr_sec[0] - 2 * w3 - 4, sr_z + 12], -1);   // 3 right front: above the socket
-    else mic([g_edge[0] - 3, -ty - 3, 8], -1);             // 3 right front: side shield (free without the module)
-    mic([g_earx + 4, -ysh(g_earx), g_temple[2]], -1);     // 4 right back: ear bend
-    for (s = [-1, 1]) motor_cup([-75, s * (ysh(-75) - g_side[3]), g_temple[2]], s);   // motors in front of the ears
+    for (s = [-1, 1]) mic([g_edge[0] + 3, s * (ysh(g_edge[0]) + 3), 14], s);          // hinge mics: outer face, above the bar
+    for (s = [-1, 1]) motor_cup([-75, s * (ysh(-75) - g_side[3]), g_temple[2]], s);   // motors on the temples, in front of the ears
 }
-if (VARIANT == "hearing" && CAM) {                        // ESP32-CAM pod on the left side shield, lens forward + 10 deg down
-    translate([g_edge[0] - 1 - cam_pod_len(), ysh(g_edge[0] - 1) + vent_bulge - cam_pod_temple_y(), 6]) {   // straight (lens forward): the flare leaves a wedge gap behind - foam tape
+cam_x = 12 - cam_pod_len();                               // pod front (lens) 12 mm ahead of the pupils, beside the lens corner
+cam_y = ysh(sp[1]) + vent_bulge + sp[4] + 3 + 0.5;        // pod inner face: outside the tie bridges of the vent plate
+if (VARIANT == "hearing" && CAM) for (s = [1, -1]) mirror([0, s < 0 ? 1 : 0, 0])   // left and right ESP32-CAM pods, lens forward
+    translate([cam_x, cam_y - cam_pod_temple_y(), 23]) {   // pod bottom at z 0 ~ above the bar; PLACEHOLDER size until the with-header measurements
         color([0.85, 0.45, 0.12]) pod();
         color([0.95, 0.62, 0.30]) lid_placed();
     }
-}
 if (HEAD) head();
 }
 module toled_ghost_at(d) { translate([d, eye3, 0]) toled_ghost_local(0); }

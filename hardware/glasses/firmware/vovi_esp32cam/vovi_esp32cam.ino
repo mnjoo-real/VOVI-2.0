@@ -8,8 +8,9 @@
 //
 // Board: Tools > Board > "AI Thinker ESP32-CAM" (PSRAM on). Upload with the ESP32-CAM-MB board (or a
 // 3.3 V USB-serial: 5V, GND, U0T, U0R, IO0 to GND while resetting). Wi-Fi: copy secrets.example.h to
-// secrets.h. mDNS name: vovi-hearing-cam.local
-// Laptop:  python -m vovi_hud.app ... --hearing-glasses vovi-hearing.local --hearing-cam vovi-hearing-cam.local:3334
+// secrets.h. mDNS name: vovi-cam-left.local / vovi-cam-right.local (CAM_SIDE below; 11/28: one on each side of
+// the hearing glasses, the laptop uses whichever sees the signer better).
+// Laptop:  python -m vovi_hud.app ... --hearing-glasses vovi-hearing.local --hearing-cam vovi-cam-left.local,vovi-cam-right.local
 // Power in the glasses: 3.3 V from an LDO (AP2112K / ME6211) on the 3V3 pin - NOT the battery on 5V
 // (the board's AMS1117 drops >1 V and the camera browns out on Wi-Fi bursts).
 
@@ -18,6 +19,7 @@
 #include "esp_camera.h"
 #include "secrets.h"            // WIFI_SSID, WIFI_PASS
 
+#define CAM_SIDE 'L'            // 'L' = left side of the hearing glasses, 'R' = right (upload once per board)
 #define CAM_SIZE FRAMESIZE_VGA  // 640x480 (QVGA 320x240 if Wi-Fi is weak)
 #define CAM_QUALITY 14          // JPEG 0-63, lower = better (~25-40 KB per VGA frame)
 #define CAM_VFLIP 0             // 1 if the picture is upside down in the pod
@@ -71,10 +73,11 @@ void setup() {
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   while (WiFi.status() != WL_CONNECTED) delay(200);
-  MDNS.begin("vovi-hearing-cam");
+  MDNS.begin(CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
   camServer.begin();
   camServer.setNoDelay(true);
-  Serial.printf("ready: camera on %s:%d (vovi-hearing-cam.local)\n", WiFi.localIP().toString().c_str(), CAM_PORT);
+  Serial.printf("ready: camera on %s:%d (%s.local)\n", WiFi.localIP().toString().c_str(), CAM_PORT,
+                CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
 }
 
 void loop() {

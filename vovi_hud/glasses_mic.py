@@ -1,6 +1,10 @@
-"""Microphones of the deaf user's glasses (4 x INMP441 on one XIAO ESP32S3) -> laptop, over Wi-Fi.
+"""Microphones of the deaf user's glasses (INMP441 on the ESP32-S3) -> laptop, over Wi-Fi.
 
-Layout (hardware/glasses/drawings/mic_motor_layout.png), all four sampled on ONE clock:
+11/28 build (2026-11-25): TWO mics, one at each hinge (channel 1 = LEFT, channel 2 = RIGHT), 144 mm apart on
+one clock -> left / right only: with two mics a sound from behind looks like its mirror in front, so the
+2-mic direction is reported in -90..+90 (front half).
+
+Earlier 4-mic layout (hardware/glasses/drawings/mic_motor_layout.png), all four sampled on ONE clock:
     mic 1 left temple front    mic 2 left temple back (ear bend)
     mic 3 right temple front   mic 4 right temple back
     front <-> back 104 mm on each temple, left <-> right 155 mm
@@ -33,7 +37,13 @@ PORT = 3336
 C_SOUND = 343.0                                   # m/s
 # mic positions, metres, head frame: x forward (pupil plane 0), y to the LEFT
 MIC_POS = np.array([[0.013, 0.0775], [-0.091, 0.0775], [0.013, -0.0775], [-0.091, -0.0775]])
+# 2 mics at the hinges of the 3M 1611 (hinge-to-hinge 143.9 mm outside, mic on the outer face): left, right
+MIC_POS_2 = np.array([[-0.008, 0.075], [-0.008, -0.075]])
 PAIRS = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+
+
+def mic_pos(ch: int) -> np.ndarray:
+    return MIC_POS_2 if ch == 2 else MIC_POS
 
 
 def arrival_delays(theta_deg: np.ndarray | float, pos: np.ndarray = MIC_POS) -> np.ndarray:
@@ -56,11 +66,14 @@ def gcc_phat(x: np.ndarray, y: np.ndarray, interp: int = 8) -> np.ndarray:
 
 
 def direction(block: np.ndarray, fs: int, interp: int = 8) -> tuple[float, float]:
-    """block: (frames, 4) float. Returns (theta deg, confidence = peak / mean of the SRP curve)."""
-    thetas = np.arange(-180, 180, 1.0)
-    d = arrival_delays(thetas)                    # (n_theta, 4)
+    """block: (frames, 4 or 2) float. Returns (theta deg, confidence = peak / mean of the SRP curve).
+    2 mics: theta in -90..+90 (front / back cannot be told apart)."""
+    ch = block.shape[1]
+    pos = mic_pos(ch)
+    thetas = np.arange(-90, 91, 1.0) if ch == 2 else np.arange(-180, 180, 1.0)
+    d = arrival_delays(thetas, pos)               # (n_theta, ch)
     srp = np.zeros(len(thetas))
-    for i, j in PAIRS:
+    for i, j in [(i, j) for i in range(ch) for j in range(i + 1, ch)]:
         r = gcc_phat(block[:, i], block[:, j], interp)
         mid = len(r) // 2
         lag = np.rint((d[:, j] - d[:, i]) * fs * interp).astype(int) + mid
@@ -140,7 +153,7 @@ def fractional_delay(x: np.ndarray, delay_samples: float) -> np.ndarray:
     return np.fft.irfft(np.fft.rfft(x) * np.exp(-2j * np.pi * f * delay_samples), n)
 
 
-def emulate(port: int, angle: float, fs: int = 32000, ch: int = 4, block: int = 256):
+def emulate(port: int, angle: float, fs: int = 32000, ch: int = 2, block: int = 256):
     """Pretends to be the glasses: band-limited noise from `angle`, delayed per mic, + a little
     independent noise per mic. Real-time pace."""
     srv = socket.socket()
@@ -149,7 +162,7 @@ def emulate(port: int, angle: float, fs: int = 32000, ch: int = 4, block: int = 
     srv.listen(1)
     print(f"[emulator] fake mic glasses on port {port}: source at {angle:+.0f} deg, {fs} Hz, {ch} mics")
     rng = np.random.default_rng(0)
-    d = arrival_delays(angle)[:ch] * fs            # samples
+    d = arrival_delays(angle, mic_pos(ch)) * fs    # samples
     while True:
         c, addr = srv.accept()
         print(f"[emulator] laptop connected from {addr[0]}")
@@ -185,11 +198,12 @@ def main():
     ap.add_argument("--emulate", action="store_true", help="be the fake glasses instead")
     ap.add_argument("--angle", type=float, default=45.0, help="emulator: source direction (deg, + = right)")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0 = until Ctrl-C)")
-    ap.add_argument("--out", default=None, help="also record everything to this WAV file (4 channels)")
+    ap.add_argument("--mics", type=int, default=2, choices=[2, 4], help="emulator: number of mics (11/28 build: 2)")
+    ap.add_argument("--out", default=None, help="also record everything to this WAV file")
     ap.add_argument("--window", type=float, default=0.5, help="seconds per direction estimate")
     a = ap.parse_args()
     if a.emulate:
-        emulate(a.port, a.angle)
+        emulate(a.port, a.angle, ch=a.mics)
         return
     m = MicStream(a.host, a.port)
     print(f"[mic] {a.host}:{a.port}: {m.ch} mics, {m.fs} Hz, {m.bits} bit")
@@ -204,7 +218,7 @@ def main():
                 continue
             lv = " ".join(f"{x:6.1f}" for x in levels_dbfs(blk))
             msg = f"[mic] dBFS {lv}"
-            if m.ch == 4:
+            if m.ch in (2, 4):
                 th, conf = direction(blk.astype(np.float64), m.fs)
                 msg += f"   direction {th:+5.0f} deg  (confidence {conf:.1f})"
             print(msg)

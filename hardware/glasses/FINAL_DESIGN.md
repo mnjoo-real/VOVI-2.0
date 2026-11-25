@@ -326,6 +326,21 @@
   **거리별 일체형 받침 3 / 5 / 7 / 9 / 12 cm (판 N1·N2)** 로 직접 맞춰 보고 고른다.
 광학 모듈·확대 렌즈는 선발전 이후로.
 
+### 최종 구조 (2026-11-25 결정)
+| | 청인용 | 농인용 |
+|---|---|---|
+| 화면 | 투명 OLED (일체형 받침 3~12 cm, 판 N) | 1.69" LCD 12 cm (일체형 받침, 판 M2) |
+| 카메라 | **ESP32-CAM ×2, 양옆** — 노트북이 **수어하는 사람이 더 잘 보이는 쪽**을 1초마다 골라 씀 (얼굴 크기·가운데 정도, 바꿀 때 1.3배 차이 필요) | – |
+| 진동 모터 | – | **다리마다 1개 (2개)** |
+| 마이크 | – | **양쪽 힌지에 1개씩 (2개)**, 데이터 줄 1개 → **왼쪽/오른쪽만** (앞/뒤 구분 불가) |
+| 보드 · 전원 | Super Mini (또는 XIAO) + **배터리 1개로 보드 + 카메라 2개**, LDO는 카메라마다 1개 | Super Mini + 배터리 |
+- 펌웨어: 농인용 `MICS 2` (기본, GPIO12 하나에 왼쪽 L/R→GND, 오른쪽 L/R→3V3). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
+- 노트북: `--hearing-cam vovi-cam-left.local,vovi-cam-right.local` (쉼표로 여러 개 = 더 잘 보이는 쪽, `glasses_cam.BestOfCameras`, 테스트 `tests/test_best_camera.py`).
+  마이크 방향 `vovi_hud/glasses_mic.py`는 채널 2개면 힌지 위치로 −90~+90° 계산 (`tests/test_glasses_mic.py::test_two_hinge_mics`).
+- 배선 `drawings/wiring_deaf.png` (마이크 2), `drawings/wiring_hearing.png` (카메라 2, LDO 2). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
+- 청인용 전류: 카메라 2 × 약 0.2 A + 보드 약 0.1 A ≈ 0.5 A → 602535 (500 mAh)면 **약 1시간**. 선발전 하루를 버티려면 1000 mAh 이상 또는 예비 배터리.
+- 카메라 포드 위치: 양쪽 옆 가리개 바깥, 렌즈가 눈보다 12 mm 앞(렌즈 모서리 옆), 바닥이 받침 다리보다 위. **포드 크기는 핀헤더 측정 후 다시 설계** (지금은 자리만).
+
 ### 조립 원칙 (2026-11-25 결정)
 - **모든 보드·모듈은 핀헤더를 납땜한 상태 그대로** (Super Mini, LCD, 투명 OLED 드라이버, ESP32-CAM, 마이크) — 점퍼선으로 연결.
   → 케이스·받침은 **핀 + 꽂은 점퍼선 커넥터 높이까지** 비워야 함. 다시 잴 곳: `drawings/measure_headers.png` (값이 오면 전자 포드·LCD 칸·OLED 드라이버 받침·카메라 포드 수정).
