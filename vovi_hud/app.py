@@ -137,7 +137,8 @@ class App:
             from .glasses_cam import PORT as CPORT, GlassesCamera
             from .glasses_link import PORT, GlassesLink
             host, _, port = args.hearing_glasses.partition(":")
-            self.hlink = GlassesLink(host, int(port or PORT))
+            # transparent OLED (128x64 mono): crisp edges matter more than bytes -> high JPEG quality
+            self.hlink = GlassesLink(host, int(port or PORT), quality=95 if args.hearing_res else 80)
             if args.hearing_cam and args.hearing_cam.split(":")[0] == "local":
                 # no camera on the hearing glasses yet: a laptop camera stands in (local = this webcam,
                 # shared with the deaf side; local:N = camera N) - the display is still the real glasses
@@ -624,12 +625,45 @@ class App:
         td.blend(out, big, (S - big.shape[1]) // 2, min(y_big, H - big.shape[0] - int(14 * k)))
         return out
 
+    def render_hearing_mono(self, W: int = 128, H: int = 64) -> np.ndarray:
+        """The hearing glasses' transparent OLED (128x64, one colour): only the newest sign, as big as fits
+        (2 lines), every pixel fully on or off (the firmware lights a pixel at >= half brightness);
+        no sign yet -> a small status line. Black = see-through."""
+        out = np.zeros((H, W, 3), np.uint8)
+        now = time.monotonic()
+        clear = (0, 0, 0, 0)
+        hist = [h for h in self.recog_hist if now - h[2] < 30]
+        if hist:
+            text = hist[-1][0]
+            for size in (30, 26, 22, 18, 16):                      # biggest font that shows the whole sign
+                b = td.text_box(text, size, W, fg=(255, 255, 255, 255), bg=clear, pad=0, max_lines=4)
+                if b.shape[0] <= H - 6 and b.shape[1] <= W:
+                    break
+            else:                                                  # too long even small: keep its newest end
+                b = td.text_box(text, 16, W, fg=(255, 255, 255, 255), bg=clear, pad=0, max_lines=2)
+            b = b[:H, :W]
+            td.blend(out, b, (W - b.shape[1]) // 2, max(0, (H - 6 - b.shape[0]) // 2))
+        else:
+            cam_ok = self.hcam is not None and self.hcam.latest()[2] < 1.0
+            ko = self.args.lang == "ko"
+            msg = ("수어를 보여 주세요" if ko else "sign to me") if cam_ok else ("카메라 연결 중" if ko else "camera...")
+            b = td.text_box(msg, 16, W, fg=(255, 255, 255, 255), bg=clear, pad=0, max_lines=2)[:H, :W]
+            td.blend(out, b, (W - b.shape[1]) // 2, (H - b.shape[0]) // 2)
+        if self.recog is not None and self.recog.active:          # signing now: a moving dot along the bottom
+            i = int(now * 3) % 3
+            cv2.rectangle(out, (W // 2 - 10 + 8 * i, H - 4), (W // 2 - 8 + 8 * i, H - 2), (255, 255, 255), -1)
+        return np.where(out >= 128, 255, 0).astype(np.uint8)
+
     def update_hearing(self) -> np.ndarray | None:
         """Draw the hearing glasses' frame, flip it like the (same, right-eye) module and send it."""
         if self.hlink is None:
             return None
         from .glasses_eyes import FLIP_CODE
-        img = self.render_hearing(self.args.glasses_res)
+        if self.args.hearing_res:                               # transparent OLED: its own size and layout
+            w, _, h = self.args.hearing_res.partition("x")
+            img = self.render_hearing_mono(int(w), int(h))
+        else:
+            img = self.render_hearing(self.args.glasses_res)
         fl = self.args.flip
         if fl != "none" and self.args.hearing_local is None:      # laptop window: not through a mirror
             img = cv2.flip(img, FLIP_CODE[fl])
@@ -1210,6 +1244,9 @@ def main():
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
                     help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334); "
                          "'local' = this laptop's webcam (or local:N) while the hearing glasses have no camera")
+    ap.add_argument("--hearing-res", default=None, metavar="WxH",
+                    help="hearing glasses' display size if not the square LCD: 128x64 = the transparent OLED "
+                         "(firmware ROLE 1 -> TOLED 1): newest sign only, big, one colour")
     ap.add_argument("--hearing-cam-rotate", type=int, default=0, choices=[0, 90, 180, 270])
     ap.add_argument("--sense-sim", action="store_true",
                     help="with --hearing-local: process the webcam like the XIAO ESP32S3 Sense camera "

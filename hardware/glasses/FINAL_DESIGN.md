@@ -318,30 +318,45 @@
 
 ---
 
-## 9. 11/28 ISEF 선발전 구성 (2026-11-24 결정, 같은 날 수정)
+## 9. 11/28 ISEF 선발전 구성 (2026-11-24 결정, 11/25 수정: 청인용은 투명 OLED)
 
-**안경 2개 (농인용 + 청인용)**, 둘 다 **3M 1611 보안경 + 렌즈 없이 1.69" LCD를 눈 앞 12 cm** (착용자가 직접 초점이 맞는 거리를 확인) + **ESP32-S3 Super Mini**.
+**안경 2개 (농인용 + 청인용)**, 둘 다 **3M 1611 보안경** + **ESP32-S3 Super Mini**, 렌즈 없이 화면을 눈 앞에.
+- **농인용: 1.69" LCD를 눈 앞 12 cm** (착용자가 직접 초점이 맞는 거리를 확인) — 자막 + 아바타.
+- **청인용: 투명 OLED (128×64 단색, SSD1309)** (2026-11-25 결정) — 인식된 수어를 **글자만 크게**. 초점 거리는 LCD와 같아서
+  **거리별 일체형 받침 3 / 5 / 7 / 9 / 12 cm (판 N1·N2)** 로 직접 맞춰 보고 고른다.
 광학 모듈·확대 렌즈는 선발전 이후로.
+
+### 청인용 투명 OLED (2026-11-25)
+- **받침**: `cad/glasses_3m.scad` `DISPLAY = "toled_side_fixed"`, `PART = "tfixed"`, `ARM_D`. LCD 일체형(판 M)과 같은 옆 가림막 판 + 다리,
+  끝에 **투명 OLED 틀** (유리를 위에서 끼움, 표시 영역 중심 = 눈 정면) + 그 위에 **드라이버 기판 받침**(눕혀서, FPC 쪽이 유리 쪽,
+  바닥 구멍에 케이블타이 또는 테이프, 핀 선은 앞쪽으로). FPC 35.5 mm 안에 들어간다.
+- **유리는 거꾸로** (리본 케이블이 위) → 펌웨어 `OLED_FLIP 1`이 컨트롤러에서 180° 돌린다. 화면이 뒤집혀 보이면 `OLED_FLIP 0`.
+- 미리보기: `cad/preview_toled_holder_closeup.png`, `preview_toled_onepiece_set.png`, `preview_3m_toled_side_{50,120}.png`.
+- 화면 크기 (표시 영역 35.7 × 18.6 mm): 5 cm에서 시야 39 × 21°, 12 cm에서 17 × 9°.
+- **펌웨어**: `ROLE 1`이면 자동으로 `TOLED 1` (LCD와 같은 핀: CS 1, CLK 4, DIN 5, DC 6, RST 7, 백라이트 없음). 1비트 캔버스에 그린 뒤 1 KB를 보낸다.
+  배선 `drawings/wiring_hearing.png`. 컴파일 확인: ROLE 1 990 KB (75%) / ROLE 0 1,021 KB (77%). **실물 동작은 아직 확인 안 함.**
+- **노트북**: `--hearing-res 128x64` → 가장 최근 수어만 가장 크게 (2줄까지, 길면 글씨를 줄임), 픽셀은 켜짐/꺼짐만.
+  미리보기 `drawings/toled_screen_preview.png`, 테스트 `tests/test_hearing_mono.py`.
 
 | 항목 | 농인용 | 청인용 |
 |---|---|---|
 | 틀 | 3M 1611 (11/25 도착 → 이마 가림·렌즈 실측) | 같음 |
-| 화면 | **옆 가림막 레일 `lcd_side_rail` (판 K, 케이블타이 고정)**, LCD를 **120 mm 눈금**에 고정 | 같음 |
+| 화면 | 1.69" LCD 12 cm: **일체형 받침 12 cm (판 M2)** 또는 레일 (판 K, 120 mm 눈금) | **투명 OLED**: 일체형 받침 3~12 cm (판 N1·N2) 중 초점 맞는 것 |
 | 보드 | Super Mini, 펌웨어 `BOARD 1`, **`ROLE 0`** | Super Mini, **`ROLE 1`** |
-| 배선 | `drawings/wiring_deaf.png` (LCD 1·2·4·5·6·7, 모터 8·9, 마이크 10·11·12·13) | `drawings/wiring_hearing.png` (LCD 같은 핀) |
+| 배선 | `drawings/wiring_deaf.png` (LCD 1·2·4·5·6·7, 모터 8·9, 마이크 10·11·12·13) | `drawings/wiring_hearing.png` (투명 OLED, LCD와 같은 핀) |
 | 그 밖 | 진동 모터 2 · 마이크 4 (시간 되면; 없으면 펌웨어 `MICS 0`) | 카메라 **ESP32-CAM (OV2640) 확보** (11/24) → 업로드는 ESP32-CAM-MB 또는 3.3 V USB-시리얼, 전원은 3.3 V LDO. 준비가 안 되면 노트북 웹캠 (`--hearing-cam local`) |
 | 이름 | vovi-glasses.local | vovi-hearing.local |
 
 노트북 (두 안경 동시):
 ```bash
-.venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-glasses.local --hearing-glasses vovi-hearing.local --hearing-cam local
+.venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-glasses.local --hearing-glasses vovi-hearing.local --hearing-res 128x64 --hearing-cam local
 ```
 - 카메라: ESP32-CAM이 동작하면 `--hearing-cam vovi-hearing-cam.local:3334` (펌웨어 `vovi_esp32cam`). 안 되면 `--hearing-cam local` (2026-11-24 추가) = **노트북 웹캠**이 농인의 수어를 찍고, 화면은 실제 청인용 안경으로 간다.
 - 렌즈가 없으므로 화면 반전 없음 (`--flip none`, 기본값). 12 cm에서 화면 폭은 시야 약 13°.
 
 | 날짜 | 할 일 |
 |---|---|
-| 11/25 | 보안경 실측 → CAD 수정 → 판 J ×2 + 전자 포드 ×2 출력 · Super Mini 충전 회로 확인 |
+| 11/25 | 보안경 실측 (`drawings/measure_3m.png`, 실물 사진 기준 A~N) → CAD 수정 → 판 J ×2 + 전자 포드 ×2 출력 · Super Mini 충전 회로 확인 |
 | 11/25~26 | 두 안경 LCD ↔ Super Mini 배선, 펌웨어 업로드 (ROLE 0 / 1), 화면 확인, LCD를 12 cm에 고정 |
 | 11/26~27 | 노트북 + 안경 2개 리허설 (청인 말 → 농인용 자막·아바타, 농인 수어 → 청인용 글자), 배터리 시간 확인 |
 | 11/28 | 선발전 |
@@ -353,6 +368,7 @@
 | `F_camera_esp32.stl` | ESP32-CAM 포드 + 뚜껑 (청인용) | ×1 | ESP32-CAM 헤더 제거 두께·보안경 옆 가림막 실측 후 | 약 9 g · 0.4~0.5 h |
 | **`M1_lcd_onepiece_3_5_7cm.stl`** · **`M2_lcd_onepiece_9_12cm.stl`** | **일체형** LCD 받침 (옆 가림막 판 + 다리 + LCD 케이스가 한 덩어리, 이음새 없음) 3 / 5 / 7 cm · 9 / 12 cm | M2는 ×2 (두 안경 모두 12 cm) | **지금 바로** | M1 약 40 g · 1.2~1.6 h / M2 약 30 g · 0.9~1.2 h |
 | **`L_lcd_arms_3to12cm.stl`** | 소켓 판 (옆 가림막, 케이블타이 2개) + **바꿔 끼우는 LCD 다리 5종: 눈에서 3 / 5 / 7 / 9 / 12 cm** (다리 위에 cm 숫자) | ×1 (필요하면 ×2) | **지금 바로** | 약 53 g · 1.5~2.1 h |
+| **`N1_toled_onepiece_3_5_7cm.stl`** · **`N2_toled_onepiece_9_12cm.stl`** | **청인용 투명 OLED 일체형 받침** (옆 가림막 판 + 다리 + OLED 틀 + 드라이버 받침) 3 / 5 / 7 · 9 / 12 cm | ×1 | **지금 바로** (보안경 실측 후 판 위치만 확인) | N2 약 31 g · 0.9~1.3 h |
 | (선택) `G_haptics.stl` 중 모터 컵 | 진동 모터 컵 3/5/7 mm | – | 모터를 폼테이프로 직접 붙이면 생략 | – |
 - **고정 방법 (2026-11-24 변경)**: 이마 가림은 렌즈와 한 몸이라 감쌀 수 없어서, 레일 판을 **오른쪽 옆 가림막 바깥 면**에 대고 **케이블타이 2개**가
   판의 터널을 지나 가림막을 위아래로 감는다 (가림막 위 끝 → 가림막과 머리 사이 → 아래 끝 → 다시 판). 판과 가림막 사이에 폼테이프 1장 (흔들림·미끄럼 방지).

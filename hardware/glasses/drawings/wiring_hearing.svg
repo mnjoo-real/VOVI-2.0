@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 청인용 안경 배선도 — ESP32-S3 Super Mini (화면) · ESP32-CAM (카메라) · 1.69" LCD · 배터리</title>
+<title>VoVi 청인용 안경 배선도 — ESP32-S3 Super Mini (화면) · ESP32-CAM (카메라) · 투명 OLED · 배터리</title>
 <rect width="960" height="720" fill="#ffffff"/>
 <text x="30" y="36" font-size="18" font-weight="500" fill="#2C2C2A">VoVi 청인용 안경 배선도</text>
-<text x="30" y="58" font-size="12" fill="#73726c">ESP32-S3 Super Mini (화면) · ESP32-CAM (카메라) · 1.69" LCD · 배터리 602535 · 스위치 SS-12F15 · 3.3 V LDO</text>
+<text x="30" y="58" font-size="12" fill="#73726c">ESP32-S3 Super Mini (화면) · ESP32-CAM (카메라) · 투명 OLED 128x64 · 배터리 602535 · 스위치 SS-12F15 · 3.3 V LDO</text>
 <g font-size="12">
-<rect x="700" y="22" width="12" height="4" fill="#185FA5"/><text x="718" y="28" fill="#3d3d3a">LCD</text>
+<rect x="700" y="22" width="12" height="4" fill="#185FA5"/><text x="718" y="28" fill="#3d3d3a">OLED</text>
 <rect x="760" y="22" width="12" height="4" fill="#534AB7"/><text x="778" y="28" fill="#3d3d3a">카메라</text>
 <rect x="700" y="42" width="12" height="4" fill="#A32D2D"/><text x="718" y="48" fill="#3d3d3a">전원 +</text>
 <rect x="772" y="42" width="12" height="4" fill="#2C2C2A"/><text x="790" y="48" fill="#3d3d3a">GND</text>
@@ -24,26 +24,26 @@
 <line x1="420" y1="140" x2="470" y2="140" stroke="#B4B2A9" stroke-dasharray="3 3"/><line x1="420" y1="170" x2="470" y2="170" stroke="#2C2C2A"/><line x1="420" y1="200" x2="470" y2="200" stroke="#A32D2D"/><line x1="420" y1="290" x2="470" y2="290" stroke="#A32D2D"/>
 </g>
 <g font-size="12" fill="#3d3d3a">
-<text x="194" y="144" text-anchor="end">LCD CS</text><text x="194" y="174" text-anchor="end">LCD BLK (밝기)</text><text x="194" y="204" text-anchor="end">LCD SCL (SCK)</text><text x="194" y="234" text-anchor="end">LCD SDA (MOSI)</text><text x="194" y="264" text-anchor="end">LCD DC</text><text x="194" y="294" text-anchor="end">LCD RES</text>
+<text x="194" y="144" text-anchor="end">OLED CS</text><text x="194" y="174" text-anchor="end">(비움)</text><text x="194" y="204" text-anchor="end">OLED CLK</text><text x="194" y="234" text-anchor="end">OLED DIN</text><text x="194" y="264" text-anchor="end">OLED DC</text><text x="194" y="294" text-anchor="end">OLED RST</text>
 <text x="476" y="144" fill="#888780">사용 안 함</text>
-<text x="476" y="174">GND (LCD · LDO · 배터리 −)</text>
-<text x="476" y="204">3V3 → LCD VCC</text>
+<text x="476" y="174">GND (OLED · LDO · 배터리 −)</text>
+<text x="476" y="204">3V3 → OLED VCC</text>
 <text x="476" y="294">배터리 (스위치 뒤) — 아래 ①</text>
 </g>
 <text x="250" y="360" font-size="11" fill="#5F5E5A">펌웨어: vovi_glasses_display, BOARD 1 · ROLE 1 · 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash 4MB · mDNS vovi-hearing.local</text>
 
 <!-- LCD -->
 <rect x="700" y="90" width="230" height="250" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="714" y="114" font-size="14" font-weight="500" fill="#2C2C2A">1.69" LCD (ST7789)</text>
+<text x="714" y="114" font-size="14" font-weight="500" fill="#2C2C2A">투명 OLED 드라이버 (SSD1309)</text>
 <g font-size="12">
 <text x="724" y="146" fill="#2C2C2A">GND</text><text x="790" y="146" fill="#5F5E5A">→ GND</text>
 <text x="724" y="170" fill="#2C2C2A">VCC</text><text x="790" y="170" fill="#A32D2D">→ 3V3</text>
-<text x="724" y="194" fill="#2C2C2A">SCL</text><text x="790" y="194" fill="#185FA5">→ GPIO4</text>
-<text x="724" y="218" fill="#2C2C2A">SDA</text><text x="790" y="218" fill="#185FA5">→ GPIO5</text>
-<text x="724" y="242" fill="#2C2C2A">RES</text><text x="790" y="242" fill="#185FA5">→ GPIO7</text>
+<text x="724" y="194" fill="#2C2C2A">CLK</text><text x="790" y="194" fill="#185FA5">→ GPIO4</text>
+<text x="724" y="218" fill="#2C2C2A">DIN</text><text x="790" y="218" fill="#185FA5">→ GPIO5</text>
+<text x="724" y="242" fill="#2C2C2A">RST</text><text x="790" y="242" fill="#185FA5">→ GPIO7</text>
 <text x="724" y="266" fill="#2C2C2A">DC</text><text x="790" y="266" fill="#185FA5">→ GPIO6</text>
 <text x="724" y="290" fill="#2C2C2A">CS</text><text x="790" y="290" fill="#185FA5">→ GPIO1</text>
-<text x="724" y="314" fill="#2C2C2A">BLK</text><text x="790" y="314" fill="#185FA5">→ GPIO2</text>
+<text x="724" y="314" fill="#73726c">백라이트 없음 (GPIO2 비움)</text><text x="714" y="334" font-size="11" fill="#73726c">유리는 거꾸로 (리본 위) → 펌웨어가 180° 돌림</text>
 </g>
 
 <!-- power -->

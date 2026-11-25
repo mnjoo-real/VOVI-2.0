@@ -8,6 +8,7 @@
 //   Flash 4MB) or Seeed XIAO ESP32S3 (BOARD 0, PSRAM "OPI PSRAM"). Libraries (Library Manager):
 //   "GFX Library for Arduino" (Arduino_GFX, moononournation)   "JPEGDEC" (bitbank2)
 // Wi-Fi: copy secrets.example.h to secrets.h and fill in the network the laptop is on.
+// Hearing glasses with the transparent OLED (ROLE 1 -> TOLED 1): add --hearing-res 128x64 on the laptop.
 // Laptop: python -m vovi_hud.app --display glasses --glasses-res 240 --glasses-eyes 1|2 --glasses-host <IP>
 // VoVi Watch (hardware/watch): EYES 1, ROTATION 1 (landscape 280x240; 3 = the other way round),
 //   laptop: python -m vovi_hud.app --watch deaf|hearing --watch-host <IP>
@@ -71,6 +72,7 @@
 #define DISPLAY_ST7789_280      // 1.69" 240x280 IPS LCD (bought)
 // #define DISPLAY_ST7789_240   // 1.54" 240x240 IPS LCD
 // #define DISPLAY_SSD1351_128  // 1.5" 128x128 RGB OLED
+// #define DISPLAY_SSD1309_128x64  // 1.51" 128x64 TRANSPARENT OLED (SSD1309, SPI) - hearing glasses 11/28: set automatically below
 
 // ---- wiring --------------------------------------------------------------------------------
 #if BOARD == 1
@@ -137,6 +139,18 @@ const int MOTOR_PIN[MOTORS] = {PIN_MOTOR_R, PIN_MOTOR_L};   // right temple, lef
 #define CAM_PORT  3334
 #define MAX_JPEG  (96 * 1024)
 
+// Hearing glasses (ROLE 1, 11/28 demo): the transparent OLED instead of the LCD (same pins: CS, SCK->CLK, MOSI->DIN,
+// DC, RST; the OLED has no backlight). It is mounted UPSIDE DOWN (flex cable up): OLED_FLIP 1 turns the picture
+// 180 deg in the controller. Set TOLED 0 to put the LCD back on the hearing glasses.
+#ifndef TOLED
+#define TOLED (ROLE == 1)
+#endif
+#define OLED_FLIP 1             // 1 = glass upside down (flex cable at the top); 0 = flex cable at the bottom
+#if TOLED
+#undef DISPLAY_ST7789_280
+#define DISPLAY_SSD1309_128x64
+#endif
+
 Arduino_DataBus *bus = new Arduino_ESP32SPI(PIN_DC, GFX_NOT_DEFINED /* CS driven below */, PIN_SCK, PIN_MOSI,
                                             GFX_NOT_DEFINED);
 #if defined(DISPLAY_ST7789_280)
@@ -147,6 +161,42 @@ Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_RST, ROTATION, true /* IPS */, 24
 // Its RAM is 240x320, so a 240x240 panel needs a row offset of 80 when rotated by 180 deg (rotation 2):
 // if the picture is cut / shifted after changing the rotation, add the offsets (0, 0, 0, 80) to this constructor.
 Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_RST, 0 /* rotation */, true /* IPS */, 240, 240);
+#elif defined(DISPLAY_SSD1309_128x64)
+// SSD1309 128x64 mono: draw into a 1-bit canvas (a pixel is lit if its colour is >= half bright - the laptop sends
+// white text on black), flush() sends the 1 KB frame. Black = see-through.
+class SSD1309_SPI : public Arduino_G {
+ public:
+  SSD1309_SPI(Arduino_DataBus *b, int8_t rst) : Arduino_G(128, 64), _bus(b), _rst(rst) {}
+  bool begin(int32_t speed = GFX_NOT_DEFINED) override {
+    if (!_bus->begin(speed == GFX_NOT_DEFINED ? 8000000 : speed)) return false;
+    if (_rst >= 0) { pinMode(_rst, OUTPUT); digitalWrite(_rst, HIGH); delay(5); digitalWrite(_rst, LOW); delay(20); digitalWrite(_rst, HIGH); delay(20); }
+    static const uint8_t init[] = {
+      0xAE, 0xD5, 0xA0, 0xA8, 0x3F, 0xD3, 0x00, 0x40,          // off, clock, 64 rows, no offset, start line 0
+      0x20, 0x00,                                              // horizontal addressing: 1024 bytes in one go
+      (uint8_t)(OLED_FLIP ? 0xA0 : 0xA1), (uint8_t)(OLED_FLIP ? 0xC0 : 0xC8),   // column / row direction (180 deg turn)
+      0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x34,          // COM pins, contrast, pre-charge, VCOMH
+      0xA4, 0xA6, 0xAF};                                       // show RAM, not inverted, on
+    _bus->beginWrite();
+    for (uint8_t c : init) _bus->writeCommand(c);
+    _bus->endWrite();
+    return true;
+  }
+  void drawBitmap(int16_t, int16_t, uint8_t *bmp, int16_t w, int16_t h, uint16_t, uint16_t) override {
+    _bus->beginWrite();
+    _bus->writeCommand(0x21); _bus->writeCommand(0); _bus->writeCommand(127);
+    _bus->writeCommand(0x22); _bus->writeCommand(0); _bus->writeCommand(7);
+    _bus->writeBytes(bmp, w * h / 8);
+    _bus->endWrite();
+  }
+  void drawIndexedBitmap(int16_t, int16_t, uint8_t *, uint16_t *, int16_t, int16_t, int16_t) override {}
+  void draw3bitRGBBitmap(int16_t, int16_t, uint8_t *, int16_t, int16_t) override {}
+  void draw16bitRGBBitmap(int16_t, int16_t, uint16_t *, int16_t, int16_t) override {}
+  void draw24bitRGBBitmap(int16_t, int16_t, uint8_t *, int16_t, int16_t) override {}
+ private:
+  Arduino_DataBus *_bus;
+  int8_t _rst;
+};
+Arduino_GFX *gfx = new Arduino_Canvas_Mono(128, 64, new SSD1309_SPI(bus, PIN_RST), 0, 0, true /* SSD13xx page bytes */);
 #else
 Arduino_GFX *gfx = new Arduino_SSD1351(bus, PIN_RST, 0 /* rotation */, 128, 128);
 #endif
@@ -224,6 +274,7 @@ void show(uint8_t *data, uint32_t n) {
     // centre the frame (240x240 from the laptop on a 240x280 panel: 20 black = see-through rows above / below)
     jpeg.decode((gfx->width() - jpeg.getWidth()) / 2, (gfx->height() - jpeg.getHeight()) / 2, 0);
     jpeg.close();
+    gfx->flush();                               // canvas displays (transparent OLED): send the frame
   }
 }
 
@@ -234,6 +285,7 @@ void message(const String &s) {
   gfx->setTextSize(gfx->width() >= 200 ? 2 : 1);
   gfx->setCursor(4, gfx->height() / 2 - 10);
   gfx->println(s);
+  gfx->flush();
 }
 
 #if MICS > 0
@@ -390,7 +442,11 @@ void setup() {
   pinMode(PIN_BL, OUTPUT);
   digitalWrite(PIN_BL, HIGH);
 #endif
+#ifdef DISPLAY_SSD1309_128x64
+  gfx->begin(8000000);                          // SSD1309 SPI: 10 MHz max (datasheet), 8 MHz is plenty for 1 KB frames
+#else
   gfx->begin(40000000);                         // 40 MHz (datasheet max 62.5); use 20-27 MHz if long wires flicker
+#endif
   for (int i = 0; i < EYES; i++) buf[i] = (uint8_t *)ps_malloc(MAX_JPEG);
   if (!buf[0] || (EYES == 2 && !buf[1])) { message("no PSRAM"); while (true) delay(1000); }
   message("Wi-Fi ...");
@@ -421,6 +477,7 @@ void loop() {
   c.setNoDelay(true);
   select('B');
   gfx->fillScreen(RGB565_BLACK);                       // black = see-through
+  gfx->flush();
   uint32_t frames = 0, t0 = millis();
   while (c.connected()) {
     uint8_t kind[2];
