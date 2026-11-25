@@ -28,11 +28,11 @@ def test_front_back_left_right():
 
 
 def test_delays_geometry():
-    from vovi_hud.glasses_mic import C_SOUND, arrival_delays
-    d = arrival_delays(0.0)                       # ahead: front mics first, back mics 104 mm later
-    assert d[0] < d[1] and abs((d[1] - d[0]) - 0.104 / C_SOUND) < 1e-9
-    d = arrival_delays(90.0)                      # right: right temple first, 155 mm earlier
-    assert d[2] < d[0] and abs((d[0] - d[2]) - 0.155 / C_SOUND) < 1e-9
+    from vovi_hud.glasses_mic import C_SOUND, MIC_POS, arrival_delays
+    d = arrival_delays(0.0)                       # ahead: hinge mics first, ear-bend mics 90 mm later
+    assert d[0] < d[1] and abs((d[1] - d[0]) - (MIC_POS[0, 0] - MIC_POS[1, 0]) / C_SOUND) < 1e-9
+    d = arrival_delays(90.0)                      # right: right hinge first, 150 mm before the left hinge
+    assert d[2] < d[0] and abs((d[0] - d[2]) - (MIC_POS[0, 1] - MIC_POS[2, 1]) / C_SOUND) < 1e-9
 
 
 def test_two_hinge_mics():

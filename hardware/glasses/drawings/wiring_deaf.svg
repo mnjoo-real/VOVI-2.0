@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="900" viewBox="0 0 960 900" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 농인용 안경 배선도 — ESP32-S3 Super Mini · 1.69" LCD · 진동 모터 2 · INMP441 마이크 2</title>
+<title>VoVi 농인용 안경 배선도 — ESP32-S3 Super Mini · 1.69" LCD · 진동 모터 2 · INMP441 마이크 4</title>
 <rect width="960" height="900" fill="#ffffff"/>
 <text x="30" y="36" font-size="18" font-weight="500" fill="#2C2C2A">VoVi 농인용 안경 배선도 (ESP32-S3 Super Mini)</text>
-<text x="30" y="58" font-size="12" fill="#73726c">Super Mini · 1.69" LCD · 진동 모터 2 · INMP441 마이크 2 · 배터리 602535 · 스위치 SS-12F15 — 펌웨어 BOARD 1, ROLE 0</text>
+<text x="30" y="58" font-size="12" fill="#73726c">Super Mini · 1.69" LCD · 진동 모터 2 · INMP441 마이크 4 · 배터리 602535 · 스위치 SS-12F15 — 펌웨어 BOARD 1, ROLE 0</text>
 <g font-size="12">
 <rect x="700" y="22" width="12" height="4" fill="#185FA5"/><text x="718" y="28" fill="#3d3d3a">LCD</text>
 <rect x="760" y="22" width="12" height="4" fill="#0F6E56"/><text x="778" y="28" fill="#3d3d3a">마이크</text>
@@ -25,11 +25,11 @@
 <g font-size="12" fill="#3d3d3a">
 <text x="334" y="144" text-anchor="end">LCD CS</text><text x="334" y="174" text-anchor="end">LCD BLK (밝기)</text><text x="334" y="204" text-anchor="end">LCD SCL (SCK)</text><text x="334" y="234" text-anchor="end">LCD SDA (MOSI)</text><text x="334" y="264" text-anchor="end">LCD DC</text><text x="334" y="294" text-anchor="end">LCD RES</text>
 <text x="626" y="144">GND (LCD · 마이크 · 모터 이미터 · 배터리 −)</text>
-<text x="626" y="174">3V3 → LCD VCC · 마이크 VDD ×2</text>
-<text x="626" y="204">(비움)</text>
-<text x="626" y="234">마이크 SD (힌지 마이크 2개 공통)</text>
-<text x="626" y="264">마이크 WS (2개 공통)</text>
-<text x="626" y="294">마이크 SCK (2개 공통)</text>
+<text x="626" y="174">3V3 → LCD VCC · 마이크 VDD ×4</text>
+<text x="626" y="204">마이크 SD — 왼쪽 쌍 (힌지 + 귀)</text>
+<text x="626" y="234">마이크 SD — 오른쪽 쌍 (힌지 + 귀)</text>
+<text x="626" y="264">마이크 WS (4개 공통)</text>
+<text x="626" y="294">마이크 SCK (4개 공통)</text>
 <text x="626" y="324">왼쪽 모터 (트랜지스터 베이스)</text>
 <text x="626" y="354">오른쪽 모터 (트랜지스터 베이스)</text>
 <text x="626" y="384">배터리 (스위치 뒤) — 아래 ① · 충전 회로는 받으면 확인</text>
@@ -99,14 +99,18 @@
 <text x="664" y="664" font-size="11" fill="#5F5E5A">청인용은 투명 OLED (같은 핀, BLK 없음)</text>
 
 <rect x="20" y="690" width="920" height="190" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="34" y="714" font-size="14" font-weight="500" fill="#2C2C2A">④ INMP441 마이크 ×2 — 양쪽 힌지에 하나씩, 데이터 줄 1개 (11/28 구성)</text>
+<text x="34" y="714" font-size="14" font-weight="500" fill="#2C2C2A">④ INMP441 마이크 ×4 — 힌지 2 (앞) + 귀 꺾이는 곳 2 (뒤), 모두 같은 클럭</text>
 <g font-size="12">
-<rect x="120" y="736" width="300" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="270" y="756" text-anchor="middle" font-weight="500" fill="#085041">왼쪽 힌지 마이크</text><text x="270" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO12 · L/R → GND</text><text x="270" y="790" text-anchor="middle" fill="#0F6E56">(왼쪽 채널 = 채널 1)</text>
-<rect x="540" y="736" width="300" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="690" y="756" text-anchor="middle" font-weight="500" fill="#085041">오른쪽 힌지 마이크</text><text x="690" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO12 · L/R → 3V3</text><text x="690" y="790" text-anchor="middle" fill="#0F6E56">(오른쪽 채널 = 채널 2)</text>
+<rect x="40" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="140" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 1 (왼쪽 힌지, 앞)</text><text x="140" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO13 · L/R → GND</text><text x="140" y="790" text-anchor="middle" fill="#0F6E56">(왼쪽 채널)</text>
+<rect x="260" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="360" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 2 (왼쪽 귀, 뒤)</text><text x="360" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO13 · L/R → 3V3</text><text x="360" y="790" text-anchor="middle" fill="#0F6E56">(오른쪽 채널)</text>
+<rect x="500" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="600" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 3 (오른쪽 힌지, 앞)</text><text x="600" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO12 · L/R → GND</text><text x="600" y="790" text-anchor="middle" fill="#0F6E56">(왼쪽 채널)</text>
+<rect x="720" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="820" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 4 (오른쪽 귀, 뒤)</text><text x="820" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO12 · L/R → 3V3</text><text x="820" y="790" text-anchor="middle" fill="#0F6E56">(오른쪽 채널)</text>
 </g>
-<g stroke="#0F6E56" stroke-width="1.6"><line x1="270" y1="802" x2="270" y2="818"/><line x1="690" y1="802" x2="690" y2="818"/><line x1="270" y1="818" x2="690" y2="818"/></g>
-<text x="480" y="838" text-anchor="middle" font-size="12" fill="#0F6E56">2개 공통: VDD → 3V3 · GND → GND · SCK → GPIO10 · WS → GPIO11 · SD → GPIO12 (왼쪽 마이크까지 선 5가닥이 이마 위로)</text>
-<text x="34" y="862" font-size="11" fill="#5F5E5A">GPIO13은 비움 · 마이크 2개 = 왼쪽/오른쪽만 구분 (앞/뒤는 구분 못 함) · 노트북: python -m vovi_hud.glasses_mic vovi-glasses.local · 펌웨어 MICS 2 (기본)</text>
+<g stroke="#0F6E56" stroke-width="1.6"><line x1="140" y1="802" x2="140" y2="818"/><line x1="360" y1="802" x2="360" y2="818"/><line x1="600" y1="802" x2="600" y2="818"/><line x1="820" y1="802" x2="820" y2="818"/><line x1="140" y1="818" x2="820" y2="818"/></g>
+<text x="480" y="838" text-anchor="middle" font-size="12" fill="#0F6E56">4개 공통: VDD → 3V3 · GND → GND · SCK → GPIO10 · WS → GPIO11 (왼쪽 쌍까지 선이 이마 위로)</text>
+<text x="34" y="862" font-size="11" fill="#5F5E5A">GPIO12·13 = I2S 2개 (클럭 GPIO10·11 공유) · 앞뒤 약 90 mm, 좌우 150~166 mm → 앞/뒤 + 왼쪽/오른쪽 · 펌웨어 MICS 4 (기본) · 노트북: python -m vovi_hud.glasses_mic vovi-glasses.local</text>
 </svg>

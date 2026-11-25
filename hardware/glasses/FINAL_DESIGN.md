@@ -332,12 +332,12 @@
 | 화면 | 투명 OLED (일체형 받침 3~12 cm, 판 N) | 1.69" LCD 12 cm (일체형 받침, 판 M2) |
 | 카메라 | **ESP32-CAM ×2, 양옆** — 노트북이 **수어하는 사람이 더 잘 보이는 쪽**을 1초마다 골라 씀 (얼굴 크기·가운데 정도, 바꿀 때 1.3배 차이 필요) | – |
 | 진동 모터 | – | **다리마다 1개 (2개)** |
-| 마이크 | – | **양쪽 힌지에 1개씩 (2개)**, 데이터 줄 1개 → **왼쪽/오른쪽만** (앞/뒤 구분 불가) |
+| 마이크 | – | **4개: 양쪽 힌지 (앞) + 양쪽 귀 꺾이는 곳 (뒤)** → 앞/뒤 + 왼쪽/오른쪽 (앞뒤 약 90 mm, 좌우 150~166 mm) |
 | 보드 · 전원 | Super Mini (또는 XIAO) + **배터리 1개로 보드 + 카메라 2개**, LDO는 카메라마다 1개 | Super Mini + 배터리 |
-- 펌웨어: 농인용 `MICS 2` (기본, GPIO12 하나에 왼쪽 L/R→GND, 오른쪽 L/R→3V3). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
+- 펌웨어: 농인용 `MICS 4` (기본: 왼쪽 쌍 GPIO13, 오른쪽 쌍 GPIO12, 힌지 L/R→GND, 귀 L/R→3V3; 힌지 2개만 달면 `MICS 2`). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
 - 노트북: `--hearing-cam vovi-cam-left.local,vovi-cam-right.local` (쉼표로 여러 개 = 더 잘 보이는 쪽, `glasses_cam.BestOfCameras`, 테스트 `tests/test_best_camera.py`).
-  마이크 방향 `vovi_hud/glasses_mic.py`는 채널 2개면 힌지 위치로 −90~+90° 계산 (`tests/test_glasses_mic.py::test_two_hinge_mics`).
-- 배선 `drawings/wiring_deaf.png` (마이크 2), `drawings/wiring_hearing.png` (카메라 2, LDO 2). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
+  마이크 방향 `vovi_hud/glasses_mic.py`: 실측 보안경 위치 (4개 = 360°, 2개 = −90~+90°), `tests/test_glasses_mic.py`.
+- 배선 `drawings/wiring_deaf.png` (마이크 4), `drawings/wiring_hearing.png` (카메라 2, LDO 2). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
 - 청인용 전류: 카메라 2 × 약 0.2 A + 보드 약 0.1 A ≈ 0.5 A → 602535 (500 mAh)면 **약 1시간**. 선발전 하루를 버티려면 1000 mAh 이상 또는 예비 배터리.
 - 카메라 포드 위치: 양쪽 옆 가리개 바깥, 렌즈가 눈보다 12 mm 앞(렌즈 모서리 옆), 바닥이 받침 다리보다 위. **포드 크기는 핀헤더 측정 후 다시 설계** (지금은 자리만).
 

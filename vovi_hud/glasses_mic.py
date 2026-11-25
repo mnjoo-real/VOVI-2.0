@@ -1,13 +1,10 @@
-"""Microphones of the deaf user's glasses (INMP441 on the ESP32-S3) -> laptop, over Wi-Fi.
+"""Microphones of the deaf user's glasses (4 x INMP441 on the ESP32-S3) -> laptop, over Wi-Fi.
 
-11/28 build (2026-11-25): TWO mics, one at each hinge (channel 1 = LEFT, channel 2 = RIGHT), 144 mm apart on
-one clock -> left / right only: with two mics a sound from behind looks like its mirror in front, so the
-2-mic direction is reported in -90..+90 (front half).
-
-Earlier 4-mic layout (hardware/glasses/drawings/mic_motor_layout.png), all four sampled on ONE clock:
-    mic 1 left temple front    mic 2 left temple back (ear bend)
-    mic 3 right temple front   mic 4 right temple back
-    front <-> back 104 mm on each temple, left <-> right 155 mm
+11/28 build (final, 2026-11-25), on the 3M 1611 safety glasses, all four sampled on ONE clock:
+    mic 1 left hinge (front)     mic 2 left ear bend (back)
+    mic 3 right hinge (front)    mic 4 right ear bend (back)
+    front <-> back ~90 mm on each side, left <-> right 150 mm (hinges) / 166 mm (ear bends: the temples flare)
+Only the two hinge mics (firmware MICS 2): left / right only, reported in -90..+90.
 
 Protocol, TCP (glasses = server, port 3336), glasses -> laptop only:
     once:  b"VM" | uint8 channels | uint8 bits (16) | uint32 BE sample rate
@@ -36,9 +33,10 @@ import numpy as np
 PORT = 3336
 C_SOUND = 343.0                                   # m/s
 # mic positions, metres, head frame: x forward (pupil plane 0), y to the LEFT
-MIC_POS = np.array([[0.013, 0.0775], [-0.091, 0.0775], [0.013, -0.0775], [-0.091, -0.0775]])
-# 2 mics at the hinges of the 3M 1611 (hinge-to-hinge 143.9 mm outside, mic on the outer face): left, right
-MIC_POS_2 = np.array([[-0.008, 0.075], [-0.008, -0.075]])
+# from the measured 3M 1611 (cad/glasses_3m.scad): hinges 143.9 mm apart outside, ear bend 91 mm behind the hinge,
+# side pieces flare out ~6 deg; mics on the outer faces
+MIC_POS = np.array([[-0.005, 0.075], [-0.095, 0.083], [-0.005, -0.075], [-0.095, -0.083]])
+MIC_POS_2 = MIC_POS[[0, 2]]                       # hinge mics only: left, right
 PAIRS = [(i, j) for i in range(4) for j in range(i + 1, 4)]
 
 
@@ -153,7 +151,7 @@ def fractional_delay(x: np.ndarray, delay_samples: float) -> np.ndarray:
     return np.fft.irfft(np.fft.rfft(x) * np.exp(-2j * np.pi * f * delay_samples), n)
 
 
-def emulate(port: int, angle: float, fs: int = 32000, ch: int = 2, block: int = 256):
+def emulate(port: int, angle: float, fs: int = 32000, ch: int = 4, block: int = 256):
     """Pretends to be the glasses: band-limited noise from `angle`, delayed per mic, + a little
     independent noise per mic. Real-time pace."""
     srv = socket.socket()
@@ -198,7 +196,7 @@ def main():
     ap.add_argument("--emulate", action="store_true", help="be the fake glasses instead")
     ap.add_argument("--angle", type=float, default=45.0, help="emulator: source direction (deg, + = right)")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0 = until Ctrl-C)")
-    ap.add_argument("--mics", type=int, default=2, choices=[2, 4], help="emulator: number of mics (11/28 build: 2)")
+    ap.add_argument("--mics", type=int, default=4, choices=[2, 4], help="emulator: number of mics (11/28 build: 4)")
     ap.add_argument("--out", default=None, help="also record everything to this WAV file")
     ap.add_argument("--window", type=float, default=0.5, help="seconds per direction estimate")
     a = ap.parse_args()

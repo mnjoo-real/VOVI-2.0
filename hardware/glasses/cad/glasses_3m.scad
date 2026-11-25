@@ -510,10 +510,12 @@ else {
 }
 mod_top = top_z;                                          // top of the module housing
 
-// 11/28 build (2026-11-25): deaf = LCD + ONE motor per temple + ONE mic at each hinge (left / right);
+// 11/28 build (final 2026-11-25): deaf = LCD + ONE motor per temple + 4 mics: one at each hinge (front) and one at each
+// ear bend (back) -> front / back and left / right;
 // hearing = transparent OLED + an ESP32-CAM on EACH side (the laptop uses the better view), one battery for all.
 if (VARIANT == "deaf") {
-    for (s = [-1, 1]) mic([g_edge[0] + 3, s * (ysh(g_edge[0]) + 3), 14], s);          // hinge mics: outer face, above the bar
+    for (s = [-1, 1]) mic([g_edge[0] + 3, s * (ysh(g_edge[0]) + 3), 14], s);          // front: hinge mics, outer face, above the bar
+    for (s = [-1, 1]) mic([g_earx + 4, s * ysh(g_earx + 4), g_temple[2]], s);          // back: ear-bend mics, temple outer face
     for (s = [-1, 1]) motor_cup([-75, s * (ysh(-75) - g_side[3]), g_temple[2]], s);   // motors on the temples, in front of the ears
 }
 cam_x = 12 - cam_pod_len();                               // pod front (lens) 12 mm ahead of the pupils, beside the lens corner
