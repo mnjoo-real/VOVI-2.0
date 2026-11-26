@@ -1,116 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="900" viewBox="0 0 960 900" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 농인용 안경 배선도 — ESP32-S3 Super Mini · 1.69" LCD · 진동 모터 4 · INMP441 마이크 4</title>
-<rect width="960" height="900" fill="#ffffff"/>
-<text x="30" y="36" font-size="18" font-weight="500" fill="#2C2C2A">VoVi 농인용 안경 배선도 (ESP32-S3 Super Mini)</text>
-<text x="30" y="58" font-size="12" fill="#73726c">Super Mini · 1.69" LCD · 진동 모터 4 · INMP441 마이크 4 · 배터리 602535 · 스위치 SS-12F15 — 펌웨어 BOARD 1, ROLE 0</text>
-<g font-size="12">
-<rect x="700" y="22" width="12" height="4" fill="#185FA5"/><text x="718" y="28" fill="#3d3d3a">LCD</text>
-<rect x="760" y="22" width="12" height="4" fill="#0F6E56"/><text x="778" y="28" fill="#3d3d3a">마이크</text>
-<rect x="832" y="22" width="12" height="4" fill="#993C1D"/><text x="850" y="28" fill="#3d3d3a">모터</text>
-<rect x="700" y="42" width="12" height="4" fill="#A32D2D"/><text x="718" y="48" fill="#3d3d3a">전원 +</text>
-<rect x="772" y="42" width="12" height="4" fill="#2C2C2A"/><text x="790" y="48" fill="#3d3d3a">GND</text>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="760" viewBox="0 0 960 760" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
+<title>VoVi 농인용 안경 배선도 — ESP32-S3 Super Mini · 1.69" LCD · 진동 모터 4 · INMP441 마이크 4 · 배터리</title>
+<defs>
+<g id="gnd" stroke="#2C2C2A" stroke-width="2" fill="none"><path d="M0 0 V10 M-9 10 H9 M-6 15 H6 M-3 20 H3"/></g>
+</defs>
+<rect width="960" height="760" fill="#ffffff"/>
+
+<use xlink:href="#gnd" x="760" y="14"/><text x="778" y="30" font-size="13" fill="#2C2C2A">= GND 모두 연결</text>
+
+<!-- LCD (pin order as on the module) -->
+<rect x="30" y="60" width="140" height="285" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"/>
+<text x="100" y="85" text-anchor="middle" font-size="14" font-weight="500" fill="#0C447C">1.69" LCD</text>
+<g font-size="13" font-weight="500" fill="#0C447C" text-anchor="end">
+<text x="160" y="119">GND</text><text x="160" y="149">VCC</text><text x="160" y="179">SCL</text><text x="160" y="209">SDA</text><text x="160" y="239">RES</text><text x="160" y="269">DC</text><text x="160" y="299">CS</text><text x="160" y="329">BLK</text>
+</g>
+<path d="M170 115 L185 115 L185 118" stroke="#2C2C2A" stroke-width="2.2" fill="none"/><use xlink:href="#gnd" x="185" y="118"/>
+
+<!-- Super Mini -->
+<rect x="503" y="56" width="44" height="16" rx="3" fill="#B4B2A9"/><text x="525" y="68" text-anchor="middle" font-size="10" fill="#2C2C2A">USB-C</text>
+<rect x="380" y="70" width="290" height="345" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.8"/>
+<g font-size="12" fill="#A8A69C"><text x="390" y="105">43</text><text x="660" y="105" text-anchor="end">5V</text></g>
+<g font-size="13" font-weight="500" fill="#27500A">
+<text x="390" y="135">GPIO 44 · 모터 왼쪽 뒤</text>
+<text x="390" y="165">GPIO 1</text><text x="390" y="195">GPIO 2</text>
+<text x="390" y="225">GPIO 3 · 모터 오른쪽 뒤</text>
+<text x="390" y="255">GPIO 4</text><text x="390" y="285">GPIO 5</text><text x="390" y="315">GPIO 6</text><text x="390" y="345">GPIO 7</text>
+<text x="660" y="135" text-anchor="end">GND</text><text x="660" y="165" text-anchor="end">3V3</text>
+<text x="660" y="195" text-anchor="end">마이크 SD 왼쪽 · 13</text>
+<text x="660" y="225" text-anchor="end">마이크 SD 오른쪽 · 12</text>
+<text x="660" y="255" text-anchor="end">마이크 WS · 11</text>
+<text x="660" y="285" text-anchor="end">마이크 SCK · 10</text>
+<text x="660" y="315" text-anchor="end">모터 왼쪽 앞 · 9</text>
+<text x="660" y="345" text-anchor="end">모터 오른쪽 앞 · 8</text>
+</g>
+<line x1="380" y1="358" x2="670" y2="358" stroke="#3B6D11" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="525" y="371" text-anchor="middle" font-size="11" fill="#3B6D11">뒷면</text>
+<g font-size="13" font-weight="500" fill="#27500A"><text x="390" y="384">BATTERY +</text><text x="390" y="406">BATTERY −</text></g>
+<path d="M670 130 L690 130 L690 133" stroke="#2C2C2A" stroke-width="2.2" fill="none"/><use xlink:href="#gnd" x="690" y="133"/>
+
+<!-- LCD wires -->
+<g stroke-width="2.2" fill="none">
+<path d="M170 145 L200 145 L200 44 L710 44 L710 160 L670 160" stroke="#A32D2D"/>
+<path d="M170 175 L240 175 L240 250 L380 250" stroke="#BA7517"/>
+<path d="M170 205 L255 205 L255 280 L380 280" stroke="#185FA5"/>
+<path d="M170 235 L270 235 L270 340 L380 340" stroke="#D4537E"/>
+<path d="M170 265 L285 265 L285 310 L380 310" stroke="#3B6D11"/>
+<path d="M170 295 L225 295 L225 160 L380 160" stroke="#7F77DD"/>
+<path d="M170 325 L300 325 L300 190 L380 190" stroke="#0F6E56"/>
 </g>
 
-<rect x="390" y="90" width="180" height="310" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.8"/>
-<text x="480" y="112" text-anchor="middle" font-size="14" font-weight="500" fill="#27500A">ESP32-S3 Super Mini</text>
-<rect x="465" y="80" width="30" height="14" rx="3" fill="#B4B2A9"/><text x="480" y="76" text-anchor="middle" font-size="11" fill="#73726c">USB-C</text>
-<g font-size="12" fill="#27500A">
-<text x="400" y="144">GPIO1</text><text x="400" y="174">GPIO2</text><text x="400" y="204">GPIO4</text><text x="400" y="234">GPIO5</text><text x="400" y="264">GPIO6</text><text x="400" y="294">GPIO7</text><text x="400" y="324">GPIO3</text><text x="400" y="354">GPIO44 (RX)</text>
-<text x="560" y="144" text-anchor="end">GND</text><text x="560" y="174" text-anchor="end">3V3</text><text x="560" y="204" text-anchor="end">GPIO13</text><text x="560" y="234" text-anchor="end">GPIO12</text><text x="560" y="264" text-anchor="end">GPIO11</text><text x="560" y="294" text-anchor="end">GPIO10</text><text x="560" y="324" text-anchor="end">GPIO9</text><text x="560" y="354" text-anchor="end">GPIO8</text><text x="560" y="384" text-anchor="end">B+ / B−</text>
+<!-- battery + switch -->
+<rect x="30" y="470" width="100" height="50" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="80" y="500" text-anchor="middle" font-size="13" font-weight="500" fill="#633806">배터리</text>
+<text x="136" y="489" font-size="13" font-weight="500" fill="#A32D2D">+</text>
+<text x="88" y="537" font-size="13" font-weight="500" fill="#2C2C2A">−</text>
+<path d="M80 520 L80 530" stroke="#2C2C2A" stroke-width="2.2"/><use xlink:href="#gnd" x="80" y="530"/>
+<rect x="170" y="470" width="80" height="50" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="210" y="500" text-anchor="middle" font-size="13" font-weight="500" fill="#444441">스위치</text>
+<g stroke="#A32D2D" stroke-width="2.2" fill="none">
+<path d="M130 495 L170 495"/><path d="M250 495 L290 495"/>
+<path d="M290 380 L290 495"/><path d="M290 380 L380 380"/>
+<path d="M290 460 L450 460 L450 512"/>
 </g>
-<g stroke-width="2">
-<line x1="340" y1="140" x2="390" y2="140" stroke="#185FA5"/><line x1="340" y1="170" x2="390" y2="170" stroke="#185FA5"/><line x1="340" y1="200" x2="390" y2="200" stroke="#185FA5"/><line x1="340" y1="230" x2="390" y2="230" stroke="#185FA5"/><line x1="340" y1="260" x2="390" y2="260" stroke="#185FA5"/><line x1="340" y1="290" x2="390" y2="290" stroke="#185FA5"/><line x1="340" y1="320" x2="390" y2="320" stroke="#993C1D"/><line x1="340" y1="350" x2="390" y2="350" stroke="#993C1D"/>
-<line x1="570" y1="140" x2="620" y2="140" stroke="#2C2C2A"/><line x1="570" y1="170" x2="620" y2="170" stroke="#A32D2D"/><line x1="570" y1="200" x2="620" y2="200" stroke="#0F6E56"/><line x1="570" y1="230" x2="620" y2="230" stroke="#0F6E56"/><line x1="570" y1="260" x2="620" y2="260" stroke="#0F6E56"/><line x1="570" y1="290" x2="620" y2="290" stroke="#0F6E56"/><line x1="570" y1="320" x2="620" y2="320" stroke="#993C1D"/><line x1="570" y1="350" x2="620" y2="350" stroke="#993C1D"/><line x1="570" y1="380" x2="620" y2="380" stroke="#A32D2D"/>
-</g>
-<g font-size="12" fill="#3d3d3a">
-<text x="334" y="144" text-anchor="end">LCD CS</text><text x="334" y="174" text-anchor="end">LCD BLK (밝기)</text><text x="334" y="204" text-anchor="end">LCD SCL (SCK)</text><text x="334" y="234" text-anchor="end">LCD SDA (MOSI)</text><text x="334" y="264" text-anchor="end">LCD DC</text><text x="334" y="294" text-anchor="end">LCD RES</text><text x="334" y="324" text-anchor="end">오른쪽 뒤 모터 (베이스)</text><text x="334" y="354" text-anchor="end">왼쪽 뒤 모터 (베이스)</text>
-<text x="626" y="144">GND (LCD · 마이크 · 모터 이미터 · 배터리 −)</text>
-<text x="626" y="174">3V3 → LCD VCC · 마이크 VDD ×4</text>
-<text x="626" y="204">마이크 SD — 왼쪽 쌍 (힌지 + 귀)</text>
-<text x="626" y="234">마이크 SD — 오른쪽 쌍 (힌지 + 귀)</text>
-<text x="626" y="264">마이크 WS (4개 공통)</text>
-<text x="626" y="294">마이크 SCK (4개 공통)</text>
-<text x="626" y="324">왼쪽 앞 모터 (트랜지스터 베이스)</text>
-<text x="626" y="354">오른쪽 앞 모터 (트랜지스터 베이스)</text>
-<text x="626" y="384">배터리 (스위치 뒤) — 아래 ① · 충전 회로는 받으면 확인</text>
-</g>
-<text x="390" y="422" font-size="11" fill="#5F5E5A">LCD는 한쪽 긴 변 (1~7), 앞 모터·마이크는 반대쪽 (8~13), 뒤 모터는 GPIO3·44 · 5V 핀 사용 안 함 · 43(TX)은 비워 둠</text>
+<circle cx="290" cy="460" r="4" fill="#A32D2D"/>
+<path d="M380 402 L355 402 L355 405" stroke="#2C2C2A" stroke-width="2.2" fill="none"/><use xlink:href="#gnd" x="355" y="405"/>
 
-<rect x="20" y="440" width="290" height="230" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="34" y="464" font-size="14" font-weight="500" fill="#2C2C2A">① 전원</text>
-<rect x="40" y="490" width="76" height="44" rx="4" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="78" y="508" text-anchor="middle" font-size="12" fill="#2C2C2A">배터리</text>
-<text x="78" y="524" text-anchor="middle" font-size="11" fill="#5F5E5A">602535 3.7 V</text>
-<line x1="116" y1="500" x2="150" y2="500" stroke="#A32D2D" stroke-width="2"/>
-<circle cx="152" cy="500" r="3" fill="#A32D2D"/><line x1="154" y1="499" x2="178" y2="488" stroke="#A32D2D" stroke-width="2"/><circle cx="182" cy="500" r="3" fill="#A32D2D"/>
-<text x="166" y="482" text-anchor="middle" font-size="11" fill="#5F5E5A">스위치</text>
-<line x1="185" y1="500" x2="290" y2="500" stroke="#A32D2D" stroke-width="2"/>
-<circle cx="230" cy="500" r="3" fill="#A32D2D"/>
-<text x="292" y="494" text-anchor="end" font-size="11" fill="#A32D2D">Super Mini B+</text>
-<line x1="230" y1="500" x2="230" y2="570" stroke="#A32D2D" stroke-width="2"/>
-<text x="238" y="550" font-size="11" fill="#A32D2D">모터 V+</text>
-<text x="238" y="564" font-size="11" fill="#A32D2D">(4개, ② 위쪽)</text>
-<line x1="116" y1="524" x2="140" y2="524" stroke="#2C2C2A" stroke-width="2"/><line x1="140" y1="524" x2="140" y2="610" stroke="#2C2C2A" stroke-width="2"/><line x1="140" y1="610" x2="290" y2="610" stroke="#2C2C2A" stroke-width="2"/>
-<text x="292" y="604" text-anchor="end" font-size="11" fill="#2C2C2A">Super Mini B− (= GND)</text>
-<text x="34" y="638" font-size="11" fill="#5F5E5A">배터리 노란 선(NTC)은 절연. 충전: USB-C</text>
-<text x="34" y="654" font-size="11" fill="#5F5E5A">충전 안 되는 보드면 TP4056 → 5V 핀 (청인용 그림 참고)</text>
-
-<rect x="330" y="440" width="300" height="230" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="344" y="464" font-size="14" font-weight="500" fill="#2C2C2A">② 진동 모터 회로 ×4</text>
-<text x="344" y="482" font-size="11" fill="#5F5E5A">오른쪽 앞 8 · 뒤 3 · 왼쪽 앞 9 · 뒤 44 (같은 회로 4벌)</text>
-<text x="470" y="502" text-anchor="middle" font-size="11" fill="#A32D2D">모터 V+ (스위치 뒤 배터리 +)</text>
-<line x1="470" y1="508" x2="470" y2="528" stroke="#A32D2D" stroke-width="2"/>
-<circle cx="470" cy="546" r="18" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/><text x="470" y="551" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">M</text>
-<text x="444" y="550" text-anchor="end" font-size="11" fill="#712B13">코인 모터</text>
-<line x1="470" y1="564" x2="470" y2="590" stroke="#993C1D" stroke-width="2"/>
-<line x1="470" y1="522" x2="530" y2="522" stroke="#993C1D" stroke-width="1.2"/><line x1="530" y1="522" x2="530" y2="536" stroke="#993C1D" stroke-width="1.2"/>
-<line x1="520" y1="538" x2="540" y2="538" stroke="#993C1D" stroke-width="1.6"/><polygon points="520,556 540,556 530,539" fill="#993C1D"/>
-<line x1="530" y1="556" x2="530" y2="590" stroke="#993C1D" stroke-width="1.2"/><line x1="530" y1="590" x2="470" y2="590" stroke="#993C1D" stroke-width="1.2"/>
-<text x="548" y="544" font-size="11" fill="#712B13">1N4148</text>
-<text x="548" y="558" font-size="11" fill="#5F5E5A">띠(캐소드)가 + 쪽</text>
-<circle cx="470" cy="616" r="16" fill="none" stroke="#5F5E5A" stroke-width="1"/>
-<line x1="470" y1="590" x2="470" y2="606" stroke="#993C1D" stroke-width="2"/>
-<line x1="462" y1="608" x2="462" y2="624" stroke="#5F5E5A" stroke-width="2"/>
-<line x1="462" y1="612" x2="470" y2="604" stroke="#5F5E5A" stroke-width="1.2"/><line x1="462" y1="620" x2="472" y2="628" stroke="#5F5E5A" stroke-width="1.2"/>
-<line x1="472" y1="628" x2="472" y2="646" stroke="#2C2C2A" stroke-width="2"/>
-<line x1="462" y1="648" x2="482" y2="648" stroke="#2C2C2A" stroke-width="1.6"/><line x1="466" y1="652" x2="478" y2="652" stroke="#2C2C2A" stroke-width="1.4"/>
-<text x="490" y="652" font-size="11" fill="#2C2C2A">GND</text>
-<text x="492" y="612" font-size="11" fill="#5F5E5A">NPN 2N2222A / S8050</text>
-<text x="492" y="626" font-size="11" fill="#5F5E5A">위 = 컬렉터, 아래 = 이미터</text>
-<line x1="350" y1="616" x2="372" y2="616" stroke="#993C1D" stroke-width="2"/>
-<polyline points="372,616 376,610 382,622 388,610 394,622 400,610 406,622 410,616" fill="none" stroke="#5F5E5A" stroke-width="1.2"/>
-<line x1="410" y1="616" x2="462" y2="616" stroke="#993C1D" stroke-width="2"/>
-<text x="391" y="604" text-anchor="middle" font-size="11" fill="#5F5E5A">1 kΩ</text>
-<text x="350" y="636" font-size="11" fill="#993C1D">GPIO8·3·9·44</text>
-<text x="350" y="650" font-size="11" fill="#993C1D">(베이스)</text>
-
-<rect x="650" y="440" width="290" height="230" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="664" y="464" font-size="14" font-weight="500" fill="#2C2C2A">③ 1.69" LCD (ST7789)</text>
-<g font-size="12">
-<text x="680" y="494" fill="#2C2C2A">GND</text><text x="760" y="494" fill="#5F5E5A">→ GND</text>
-<text x="680" y="516" fill="#2C2C2A">VCC</text><text x="760" y="516" fill="#A32D2D">→ 3V3</text>
-<text x="680" y="538" fill="#2C2C2A">SCL</text><text x="760" y="538" fill="#185FA5">→ GPIO4</text>
-<text x="680" y="560" fill="#2C2C2A">SDA</text><text x="760" y="560" fill="#185FA5">→ GPIO5</text>
-<text x="680" y="582" fill="#2C2C2A">RES</text><text x="760" y="582" fill="#185FA5">→ GPIO7</text>
-<text x="680" y="604" fill="#2C2C2A">DC</text><text x="760" y="604" fill="#185FA5">→ GPIO6</text>
-<text x="680" y="626" fill="#2C2C2A">CS</text><text x="760" y="626" fill="#185FA5">→ GPIO1</text>
-<text x="680" y="648" fill="#2C2C2A">BLK</text><text x="760" y="648" fill="#185FA5">→ GPIO2</text>
+<!-- motor driver (same circuit x4) -->
+<text x="450" y="447" text-anchor="middle" font-size="14" font-weight="500" fill="#712B13">진동 모터 ×4 (같은 회로)</text>
+<g stroke="#2C2C2A" stroke-width="2" fill="none">
+<circle cx="450" cy="530" r="18" fill="#FAECE7" stroke="#993C1D"/>
+<path d="M450 548 L450 600"/>
+<path d="M450 480 L510 480 L510 497 M500 497 H520 M510 517 L510 580 L450 580"/>
+<polygon points="510,499 500,517 520,517" fill="#2C2C2A"/>
+<rect x="420" y="600" width="60" height="50" rx="4" fill="#F1EFE8" stroke="#5F5E5A"/>
+<path d="M420 625 L400 625"/><rect x="355" y="618" width="45" height="14" rx="2" fill="#ffffff"/><path d="M355 625 L330 625"/>
+<path d="M450 650 L450 662"/>
 </g>
-<text x="664" y="664" font-size="11" fill="#5F5E5A">청인용은 투명 OLED (같은 핀, BLK 없음)</text>
-
-<rect x="20" y="690" width="920" height="190" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="34" y="714" font-size="14" font-weight="500" fill="#2C2C2A">④ INMP441 마이크 ×4 — 힌지 2 (앞) + 귀 꺾이는 곳 2 (뒤), 모두 같은 클럭</text>
-<g font-size="12">
-<rect x="40" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="140" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 1 (왼쪽 힌지, 앞)</text><text x="140" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO13 · L/R → GND</text><text x="140" y="790" text-anchor="middle" fill="#0F6E56">(왼쪽 채널)</text>
-<rect x="260" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="360" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 2 (왼쪽 귀, 뒤)</text><text x="360" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO13 · L/R → 3V3</text><text x="360" y="790" text-anchor="middle" fill="#0F6E56">(오른쪽 채널)</text>
-<rect x="500" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="600" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 3 (오른쪽 힌지, 앞)</text><text x="600" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO12 · L/R → GND</text><text x="600" y="790" text-anchor="middle" fill="#0F6E56">(왼쪽 채널)</text>
-<rect x="720" y="736" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="820" y="756" text-anchor="middle" font-weight="500" fill="#085041">마이크 4 (오른쪽 귀, 뒤)</text><text x="820" y="774" text-anchor="middle" fill="#0F6E56">SD → GPIO12 · L/R → 3V3</text><text x="820" y="790" text-anchor="middle" fill="#0F6E56">(오른쪽 채널)</text>
+<circle cx="450" cy="480" r="3.5" fill="#2C2C2A"/><circle cx="450" cy="580" r="3.5" fill="#2C2C2A"/>
+<use xlink:href="#gnd" x="450" y="662"/>
+<text x="450" y="535" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">M</text>
+<text x="528" y="512" font-size="12" fill="#2C2C2A">1N4148</text>
+<text x="450" y="630" text-anchor="middle" font-size="12" font-weight="500" fill="#444441">NPN</text>
+<g font-size="11" fill="#5F5E5A"><text x="457" y="596">C</text><text x="408" y="619">B</text><text x="457" y="661">E</text></g>
+<text x="377" y="612" text-anchor="middle" font-size="11" fill="#2C2C2A">1 kΩ</text>
+<text x="325" y="629" text-anchor="end" font-size="13" font-weight="500" fill="#27500A">GPIO</text>
+<g font-size="13" font-weight="500" fill="#712B13" text-anchor="middle">
+<text x="450" y="715">오른쪽 앞 GPIO 8 · 오른쪽 뒤 GPIO 3</text>
+<text x="450" y="737">왼쪽 앞 GPIO 9 · 왼쪽 뒤 GPIO 44</text>
 </g>
-<g stroke="#0F6E56" stroke-width="1.6"><line x1="140" y1="802" x2="140" y2="818"/><line x1="360" y1="802" x2="360" y2="818"/><line x1="600" y1="802" x2="600" y2="818"/><line x1="820" y1="802" x2="820" y2="818"/><line x1="140" y1="818" x2="820" y2="818"/></g>
-<text x="480" y="838" text-anchor="middle" font-size="12" fill="#0F6E56">4개 공통: VDD → 3V3 · GND → GND · SCK → GPIO10 · WS → GPIO11 (왼쪽 쌍까지 선이 이마 위로)</text>
-<text x="34" y="862" font-size="11" fill="#5F5E5A">GPIO12·13 = I2S 2개 (클럭 GPIO10·11 공유) · 앞뒤 약 90 mm, 좌우 150~166 mm → 앞/뒤 + 왼쪽/오른쪽 · 펌웨어 MICS 4 (기본) · 노트북: python -m vovi_hud.glasses_mic vovi-glasses.local</text>
+
+<!-- microphones -->
+<rect x="660" y="440" width="270" height="118" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="795" y="462" text-anchor="middle" font-size="14" font-weight="500" fill="#085041">INMP441 마이크 ×4 공통</text>
+<g font-size="13" font-weight="500" fill="#085041">
+<text x="672" y="486">VDD → 3V3</text><text x="672" y="506">GND → GND</text><text x="672" y="526">SCK → GPIO 10</text><text x="672" y="546">WS → GPIO 11</text>
+</g>
+<g font-size="13" fill="#085041">
+<rect x="660" y="572" width="130" height="72" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="725" y="592" text-anchor="middle" font-weight="500">왼쪽 앞 (힌지)</text><text x="672" y="614">SD → GPIO 13</text><text x="672" y="634">L/R → GND</text>
+<rect x="800" y="572" width="130" height="72" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="865" y="592" text-anchor="middle" font-weight="500">왼쪽 뒤 (귀)</text><text x="812" y="614">SD → GPIO 13</text><text x="812" y="634">L/R → 3V3</text>
+<rect x="660" y="656" width="130" height="72" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="725" y="676" text-anchor="middle" font-weight="500">오른쪽 앞 (힌지)</text><text x="672" y="698">SD → GPIO 12</text><text x="672" y="718">L/R → GND</text>
+<rect x="800" y="656" width="130" height="72" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="865" y="676" text-anchor="middle" font-weight="500">오른쪽 뒤 (귀)</text><text x="812" y="698">SD → GPIO 12</text><text x="812" y="718">L/R → 3V3</text>
+</g>
 </svg>

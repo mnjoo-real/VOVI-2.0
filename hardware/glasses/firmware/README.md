@@ -73,7 +73,7 @@
 
 - 이름: 화면 `vovi-hearing.local` (포트 3333), 카메라 `vovi-hearing-cam.local` (포트 3334, 프로토콜은 Sense 카메라와 같음 → 노트북 코드 그대로).
 - 노트북: `python -m vovi_hud.app ... --hearing-glasses vovi-hearing.local --hearing-cam vovi-hearing-cam.local:3334`
-- ESP32-CAM 전원은 **3.3 V → 3.3V 핀** (5V 핀에 배터리 직접 연결 금지). **2026-11-26: LDO가 없어 남는 XIAO ESP32S3를 카메라마다 1개 전원으로 씀** — 배터리(스위치 뒤) → XIAO 뒷면 BAT+/BAT−, XIAO 3V3 → ESP32-CAM 3.3V, GND끼리. XIAO에는 `vovi_xiao_regulator` (바로 deep sleep, 3V3 출력은 그대로; 다시 올릴 땐 BOOT 누른 채 USB 연결). 흰색 LED(GPIO4)는 꺼 둠.
+- ESP32-CAM 전원은 **3.3 V → 3.3V 핀** (5V 핀에 배터리 직접 연결 금지). **2026-11-26: LDO가 없어 ESP32-S3 DevKitC-1을 카메라마다 1개 전원으로 씀** — 배터리(스위치 뒤) → DevKitC-1 5V 핀, DevKitC-1 3V3 → ESP32-CAM 3.3V, GND끼리. DevKitC-1에는 `vovi_cam_power_sleep` (바로 deep sleep, 3V3 출력은 그대로; 다시 올릴 땐 BOOT 누른 채 RESET). 배터리가 연결된 채 DevKitC-1에 USB를 꽂지 말 것. Super Mini 3V3(200 mA)·ESP32 DevKit V1(AMS1117)은 카메라 전원으로 안 됨. 흰색 LED(GPIO4)는 꺼 둠.
 - Super Mini는 핀 헤더가 납땜되어 오므로, 포드에 넣으려면 헤더를 떼거나 바짝 잘라 선을 직접 납땜.
 
 ## 실행
