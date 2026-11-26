@@ -333,11 +333,11 @@
 | 카메라 | **ESP32-CAM ×2, 양옆** — 노트북이 **수어하는 사람이 더 잘 보이는 쪽**을 1초마다 골라 씀 (얼굴 크기·가운데 정도, 바꿀 때 1.3배 차이 필요) | – |
 | 진동 모터 | – | **4개: 다리마다 앞 + 뒤** (48 mm 간격, 머리 쪽 면, 부드러운 폼 위) → 소리 방향이 머리 둘레 4개 사이를 미끄러짐 (앞뒤도 진동 위치로 구분, 두 번 진동 불필요) |
 | 마이크 | – | **4개: 양쪽 힌지 (앞) + 양쪽 귀 꺾이는 곳 (뒤)** → 앞/뒤 + 왼쪽/오른쪽 (앞뒤 약 90 mm, 좌우 150~166 mm) |
-| 보드 · 전원 | Super Mini + **배터리 1개로 보드 + 카메라 2개**, LDO는 카메라마다 1개 | Super Mini + 배터리 |
+| 보드 · 전원 | Super Mini + **배터리 1개로 보드 + 카메라 2개**, 카메라마다 3.3 V 전원 1개 = **남는 XIAO ESP32S3** (LDO 없음, 11/26: BAT+/BAT− 입력 → 3V3 출력, `vovi_xiao_regulator`로 잠재움) | Super Mini + 배터리 |
 - 펌웨어: 농인용 `MOTORS 4` (오른쪽 앞 GPIO8 · 뒤 GPIO3, 왼쪽 앞 GPIO9 · 뒤 GPIO44). **두 안경 모두 Super Mini (11/25 도착 2개)** — XIAO는 쓰지 않음, `MICS 4` (기본: 왼쪽 쌍 GPIO13, 오른쪽 쌍 GPIO12, 힌지 L/R→GND, 귀 L/R→3V3; 힌지 2개만 달면 `MICS 2`). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
 - 노트북: `--hearing-cam vovi-cam-left.local,vovi-cam-right.local` (쉼표로 여러 개 = 더 잘 보이는 쪽, `glasses_cam.BestOfCameras`, 테스트 `tests/test_best_camera.py`).
   마이크 방향 `vovi_hud/glasses_mic.py`: 실측 보안경 위치 (4개 = 360°, 2개 = −90~+90°), `tests/test_glasses_mic.py`.
-- 배선 `drawings/wiring_deaf.png` (마이크 4), `drawings/wiring_hearing.png` (카메라 2, LDO 2). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
+- 배선 `drawings/wiring_deaf.png` (마이크 4), `drawings/wiring_hearing.png` (카메라 2, 전원용 XIAO 2). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
 - 청인용 전류: 카메라 2 × 약 0.2 A + 보드 약 0.1 A ≈ 0.5 A → 602535 (500 mAh)면 **약 1시간**. 선발전 하루를 버티려면 1000 mAh 이상 또는 예비 배터리.
 - 카메라 포드 위치: 양쪽 옆 가리개 바깥, 렌즈가 눈보다 12 mm 앞(렌즈 모서리 옆), 바닥이 받침 다리보다 위. **포드 크기는 핀헤더 측정 후 다시 설계** (지금은 자리만).
 
@@ -379,7 +379,7 @@
 | 화면 | 1.69" LCD 12 cm: **일체형 받침 12 cm (판 M2)** 또는 레일 (판 K, 120 mm 눈금) | **투명 OLED**: 일체형 받침 3~12 cm (판 N1·N2) 중 초점 맞는 것 |
 | 보드 | Super Mini, 펌웨어 `BOARD 1`, **`ROLE 0`** | Super Mini, **`ROLE 1`** |
 | 배선 | `drawings/wiring_deaf.png` (LCD 1·2·4·5·6·7, 모터 8·9, 마이크 10·11·12·13) | `drawings/wiring_hearing.png` (투명 OLED, LCD와 같은 핀) |
-| 그 밖 | 진동 모터 2 · 마이크 4 (시간 되면; 없으면 펌웨어 `MICS 0`) | 카메라 **ESP32-CAM (OV2640) 확보** (11/24) → 업로드는 ESP32-CAM-MB 또는 3.3 V USB-시리얼, 전원은 3.3 V LDO. 준비가 안 되면 노트북 웹캠 (`--hearing-cam local`) |
+| 그 밖 | 진동 모터 2 · 마이크 4 (시간 되면; 없으면 펌웨어 `MICS 0`) | 카메라 **ESP32-CAM (OV2640) 확보** (11/24) → 업로드는 ESP32-CAM-MB 또는 3.3 V USB-시리얼, 전원은 3.3 V — LDO 대신 남는 XIAO ESP32S3의 3V3 (11/26). 준비가 안 되면 노트북 웹캠 (`--hearing-cam local`) |
 | 이름 | vovi-glasses.local | vovi-hearing.local |
 
 노트북 (두 안경 동시):

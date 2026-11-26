@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="720" viewBox="0 0 960 720" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 청인용 안경 배선도 — Super Mini · Waveshare 투명 OLED 드라이버 · ESP32-CAM 왼쪽/오른쪽 · 배터리</title>
+<title>VoVi 청인용 안경 배선도 — Super Mini · Waveshare 투명 OLED 드라이버 · ESP32-CAM 왼쪽/오른쪽 · XIAO ESP32S3 ×2 (3.3 V 전원용) · 배터리</title>
 <defs>
 <g id="gnd" stroke="#2C2C2A" stroke-width="2" fill="none"><path d="M0 0 V10 M-9 10 H9 M-6 15 H6 M-3 20 H3"/></g>
 </defs>
@@ -64,15 +64,15 @@
 <circle cx="290" cy="440" r="4" fill="#A32D2D"/><circle cx="290" cy="500" r="4" fill="#A32D2D"/>
 <path d="M400 400 L375 400 L375 410" stroke="#2C2C2A" stroke-width="2.2" fill="none"/><use xlink:href="#gnd" x="375" y="410"/>
 
-<!-- LDOs -->
+<!-- XIAO ESP32S3 as 3.3 V regulators (deep sleep, vovi_xiao_regulator) -->
 <rect x="330" y="470" width="140" height="60" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/>
-<text x="400" y="489" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">LDO 3.3 V (R)</text>
-<g font-size="12" font-weight="500" fill="#712B13"><text x="338" y="505">VIN</text><text x="462" y="505" text-anchor="end">VOUT</text><text x="400" y="524" text-anchor="middle">GND</text></g>
+<text x="400" y="489" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">XIAO ESP32S3 (R)</text>
+<g font-size="12" font-weight="500" fill="#712B13"><text x="338" y="505">BAT+</text><text x="462" y="505" text-anchor="end">3V3</text><text x="400" y="524" text-anchor="middle">GND · BAT−</text></g>
 <path d="M400 530 L400 540" stroke="#2C2C2A" stroke-width="2.2"/><use xlink:href="#gnd" x="400" y="540"/>
 
 <rect x="330" y="590" width="140" height="60" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/>
-<text x="400" y="609" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">LDO 3.3 V (L)</text>
-<g font-size="12" font-weight="500" fill="#712B13"><text x="338" y="625">VIN</text><text x="462" y="625" text-anchor="end">VOUT</text><text x="400" y="644" text-anchor="middle">GND</text></g>
+<text x="400" y="609" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">XIAO ESP32S3 (L)</text>
+<g font-size="12" font-weight="500" fill="#712B13"><text x="338" y="625">BAT+</text><text x="462" y="625" text-anchor="end">3V3</text><text x="400" y="644" text-anchor="middle">GND · BAT−</text></g>
 <path d="M400 650 L400 660" stroke="#2C2C2A" stroke-width="2.2"/><use xlink:href="#gnd" x="400" y="660"/>
 
 <!-- cameras -->
