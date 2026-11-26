@@ -1,0 +1,62 @@
+# everyday sentences a hearing person says to a deaf person (written for the gloss-coverage eval,
+# 2026-11-25, before looking at the dictionary). scenario<TAB>sentence
+greeting	안녕하세요, 만나서 반갑습니다.
+greeting	이름이 뭐예요?
+greeting	저는 학생이에요.
+greeting	오늘 날씨가 정말 좋네요.
+greeting	요즘 어떻게 지내세요?
+greeting	주말에 뭐 했어요?
+greeting	다음에 또 만나요.
+greeting	감사합니다, 좋은 하루 보내세요.
+greeting	어디에서 왔어요?
+greeting	가족이 몇 명이에요?
+school	숙제 다 했어?
+school	내일 시험이 있어요.
+school	선생님이 교실에서 기다리고 있어요.
+school	점심 먹으러 같이 갈래?
+school	수업이 몇 시에 끝나요?
+school	이 문제 좀 도와줄 수 있어?
+school	도서관에서 책을 빌렸어요.
+school	오늘 발표 준비했어요?
+school	방과 후에 친구들이랑 축구해요.
+school	과제 마감이 금요일이에요.
+hospital	어디가 아프세요?
+hospital	머리가 아프고 열이 있어요.
+hospital	이 약은 하루에 세 번 드세요.
+hospital	밥 먹고 나서 약을 먹어야 해요.
+hospital	언제부터 아팠어요?
+hospital	알레르기가 있어요?
+hospital	다음 주에 병원에 다시 오세요.
+hospital	여기에 이름을 써 주세요.
+hospital	잠깐 누워 보세요.
+hospital	물을 많이 마시고 푹 쉬세요.
+shopping	이거 얼마예요?
+shopping	카드로 계산할게요.
+shopping	봉투 필요하세요?
+shopping	다른 색깔도 있어요?
+shopping	커피 한 잔 주세요.
+shopping	따뜻한 거 드릴까요, 차가운 거 드릴까요?
+shopping	포장해 주세요.
+shopping	화장실이 어디예요?
+shopping	영수증 드릴까요?
+shopping	오늘은 문을 일찍 닫아요.
+transport	지하철역이 어디에 있어요?
+transport	이 버스 시청 가요?
+transport	다음 역에서 내리세요.
+transport	기차가 십 분 늦게 도착해요.
+transport	택시를 불러 드릴까요?
+transport	길을 잃어버렸어요.
+transport	왼쪽으로 돌아서 쭉 가세요.
+transport	공항까지 얼마나 걸려요?
+transport	표를 어디서 사요?
+transport	차가 많이 막혀요.
+emergency	조심하세요, 차가 와요!
+emergency	불이 났어요, 빨리 나가세요!
+emergency	도와주세요!
+emergency	경찰을 불러 주세요.
+emergency	괜찮아요? 다친 데 없어요?
+emergency	구급차가 오고 있어요.
+emergency	지진이 나면 책상 밑으로 들어가세요.
+emergency	비상구는 저쪽에 있어요.
+emergency	휴대폰 좀 빌려 주세요.
+emergency	엄마한테 전화해야 해요.

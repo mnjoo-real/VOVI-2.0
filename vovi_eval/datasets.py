@@ -8,6 +8,7 @@ Each prepared set lives in data/eval/<name>/ as
     python -m vovi_eval.datasets zeroth
     python -m vovi_eval.datasets fleurs
     python -m vovi_eval.datasets fleurs_en librispeech librispeech_other     # English
+    python -m vovi_eval.datasets pansori ami     # spontaneous: Korean TEDx talks, English meetings
 
 LANG maps each set to its language; English sets are scored by WER (textnorm.py).
 """
@@ -57,8 +58,20 @@ SOURCES = {
         "license": "CC BY 4.0 (LibriSpeech, OpenSLR SLR12)",
         "note": "read audiobooks, test-other (harder speakers / recordings)",
     },
+    "pansori": {
+        "url": "https://www.openslr.org/resources/58/pansori-tedxkr-corpus-1.0.tar.gz",
+        "license": "CC BY-NC-ND 4.0 (Pansori-TEDxKR, OpenSLR SLR58)",
+        "note": "spontaneous Korean: TEDx talks (2010-2014), 41 speakers, segmented at subtitle boundaries",
+    },
+    "ami": {
+        "url": "https://huggingface.co/datasets/edinburghcstr/ami/resolve/main/ihm/test-00000-of-00004.parquet",
+        "license": "CC BY 4.0 (AMI Meeting Corpus)",
+        "note": "spontaneous English meetings, individual headset mics, test split shard 0 of 4; "
+                "segments with >= 4 words and >= 2 s only (drops 'yeah' / 'mm-hmm' backchannels)",
+    },
 }
-LANG = {"zeroth": "ko", "fleurs": "ko", "fleurs_en": "en", "librispeech": "en", "librispeech_other": "en"}
+LANG = {"zeroth": "ko", "fleurs": "ko", "fleurs_en": "en", "librispeech": "en", "librispeech_other": "en",
+        "pansori": "ko", "ami": "en"}
 
 
 def _download(url: str, dest: Path) -> Path:
@@ -194,10 +207,66 @@ def prepare_librispeech(name: str = "librispeech") -> Path:
     return out
 
 
+def prepare_pansori() -> Path:
+    """Pansori-TEDxKR: <speaker>/<talk>/<id>.flac + one <speaker>-<talk>.trans.txt per talk."""
+    src = SOURCES["pansori"]
+    out = DATA / "pansori"
+    tgz = _download(src["url"], DATA / "_raw" / Path(src["url"]).name)
+    (out / "wavs").mkdir(parents=True, exist_ok=True)
+    trans, audio_of = {}, {}
+    with tarfile.open(tgz) as tar:
+        for m in tar:
+            if not m.isfile():
+                continue
+            if m.name.endswith(".trans.txt"):
+                for line in tar.extractfile(m).read().decode("utf-8").splitlines():
+                    uid, _, text = line.partition(" ")
+                    trans[uid] = text.strip()
+            elif m.name.endswith(".flac"):
+                audio, sr = sf.read(io.BytesIO(tar.extractfile(m).read()), dtype="float32")
+                uid = Path(m.name).stem
+                path = out / "wavs" / f"{uid}.wav"
+                sf.write(path, _to_16k_mono(audio, sr), SR, subtype="PCM_16")
+                audio_of[uid] = (path, len(audio) / sr)
+    rows = [{"id": uid, "path": str(p.relative_to(ROOT)), "text": trans[uid], "duration": round(d, 3),
+             "speaker": uid.split("-")[0]} for uid, (p, d) in sorted(audio_of.items()) if trans.get(uid)]
+    _write(out, rows, {"name": "pansori", "lang": "ko", **src, "raw_sha256": _sha256(tgz)})
+    return out
+
+
+def prepare_ami(min_words: int = 4, min_s: float = 2.0) -> Path:
+    import pyarrow.parquet as pq
+
+    src = SOURCES["ami"]
+    out = DATA / "ami"
+    raw = _download(src["url"], DATA / "_raw" / "ami_ihm_test-00000-of-00004.parquet")
+    (out / "wavs").mkdir(parents=True, exist_ok=True)
+    rows = []
+    pf = pq.ParquetFile(raw)
+    for g in range(pf.num_row_groups):
+        for rec in pf.read_row_group(g).to_pylist():
+            text = rec["text"].strip()
+            if len(text.split()) < min_words or rec["end_time"] - rec["begin_time"] < min_s:
+                continue
+            audio, sr = sf.read(io.BytesIO(rec["audio"]["bytes"]), dtype="float32")
+            audio = _to_16k_mono(audio, sr)
+            uid = rec["audio_id"]
+            path = out / "wavs" / f"{uid}.wav"
+            sf.write(path, audio, SR, subtype="PCM_16")
+            rows.append({"id": uid, "path": str(path.relative_to(ROOT)), "text": text,
+                         "duration": round(len(audio) / SR, 3), "speaker": rec["speaker_id"],
+                         "meeting": rec["meeting_id"]})
+    rows.sort(key=lambda r: r["id"])
+    _write(out, rows, {"name": "ami", "lang": "en", **src, "raw_sha256": _sha256(raw),
+                       "filter": {"min_words": min_words, "min_seconds": min_s}})
+    return out
+
+
 PREPARE = {"zeroth": prepare_zeroth, "fleurs": prepare_fleurs,
            "fleurs_en": lambda: prepare_fleurs("fleurs_en"),
            "librispeech": prepare_librispeech,
-           "librispeech_other": lambda: prepare_librispeech("librispeech_other")}
+           "librispeech_other": lambda: prepare_librispeech("librispeech_other"),
+           "pansori": prepare_pansori, "ami": prepare_ami}
 
 
 def load(name: str, limit: int | None = None, seed: int = 0) -> list[dict]:

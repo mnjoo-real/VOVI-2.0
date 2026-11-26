@@ -1,0 +1,13 @@
+set,scenario,content_tokens,token_cov
+conv_ko,greeting,28,0.8929
+conv_ko,school,33,0.8788
+conv_ko,hospital,35,0.8571
+conv_ko,shopping,27,0.8889
+conv_ko,transport,31,0.9032
+conv_ko,emergency,30,0.8667
+conv_en,greeting,40,0.95
+conv_en,school,49,0.9184
+conv_en,hospital,49,0.9184
+conv_en,shopping,41,0.878
+conv_en,transport,46,0.8913
+conv_en,emergency,42,0.8095

@@ -16,6 +16,7 @@
 
 PART = "assembly";
 OPEN = 70;
+TOLED = false;               // view only: transparent OLED in the lid (no back plate, see-through glass)
 
 // ---- parts (MEASURE the display board before printing: board[] is the one number that matters) ----
 board    = [44.0, 32.0];     // display PCB (long side along x, short side along y) - MEASURE
@@ -195,9 +196,9 @@ C_body = [0.22, 0.24, 0.27]; C_lid = [0.30, 0.50, 0.57]; C_lcd = [0.05, 0.08, 0.
 
 module lid_assembled() {
     color(C_lid) lid();
-    color(C_lid) lid_back();
+    if (!TOLED) color(C_lid) lid_back();
     pocket = [board[0] + 0.6, board[1] + 0.6];
-    color(C_lcd) translate([disp_off[0], pocket_y0 + pocket[1] / 2 + disp_off[1], lid_t - front_t - 0.3])
+    color(TOLED ? [0.70, 0.88, 0.98, 0.3] : C_lcd) translate([disp_off[0], pocket_y0 + pocket[1] / 2 + disp_off[1], lid_t - front_t - 0.3])
         cube([active[0], active[1], 0.3], center = true);
 }
 

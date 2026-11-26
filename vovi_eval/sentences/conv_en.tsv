@@ -1,0 +1,62 @@
+# everyday sentences a hearing person says to a deaf person (written for the gloss-coverage eval,
+# 2026-11-25, before looking at the dictionary; same scenarios as ko.tsv). scenario<TAB>sentence
+greeting	Hello, nice to meet you.
+greeting	What is your name?
+greeting	I am a student.
+greeting	The weather is really nice today.
+greeting	How have you been lately?
+greeting	What did you do this weekend?
+greeting	See you again next time.
+greeting	Thank you, have a good day.
+greeting	Where are you from?
+greeting	How many people are in your family?
+school	Did you finish your homework?
+school	We have a test tomorrow.
+school	The teacher is waiting in the classroom.
+school	Do you want to get lunch together?
+school	What time does class end?
+school	Can you help me with this problem?
+school	I borrowed a book from the library.
+school	Did you prepare for the presentation today?
+school	We play soccer with friends after school.
+school	The assignment is due on Friday.
+hospital	Where does it hurt?
+hospital	I have a headache and a fever.
+hospital	Take this medicine three times a day.
+hospital	You should take the medicine after eating.
+hospital	When did the pain start?
+hospital	Do you have any allergies?
+hospital	Please come back to the hospital next week.
+hospital	Please write your name here.
+hospital	Lie down for a moment.
+hospital	Drink a lot of water and get some rest.
+shopping	How much is this?
+shopping	I will pay by card.
+shopping	Do you need a bag?
+shopping	Do you have it in another color?
+shopping	One coffee, please.
+shopping	Would you like it hot or cold?
+shopping	Can I get this to go?
+shopping	Where is the bathroom?
+shopping	Do you want a receipt?
+shopping	We close early today.
+transport	Where is the subway station?
+transport	Does this bus go to City Hall?
+transport	Get off at the next stop.
+transport	The train will arrive ten minutes late.
+transport	Should I call a taxi for you?
+transport	I am lost.
+transport	Turn left and go straight.
+transport	How long does it take to get to the airport?
+transport	Where can I buy a ticket?
+transport	The traffic is really bad.
+emergency	Watch out, a car is coming!
+emergency	There is a fire, get out quickly!
+emergency	Help me!
+emergency	Please call the police.
+emergency	Are you okay? Are you hurt?
+emergency	The ambulance is on its way.
+emergency	If there is an earthquake, get under the desk.
+emergency	The emergency exit is over there.
+emergency	Can I borrow your phone?
+emergency	I need to call my mom.

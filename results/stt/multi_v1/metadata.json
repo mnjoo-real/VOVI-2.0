@@ -1,0 +1,175 @@
+{
+  "args": {
+    "dataset": [
+      "zeroth",
+      "fleurs",
+      "pansori",
+      "fleurs_en",
+      "librispeech",
+      "ami"
+    ],
+    "engines": [
+      "sensevoice",
+      "whisper-small:5",
+      "zipformer-tuned",
+      "whisper-small.en:5"
+    ],
+    "denoise": [
+      "none"
+    ],
+    "noise": [
+      "meeting"
+    ],
+    "snr": [
+      "clean",
+      "5",
+      "0"
+    ],
+    "limit": 40,
+    "seed": 20261116,
+    "name": "multi_v1",
+    "level_dbfs": -20.0
+  },
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
+    "platform": "macOS-26.7.3-x86_64-i386-64bit",
+    "python": "3.12.0",
+    "packages": {
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.9.0",
+      "sherpa-onnx": "2.0.1",
+      "numpy": "1.26.4",
+      "jiwer": "4.0.0",
+      "soundfile": "0.14.0"
+    }
+  },
+  "started": "2026-11-25 21:42:07",
+  "datasets": {
+    "zeroth": {
+      "name": "zeroth",
+      "url": "https://huggingface.co/datasets/kresnik/zeroth_korean/resolve/main/data/test-00000-of-00001.parquet",
+      "license": "CC BY 4.0 (Zeroth-Korean, OpenSLR SLR40)",
+      "note": "read speech, test split (speakers disjoint from train)",
+      "raw_sha256": "2f6382b902622ede1bf35e5a167a9b06b0f1b8c896e1947324b8b5180fca7502",
+      "n_utterances": 457,
+      "total_hours": 1.191,
+      "n_used": 40,
+      "hours_used": 0.106
+    },
+    "fleurs": {
+      "name": "fleurs",
+      "url_tsv": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/ko_kr/test.tsv",
+      "url_audio": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/ko_kr/audio/test.tar.gz",
+      "license": "CC BY 4.0 (Google FLEURS)",
+      "note": "read Wikipedia sentences, ko_kr test split",
+      "tsv_sha256": "cf2f7c8765f6203e3c46ef620d5e936d3f331b6e8865455557777dd1347517f5",
+      "audio_sha256": "3489e529f2aad18d3357b746c5f955941d258b79dc60d8a102d5bced2a223184",
+      "n_utterances": 382,
+      "total_hours": 1.335,
+      "n_used": 40,
+      "hours_used": 0.14
+    },
+    "pansori": {
+      "name": "pansori",
+      "lang": "ko",
+      "url": "https://www.openslr.org/resources/58/pansori-tedxkr-corpus-1.0.tar.gz",
+      "license": "CC BY-NC-ND 4.0 (Pansori-TEDxKR, OpenSLR SLR58)",
+      "note": "spontaneous Korean: TEDx talks (2010-2014), 41 speakers, segmented at subtitle boundaries",
+      "raw_sha256": "acfe2c885708abd17b1f735be68db7e0d14203b1838b1946731465a3a20bb753",
+      "n_utterances": 2987,
+      "total_hours": 2.684,
+      "n_used": 40,
+      "hours_used": 0.037
+    },
+    "fleurs_en": {
+      "name": "fleurs_en",
+      "lang": "en",
+      "url_tsv": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/en_us/test.tsv",
+      "url_audio": "https://huggingface.co/datasets/google/fleurs/resolve/main/data/en_us/audio/test.tar.gz",
+      "license": "CC BY 4.0 (Google FLEURS)",
+      "note": "read Wikipedia sentences, en_us test split (same sentences as the Korean set, translated)",
+      "tsv_sha256": "74c046239374deeb60fa63f258f907388093a32bcaa3140965f70ef05c79f7ca",
+      "audio_sha256": "d9c2e37b41aacd41bc283554a0a82b5476b36887049774ecb2819dcaaa55a356",
+      "n_utterances": 647,
+      "total_hours": 1.774,
+      "n_used": 40,
+      "hours_used": 0.126
+    },
+    "librispeech": {
+      "name": "librispeech",
+      "lang": "en",
+      "url": "https://www.openslr.org/resources/12/test-clean.tar.gz",
+      "license": "CC BY 4.0 (LibriSpeech, OpenSLR SLR12)",
+      "note": "read audiobooks, test-clean",
+      "raw_sha256": "39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23",
+      "n_utterances": 2620,
+      "total_hours": 5.403,
+      "n_used": 40,
+      "hours_used": 0.086
+    },
+    "ami": {
+      "name": "ami",
+      "lang": "en",
+      "url": "https://huggingface.co/datasets/edinburghcstr/ami/resolve/main/ihm/test-00000-of-00004.parquet",
+      "license": "CC BY 4.0 (AMI Meeting Corpus)",
+      "note": "spontaneous English meetings, individual headset mics, test split shard 0 of 4; segments with >= 4 words and >= 2 s only (drops 'yeah' / 'mm-hmm' backchannels)",
+      "raw_sha256": "d95920dccc6924c15215239461bf5d1152fe07c9c61add073bd12da26dd602e0",
+      "filter": {
+        "min_words": 4,
+        "min_seconds": 2.0
+      },
+      "n_utterances": 1091,
+      "total_hours": 1.292,
+      "n_used": 40,
+      "hours_used": 0.044
+    }
+  },
+  "noise": {
+    "meeting": {
+      "name": "meeting",
+      "source": "DEMAND OMEETING (ch01)",
+      "license": "CC BY-SA 3.0",
+      "seconds": 300.0,
+      "zip_sha256": "512016cad3a42511a0fb7e3c74d6924e6efde4921a6101361f1306bf90bf2e5a"
+    }
+  },
+  "engines": {
+    "sensevoice": {
+      "engine": "sherpa-onnx",
+      "model": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+      "language": "set per dataset",
+      "itn": true,
+      "load_s": 3.57
+    },
+    "whisper-small-b5": {
+      "engine": "faster-whisper",
+      "model": "small",
+      "compute_type": "int8",
+      "beam": 5,
+      "device": "cpu",
+      "load_s": 4.56
+    },
+    "zipformer-tuned": {
+      "engine": "sherpa-onnx",
+      "model": "sherpa-onnx-streaming-zipformer-korean-2024-06-16",
+      "mode": "streaming, fed whole utterance",
+      "decoding": "modified_beam_search",
+      "blank_penalty": 2.0,
+      "load_s": 4.06
+    },
+    "whisper-small.en-b5": {
+      "engine": "faster-whisper",
+      "model": "small.en",
+      "compute_type": "int8",
+      "beam": 5,
+      "device": "cpu",
+      "load_s": 4.73
+    }
+  },
+  "denoisers": {
+    "none": {
+      "method": "none"
+    }
+  },
+  "finished": "2026-11-25 23:27:16"
+}

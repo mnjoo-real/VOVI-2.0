@@ -6,7 +6,9 @@
     "engines": [
       "sensevoice",
       "zipformer",
-      "whisper-small"
+      "whisper-small",
+      "zipformer-tuned",
+      "whisper-small:5"
     ],
     "denoise": [
       "none"
@@ -27,7 +29,7 @@
   },
   "machine": {
     "cpu": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
-    "platform": "macOS-15.7.9-x86_64-i386-64bit",
+    "platform": "macOS-26.7.3-x86_64-i386-64bit",
     "python": "3.12.0",
     "packages": {
       "faster-whisper": "1.2.1",
@@ -38,7 +40,7 @@
       "soundfile": "0.14.0"
     }
   },
-  "started": "2026-11-16 19:09:37",
+  "started": "2026-11-25 20:36:29",
   "datasets": {
     "zeroth": {
       "name": "zeroth",
@@ -72,15 +74,17 @@
     "sensevoice": {
       "engine": "sherpa-onnx",
       "model": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
-      "language": "ko",
+      "language": "set per dataset",
       "itn": true,
-      "load_s": 2.61
+      "load_s": 3.69
     },
     "zipformer": {
       "engine": "sherpa-onnx",
       "model": "sherpa-onnx-streaming-zipformer-korean-2024-06-16",
       "mode": "streaming, fed whole utterance",
-      "load_s": 4.15
+      "decoding": "greedy_search",
+      "blank_penalty": 0.0,
+      "load_s": 2.9
     },
     "whisper-small": {
       "engine": "faster-whisper",
@@ -88,7 +92,23 @@
       "compute_type": "int8",
       "beam": 1,
       "device": "cpu",
-      "load_s": 5.15
+      "load_s": 4.5
+    },
+    "zipformer-tuned": {
+      "engine": "sherpa-onnx",
+      "model": "sherpa-onnx-streaming-zipformer-korean-2024-06-16",
+      "mode": "streaming, fed whole utterance",
+      "decoding": "modified_beam_search",
+      "blank_penalty": 2.0,
+      "load_s": 3.32
+    },
+    "whisper-small-b5": {
+      "engine": "faster-whisper",
+      "model": "small",
+      "compute_type": "int8",
+      "beam": 5,
+      "device": "cpu",
+      "load_s": 1.96
     }
   },
   "denoisers": {
@@ -96,5 +116,5 @@
       "method": "none"
     }
   },
-  "finished": "2026-11-16 19:23:08"
+  "finished": "2026-11-25 20:45:19"
 }

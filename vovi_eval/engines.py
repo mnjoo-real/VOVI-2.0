@@ -2,7 +2,8 @@
 
     whisper-<size>     faster-whisper (CPU int8), e.g. whisper-small, whisper-large-v3-turbo
     sensevoice         SenseVoice-Small int8 via sherpa-onnx (offline, utterance-level)
-    zipformer          Korean streaming zipformer transducer via sherpa-onnx
+    zipformer          Korean streaming zipformer transducer via sherpa-onnx (greedy, as released)
+    zipformer-tuned    the same model, modified beam search + blank_penalty 2.0 (fewer dropped words)
     rtzr               ReturnZero cloud streaming API (needs RTZR_CLIENT_ID / RTZR_CLIENT_SECRET
                        in the environment; adapter not implemented yet - see VOVI-1.0 STT/returnzero)
 
@@ -47,7 +48,8 @@ class Engine:
 class Whisper(Engine):
     def __init__(self, size: str, beam: int = 1, threads: int = 4):
         self.size, self.beam, self.threads = size, beam, threads
-        self.name = f"whisper-{size}"
+        # beam 1 keeps the plain name (earlier results); other beams get a suffix: whisper-small-b5
+        self.name = f"whisper-{size}" + (f"-b{beam}" if beam != 1 else "")
         if size.endswith(".en"):          # English-only checkpoints
             self.langs, self.lang = ("en",), "en"
         self.info = {"engine": "faster-whisper", "model": size, "compute_type": "int8", "beam": beam,
@@ -96,9 +98,17 @@ class Zipformer(Engine):
     name = "zipformer"
     MODEL = "sherpa-onnx-streaming-zipformer-korean-2024-06-16"
 
-    def __init__(self, threads: int = 4):
+    def __init__(self, threads: int = 4, tuned: bool = False):
+        """tuned: modified beam search (4 paths) + blank_penalty 2.0. On read news speech (Zeroth) the
+        model, trained on conversational KsponSpeech, emits blank over whole unfamiliar words; the
+        penalty makes the joiner less eager to skip them (tried 1/2/3 on 20 utterances: 2 is best)."""
         self.threads = threads
-        self.info = {"engine": "sherpa-onnx", "model": self.MODEL, "mode": "streaming, fed whole utterance"}
+        self.tuned = tuned
+        if tuned:
+            self.name = "zipformer-tuned"
+        self.method, self.blank_penalty = ("modified_beam_search", 2.0) if tuned else ("greedy_search", 0.0)
+        self.info = {"engine": "sherpa-onnx", "model": self.MODEL, "mode": "streaming, fed whole utterance",
+                     "decoding": self.method, "blank_penalty": self.blank_penalty}
         self.langs = ("ko",)
 
     def load(self):
@@ -108,7 +118,7 @@ class Zipformer(Engine):
         self.r = sherpa_onnx.OnlineRecognizer.from_transducer(
             tokens=str(d / "tokens.txt"), encoder=pick("encoder"), decoder=pick("decoder"),
             joiner=pick("joiner"), num_threads=self.threads, sample_rate=SR,
-            decoding_method="greedy_search")
+            decoding_method=self.method, max_active_paths=4, blank_penalty=self.blank_penalty)
 
     def transcribe(self, audio):
         s = self.r.create_stream()
@@ -132,7 +142,9 @@ def make(spec: str) -> Engine:
         return SenseVoice()
     if spec == "zipformer":
         return Zipformer()
-    raise SystemExit(f"unknown engine '{spec}' (whisper-<size>[:beam], sensevoice, zipformer)")
+    if spec == "zipformer-tuned":
+        return Zipformer(tuned=True)
+    raise SystemExit(f"unknown engine '{spec}' (whisper-<size>[:beam], sensevoice, zipformer, zipformer-tuned)")
 
 
 def timed(engine: Engine, audio: np.ndarray) -> tuple[str, float]:
