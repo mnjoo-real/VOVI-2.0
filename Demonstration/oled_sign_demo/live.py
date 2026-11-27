@@ -3,7 +3,7 @@
     board mics (4 ch) --USB serial--> mono mix --> AudioPipeline (VAD + SenseVoice/Whisper STT)
       -> GlossTranslator -> SignPlayer -> SvgRenderer (same as the glasses LCD)
       --USB serial--> OLED1 avatar (word card when a word has no sign), OLED2 caption + L/R vibration bars
-    board mics (4 ch) -> loud_haptics (loudness left vs right) -> vibration motors on GPIO 13-16
+    board mics (4 ch) -> loud_haptics (VOVI-1.0 left/right estimator + loudness) -> motors on GPIO 13-16
 
 Run from the repo root, board on its CP2102 (UART) USB port with vovi_oled_sign flashed:
     .venv/bin/python Demonstration/oled_sign_demo/live.py
@@ -138,8 +138,9 @@ def main():
     ap.add_argument("--style", default="sketch", choices=list(PRESETS))
     ap.add_argument("--say", default=None, help="skip the mics: play this sentence (test the sign path)")
     ap.add_argument("--say-s", type=float, default=10.0, help="--say: seconds to run")
-    ap.add_argument("--haptics", choices=["side", "mic", "off"], default="side",
-                    help="loudness -> vibration: side = left/right pairs, mic = each motor by its own mic")
+    ap.add_argument("--haptics", choices=["on", "off"], default="on", help="loudness -> left/right vibration")
+    ap.add_argument("--haptic-mics", choices=["1_3", "all", "2_4"], default="1_3",
+                    help="mics for the left/right decision (VOVI-1.0 best: 1_3)")
     a = ap.parse_args()
 
     L = LANG.get("ko")
@@ -153,7 +154,7 @@ def main():
 
     link = BoardLink(a.port)
     link.set_gain(a.shift)
-    hp = LoudnessHaptics("side" if a.haptics == "off" else a.haptics)
+    hp = LoudnessHaptics(a.haptic_mics)
     audio = None
     if a.say is None:
         audio = BoardAudio(link, mics=a.mics, model_size=a.stt_model or STT_DEFAULT, cpu_threads=a.stt_threads,
