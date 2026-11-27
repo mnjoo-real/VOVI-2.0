@@ -16,8 +16,22 @@
 // press and release RESET (or plug in USB), release BOOT - a sleeping chip does not answer the uploader.
 
 #include "esp_sleep.h"
+#include "driver/gpio.h"
+
+// DevKitC-1 has an RGB LED (WS2812): GPIO48 on v1.0 boards, GPIO38 on v1.1. Left alone in deep sleep its data
+// pin floats and the LED can latch a random colour (often white, up to ~50 mA from the battery), so it is
+// written OFF on both pins and the pins are held LOW through deep sleep. Harmless on a XIAO.
+static const int RGB_PINS[] = {48, 38};
 
 void setup() {
+  for (int p : RGB_PINS) rgbLedWrite(p, 0, 0, 0);
+  delay(5);
+  for (int p : RGB_PINS) {
+    pinMode(p, OUTPUT);
+    digitalWrite(p, LOW);
+    gpio_hold_en((gpio_num_t)p);
+  }
+  gpio_deep_sleep_hold_en();
   esp_deep_sleep_start();   // never returns; power-cycle or RESET only re-enters this
 }
 
