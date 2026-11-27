@@ -1,0 +1,234 @@
+"""Live demo on the VOVI-1.0 board: speech at the board's INMP441 mics -> VoVi sign avatar on the OLEDs.
+
+    board mics --USB serial--> AudioPipeline (VAD + SenseVoice/Whisper STT)
+      -> GlossTranslator -> SignPlayer -> SvgRenderer (same as the glasses LCD)
+      --USB serial--> OLED1 avatar (word card when a word has no sign), OLED2 caption + mic level
+
+Run from the repo root, board on its CP2102 (UART) USB port with vovi_oled_sign flashed:
+    .venv/bin/python Demonstration/oled_sign_demo/live.py
+    .venv/bin/python Demonstration/oled_sign_demo/live.py --mics 1 3 4 --stt-model base    # leave out a mic
+Stop with Ctrl+C; the board then goes back to its baked offline loop after 3 s.
+"""
+from __future__ import annotations
+
+import argparse
+import queue
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy.signal import butter, sosfilt, sosfilt_zi
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE))
+from board_link import BoardLink, dbfs  # noqa: E402
+from make_frames import FONT, H, W, pages, to_oled  # noqa: E402
+from vovi_hud import lang as LANG  # noqa: E402
+from vovi_hud.audio import AudioPipeline  # noqa: E402
+from vovi_hud.sign import intensity  # noqa: E402
+from vovi_hud.sign.dictionary import SignDictionary  # noqa: E402
+from vovi_hud.sign.player import SignPlayer  # noqa: E402
+from vovi_hud.sign.svgrender import PRESETS, SvgRenderer  # noqa: E402
+
+FPS = 15
+CAPTION_S = 6.0          # how long a final caption stays
+STT_DEFAULT = "sensevoice"   # vovi_hud.app STT_DEFAULT["ko"]
+
+
+class BoardAudio(AudioPipeline):
+    """AudioPipeline fed by the board's mic stream instead of a sounddevice input."""
+
+    def __init__(self, link: BoardLink, **kw):
+        super().__init__(**kw)
+        self.link = link
+        # INMP441 + ESP32 I2S: slow DC drift (0-3 Hz) dominates the raw level -> 100 Hz high-pass
+        self._sos = butter(4, 100, "hp", fs=16000, output="sos")
+        self._zi = sosfilt_zi(self._sos) * 0.0
+
+    def _feed(self, pcm: np.ndarray):
+        y, self._zi = sosfilt(self._sos, pcm, zi=self._zi)
+        self._raw.put(y.astype(np.float32))
+
+    def run(self):
+        try:
+            self._load()
+        except Exception as e:  # noqa: BLE001
+            self.events.put(("error", f"STT load failed: {e}"))
+            return
+        self.link.on_audio = self._feed
+        print("[audio] board microphones started")
+        self._loop()
+
+
+def font(size: int, bold: bool = True):
+    return ImageFont.truetype(FONT, size, index=6 if bold else 0)
+
+
+def wrap(d: ImageDraw.ImageDraw, text: str, f, width: int, max_lines: int) -> list[str]:
+    lines, cur = [], ""
+    for ch in text:
+        if d.textlength(cur + ch, font=f) <= width:
+            cur += ch
+            continue
+        cut = cur.rfind(" ")
+        if cut > 0 and ch != " ":
+            lines.append(cur[:cut])
+            cur = cur[cut + 1:] + ch
+        else:
+            lines.append(cur)
+            cur = "" if ch == " " else ch
+    if cur:
+        lines.append(cur)
+    return lines[-max_lines:]          # newest words stay visible
+
+
+def caption_screen(text: str | None, gloss: str | None, level_db: float, floor_db: float, speaking: bool,
+                   status: str) -> Image.Image:
+    img = Image.new("1", (W, H), 0)
+    d = ImageDraw.Draw(img)
+    top = f"[{gloss}]" if gloss else status
+    d.text((W // 2, 6), top, font=font(11, bool(gloss)), fill=1, anchor="mm")
+    if text:
+        f = font(15)
+        lines = wrap(d, text, f, W - 4, 2)
+        y0 = 33 - 9 * (len(lines) - 1)
+        for i, ln in enumerate(lines):
+            d.text((W // 2, y0 + 18 * i), ln, font=f, fill=1, anchor="mm")
+    # mic level bar (bottom): -60..-10 dBFS, tick at the VAD threshold
+    x = int(np.clip((level_db + 60) / 50, 0, 1) * 112)
+    d.rectangle((4, 58, 123, 62), outline=1)
+    if x > 0:
+        d.rectangle((6, 60, 6 + x, 60), fill=1)
+    th = int(np.clip((floor_db + 10 + 60) / 50, 0, 1) * 112) + 6
+    d.line((th, 56, th, 57), fill=1)
+    if speaking:
+        d.ellipse((0, 0, 5, 5), fill=1)
+    return img
+
+
+def word_card(img: Image.Image, word: str) -> Image.Image:
+    d = ImageDraw.Draw(img)
+    f = font(16)
+    lines = wrap(d, word, f, W - 10, 2)
+    hgt = 18 * len(lines) + 4
+    y0 = (H - hgt) // 2
+    d.rounded_rectangle((2, y0, W - 3, y0 + hgt), radius=3, fill=0, outline=1)
+    for i, ln in enumerate(lines):
+        d.text((W // 2, y0 + 11 + 18 * i), ln, font=f, fill=1, anchor="mm")
+    return img
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", default=None)
+    ap.add_argument("--mics", type=int, nargs="+", default=[1, 2, 3, 4], help="mics in the mono mix (drop one that reads 0 - loose jumper)")
+    ap.add_argument("--shift", type=int, default=14, help="I2S 32-bit slot >> shift (lower = louder)")
+    ap.add_argument("--stt-model", default=None, help="default: VoVi's Korean default (sensevoice)")
+    ap.add_argument("--stt-threads", type=int, default=3)
+    ap.add_argument("--no-partials", dest="partials", action="store_false")
+    ap.add_argument("--style", default="sketch", choices=list(PRESETS))
+    ap.add_argument("--say", default=None, help="skip the mics: play this sentence (test the sign path)")
+    ap.add_argument("--say-s", type=float, default=10.0, help="--say: seconds to run")
+    a = ap.parse_args()
+
+    L = LANG.get("ko")
+    dic = SignDictionary(L.sign_dir).load()
+    translator = L.make_translator(dic)
+    player = SignPlayer()
+    player.lang = L.code
+    renderer = SvgRenderer(360, 400, bare=True)
+    style = PRESETS[a.style]
+    print(f"[sign] {len(dic.clips)} clips")
+
+    link = BoardLink(a.port)
+    link.set_mics(sum(1 << (m - 1) for m in a.mics), a.shift)
+    audio = None
+    if a.say is None:
+        audio = BoardAudio(link, model_size=a.stt_model or STT_DEFAULT, cpu_threads=a.stt_threads,
+                           partials=a.partials, language="ko", hallucinations=L.hallucinations,
+                           prosody=False, speaker_id=False)
+        audio.start()
+
+    caption: tuple[str, float] | None = None
+    partial: str | None = None
+    level, floor, speaking = -90.0, -50.0, False
+    status = "STT 로딩 중" if audio else "테스트"
+    sent = [b"", b""]
+    last_send = [0.0, 0.0]
+    seg = 0
+
+    def handle(text: str, seg_id: int):
+        nonlocal caption
+        tokens = translator.translate(text)
+        tokens = intensity.apply(text, tokens, L.code, None, 1.0)
+        gram = L.classify(text)
+        player.enqueue(tokens, seg_id, gram)
+        caption = (text, time.monotonic() + CAPTION_S)
+        seq = " ".join(f"[{t.label}]" if t.kind == "sign" else f"'{t.label}'" for t in tokens)
+        print(f"[text] {text}\n[gloss] {seq}", flush=True)
+
+    if a.say:
+        handle(a.say, 1)
+
+    next_t = t_start = time.monotonic()
+    try:
+        while True:
+            while audio is not None:
+                try:
+                    ev = audio.events.get_nowait()
+                except queue.Empty:
+                    break
+                k = ev[0]
+                if k == "level":
+                    level, floor = ev[1], ev[2]
+                    status = "듣는 중"
+                elif k == "vad_start":
+                    speaking = True
+                elif k == "vad_end":
+                    speaking = False
+                elif k == "partial":
+                    partial = ev[2]
+                elif k == "final":
+                    partial = None
+                    if ev[2]:
+                        seg += 1
+                        handle(ev[2], ev[1])
+                elif k == "error":
+                    status = "오류"
+                    print("[error]", ev[1], flush=True)
+            if audio is None:
+                level = dbfs(float(np.mean(link.rms[[m - 1 for m in a.mics]])))
+
+            frame, token, _ = player.tick()
+            img, _ = renderer.draw(frame, style)
+            av = to_oled(img)
+            if token is not None and token.clip is None:
+                av = word_card(av, token.label)
+            now = time.monotonic()
+            text = partial + " …" if partial else (caption[0] if caption and caption[1] > now else None)
+            gloss = token.label if token is not None and token.clip is not None else None
+            cap = caption_screen(text, gloss, level, floor, speaking, status)
+
+            for scr, im in ((0, av), (1, cap)):
+                b = pages(im)
+                if b != sent[scr] or now - last_send[scr] > 1.0:     # keep-alive: board goes offline after 3 s
+                    link.send_frame(scr, b)
+                    sent[scr], last_send[scr] = b, now
+            next_t += 1 / FPS
+            time.sleep(max(0.0, next_t - time.monotonic()))
+            if a.say and now - t_start > a.say_s:
+                break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if audio is not None:
+            audio.stop()
+        link.close()
+
+
+if __name__ == "__main__":
+    main()

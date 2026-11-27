@@ -1,0 +1,101 @@
+"""USB-serial link to the vovi_oled_sign firmware (protocol in vovi_oled_sign.ino).
+
+    .venv/bin/python Demonstration/oled_sign_demo/board_link.py      # mic level meter (4 mics)
+"""
+from __future__ import annotations
+
+import glob
+import struct
+import threading
+import time
+from collections import deque
+
+import numpy as np
+import serial
+
+BAUD = 921600
+SR = 16000
+HDR = b"VOA1"
+
+
+def find_port() -> str:
+    ports = sorted(glob.glob("/dev/cu.usbserial-*") + glob.glob("/dev/cu.SLAB_USBtoUART*"))
+    if not ports:
+        raise SystemExit("board not found: plug the CP2102 (UART) USB port in")
+    return ports[0]
+
+
+class BoardLink:
+    """Reads mic packets in a thread (on_audio(float32 mono) callback), writes OLED frames."""
+
+    def __init__(self, port: str | None = None, on_audio=None):
+        self.ser = serial.Serial(port or find_port(), BAUD, timeout=0.1)
+        self.ser.reset_input_buffer()
+        self.on_audio = on_audio
+        self.rms = np.zeros(4)               # per-mic RMS (int16 scale) of the last packet
+        self.packets = 0
+        self._wlock = threading.Lock()
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._run, daemon=True)
+        self._t.start()
+
+    def _run(self):
+        buf = bytearray()
+        while not self._stop.is_set():
+            buf += self.ser.read(4096)
+            while True:
+                i = buf.find(HDR)
+                if i < 0:
+                    del buf[:-3]
+                    break
+                if len(buf) < i + 14:
+                    del buf[:i]
+                    break
+                n, *rms = struct.unpack_from("<H4H", buf, i + 4)
+                end = i + 14 + 2 * n
+                if n > 2048:
+                    del buf[:i + 4]
+                    continue
+                if len(buf) < end:
+                    del buf[:i]
+                    break
+                pcm = np.frombuffer(bytes(buf[i + 14:end]), "<i2").astype(np.float32) / 32768.0
+                del buf[:end]
+                self.rms = np.array(rms, float)
+                self.packets += 1
+                if self.on_audio is not None:
+                    self.on_audio(pcm)
+
+    def send_frame(self, screen: int, bitmap: bytes):
+        assert len(bitmap) == 1024 and screen in (0, 1)
+        with self._wlock:
+            self.ser.write(b"VOF1" + bytes([screen]) + bitmap)
+
+    def set_mics(self, mask: int = 0x0F, shift: int = 14):
+        """mask bit i = mic i+1 in the mono mix; shift: 32-bit I2S slot >> shift (lower = louder)."""
+        with self._wlock:
+            self.ser.write(b"VOM1" + bytes([mask & 0x0F, shift]))
+
+    def close(self):
+        self._stop.set()
+        self._t.join(1)
+        self.ser.close()
+
+
+def dbfs(x: float) -> float:
+    return 20 * np.log10(max(x, 1e-3) / 32768)
+
+
+if __name__ == "__main__":
+    link = BoardLink()
+    hist = deque(maxlen=30)
+    t0 = time.time()
+    try:
+        while True:
+            time.sleep(0.25)
+            hist.append(link.rms.copy())
+            peak = np.max(hist, axis=0)
+            bars = "  ".join(f"M{c + 1} {dbfs(link.rms[c]):6.1f} dB (peak {dbfs(peak[c]):6.1f})" for c in range(4))
+            print(f"{time.time() - t0:5.1f}s {link.packets:5d} pkt  {bars}", flush=True)
+    except KeyboardInterrupt:
+        link.close()
