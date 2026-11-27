@@ -64,7 +64,7 @@
 | 보드 | 스케치 | Arduino 설정 |
 |---|---|---|
 | ESP32-S3 Super Mini (화면) | `vovi_glasses_display` 에서 **`#define BOARD 1`, `#define ROLE 1`** | 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash Size "4MB", USB CDC On Boot "Enabled" |
-| **ESP32-S3 DevKitC-1 (화면, 2026-11-27~)** — 청인용 Super Mini 충전부 고장으로 교체 | 같은 스케치·같은 GPIO (`BOARD 1`, `ROLE 1`) | 보드 "ESP32S3 Dev Module", PSRAM: N8R8 등 R8 모델은 "OPI PSRAM", 모르면 "Disabled" · 전원: 배터리 + → **5V 핀**, − → GND (왼쪽 줄 아래), 드라이버 GND·CS는 오른쪽 줄 (GND 아래에서 2번째, GPIO1) · 충전은 XIAO USB-C · 배터리 꽂힌 채 DevKitC-1 USB 금지 |
+| **ESP32-S3 DevKitC-1 (화면, 2026-11-27~)** — 청인용 Super Mini 충전부 고장으로 교체 | 같은 스케치·같은 GPIO (`BOARD 1`, `ROLE 1`) | 보드 "ESP32S3 Dev Module", PSRAM: N8R8 등 R8 모델은 "OPI PSRAM", 모르면 "Disabled" · 전원: 배터리 + → **5V 핀**, − → GND (왼쪽 줄 아래), 드라이버 GND·CS는 오른쪽 줄 (GND 아래에서 2번째, GPIO1) · 카메라 전원은 **DevKitC-1 #2** (XIAO 없음, 아래) · 충전은 배터리 커넥터를 빼서 농인용 Super Mini에 꽂아서 · 배터리 꽂힌 채 DevKitC-1 USB 금지 |
 | ESP32-CAM AI-Thinker (카메라) | **`vovi_esp32cam`** (새로, `secrets.h` 따로) | 보드 "AI Thinker ESP32-CAM" · 업로드는 ESP32-CAM-MB |
 
 | LCD 핀 | Super Mini GPIO |
@@ -74,7 +74,7 @@
 
 - 이름: 화면 `vovi-hearing.local` (포트 3333), 카메라 `vovi-hearing-cam.local` (포트 3334, 프로토콜은 Sense 카메라와 같음 → 노트북 코드 그대로).
 - 노트북: `python -m vovi_hud.app ... --hearing-glasses vovi-hearing.local --hearing-cam vovi-hearing-cam.local:3334`
-- ESP32-CAM 전원은 **3.3 V → 3.3V 핀** (5V 핀에 배터리 직접 연결 금지). **2026-11-27 최종: 카메라 1개 (`CAM_SIDE 'R'`), 전원은 XIAO ESP32S3 1개** — 배터리 → +/− 이음판 → XIAO 뒷면 BAT+/BAT−, XIAO 3V3 → ESP32-CAM 3.3V, GND끼리. 스위치 없음 (배터리 커넥터를 꽂으면 켜짐). (이전안: DevKitC-1 — 5V 핀 입력) DevKitC-1에는 `vovi_cam_power_sleep` (바로 deep sleep, 3V3 출력은 그대로; 다시 올릴 땐 BOOT 누른 채 RESET). 배터리가 연결된 채 DevKitC-1에 USB를 꽂지 말 것. Super Mini 3V3(200 mA)·ESP32 DevKit V1(AMS1117)은 카메라 전원으로 안 됨. 흰색 LED(GPIO4)는 꺼 둠.
+- ESP32-CAM 전원은 **3.3 V → 3.3V 핀** (5V 핀에 배터리 직접 연결 금지). **2026-11-27 최종 (XIAO 없음): 카메라 1개 (`CAM_SIDE 'R'`), 전원은 DevKitC-1 #2** — 배터리 +/− 이음판 → #2의 5V / GND (왼쪽 줄 아래 2개), #2 3V3 (왼쪽 줄 맨 위) → ESP32-CAM 3.3V, #2 GND (오른쪽 줄 맨 위) → ESP32-CAM GND, #2에는 `vovi_cam_power_sleep`. (그 전 안: XIAO ESP32S3 1개 — 배터리 → +/− 이음판 → XIAO 뒷면 BAT+/BAT−, XIAO 3V3 → ESP32-CAM 3.3V, GND끼리.) 스위치 없음 (배터리 커넥터를 꽂으면 켜짐). (이전안: DevKitC-1 — 5V 핀 입력) DevKitC-1에는 `vovi_cam_power_sleep` (바로 deep sleep, 3V3 출력은 그대로; 다시 올릴 땐 BOOT 누른 채 RESET). 배터리가 연결된 채 DevKitC-1에 USB를 꽂지 말 것. Super Mini 3V3(200 mA)·ESP32 DevKit V1(AMS1117)은 카메라 전원으로 안 됨. 흰색 LED(GPIO4)는 꺼 둠.
 - Super Mini는 핀 헤더가 납땜되어 오므로, 포드에 넣으려면 헤더를 떼거나 바짝 잘라 선을 직접 납땜.
 
 ## 실행

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 청인용 안경 배선도 — ESP32-S3 DevKitC-1 · Waveshare 투명 OLED 드라이버 · XIAO ESP32S3 (카메라 3.3 V) · ESP32-CAM 1개 · 배터리 (스위치 없음, 핀 헤더 이음판)</title>
+<title>VoVi 청인용 안경 배선도 — ESP32-S3 DevKitC-1 · Waveshare 투명 OLED 드라이버 · DevKitC-1 #2 (카메라 3.3 V) · ESP32-CAM 1개 · 배터리 (스위치 없음, 핀 헤더 이음판)</title>
 <rect width="1000" height="680" fill="#ffffff"/>
 
 <!-- OLED glass + driver -->
@@ -15,7 +15,7 @@
 <!-- DevKitC-1 (antenna up, USB down) -->
 <rect x="380" y="80" width="180" height="510" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <rect x="398" y="88" width="144" height="34" rx="4" fill="#C6E9DC"/>
-<text x="470" y="110" text-anchor="middle" font-size="13" font-weight="600" fill="#085041">ESP32-S3 DevKitC-1</text>
+<text x="470" y="110" text-anchor="middle" font-size="13" font-weight="600" fill="#085041">ESP32-S3 DevKitC-1 #1</text>
 <text x="390" y="144" font-size="13" font-weight="600" fill="#085041">3V3</text>
 <text x="550" y="144" text-anchor="end" font-size="11" fill="#A8A69C">GND</text>
 <text x="390" y="164" font-size="11" fill="#A8A69C">3V3</text>
@@ -81,15 +81,19 @@
 <text x="700" y="27">이음판 (수 헤더, 아래 핀 납땜)</text>
 <rect x="650" y="36" width="10" height="20" fill="#2C2C2A"/><rect x="662" y="36" width="14" height="9" fill="#555"/><rect x="662" y="47" width="14" height="9" fill="#555"/>
 <text x="700" y="50">배터리 커넥터 (수 ↔ 암)</text>
-<text x="650" y="72">꽂으면 켜짐 · 빼면 꺼짐 · 충전 = XIAO USB-C</text>
+<text x="650" y="72">꽂으면 켜짐 · 빼면 꺼짐 · 충전 = 농인용 Super Mini에 꽂아서</text>
 <text x="650" y="88" fill="#A32D2D">배터리 꽂힌 채 DevKitC-1 USB ✕</text>
 </g>
 
-<!-- XIAO -->
-<rect x="665" y="180" width="130" height="110" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/>
-<text x="730" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">XIAO ESP32S3</text>
-<g font-size="12" font-weight="500" fill="#712B13"><text x="673" y="230">뒷면 BAT+</text><text x="673" y="256">뒷면 BAT−</text></g>
-<g font-size="12" text-anchor="end"><text x="787" y="230" fill="#A8A69C">5V</text><text x="787" y="256" font-weight="500" fill="#712B13">GND</text><text x="787" y="282" font-weight="500" fill="#712B13">3V3</text></g>
+<!-- DevKitC-1 #2 = camera 3.3 V supply -->
+<rect x="665" y="150" width="115" height="180" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="722" y="170" text-anchor="middle" font-size="12" font-weight="600" fill="#085041">DevKitC-1 #2</text>
+<g font-size="13" font-weight="600" fill="#085041"><text x="673" y="200">3V3</text><text x="673" y="296">5V</text><text x="673" y="318">GND</text><text x="772" y="200" text-anchor="end">GND</text></g>
+<g font-size="14" fill="#A8A69C"><text x="680" y="252">⋮</text><text x="762" y="252">⋮</text></g>
+<g fill="none" stroke-width="2.2">
+<path d="M780 196 L784 196 A6 6 0 0 1 796 196 L805 196 L805 238 L820 238" stroke="#2C2C2A"/>
+<path d="M665 196 L660 196 L660 140 L790 140 L790 316 L820 316" stroke="#A32D2D"/>
+</g>
 
 <!-- ESP32-CAM -->
 <text x="900" y="100" text-anchor="middle" font-size="13" font-weight="500" fill="#3C3489">ESP32-CAM (오른쪽 핀 줄)</text>
@@ -97,10 +101,6 @@
 <g font-size="12" fill="#A8A69C"><text x="832" y="138">GND</text><text x="832" y="164">U0T</text><text x="832" y="190">U0R</text><text x="832" y="268">IO0</text><text x="832" y="294">IO16</text></g>
 <text x="832" y="216" font-size="12" font-weight="500" fill="#A32D2D">3.3V/5V ✕</text>
 <g font-size="13" font-weight="500" fill="#3C3489"><text x="832" y="242">GND</text><text x="832" y="320">3.3V</text></g>
-<g fill="none" stroke-width="2.2">
-<path d="M795 252 L805 252 L805 238 L820 238" stroke="#2C2C2A"/>
-<path d="M795 278 L810 278 L810 316 L820 316" stroke="#A32D2D"/>
-</g>
 
 <!-- battery + connector + buses -->
 <rect x="880" y="600" width="90" height="55" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
@@ -119,9 +119,9 @@
 <text x="800" y="664" text-anchor="middle" font-size="13" font-weight="600" fill="#A32D2D">+</text>
 <g fill="none" stroke-width="2.2">
 <path d="M780 615 L651 615 A6 6 0 0 0 639 615 L365 615 L365 560 L380 560" stroke="#2C2C2A"/>
-<path d="M655 615 L655 252 L665 252" stroke="#2C2C2A"/>
+<path d="M655 615 L655 314 L665 314" stroke="#2C2C2A"/>
 <path d="M780 640 L355 640 L355 540 L380 540" stroke="#A32D2D"/>
-<path d="M645 640 L645 226 L665 226" stroke="#A32D2D"/>
+<path d="M645 640 L645 292 L665 292" stroke="#A32D2D"/>
 </g>
 <circle cx="655" cy="615" r="3.5" fill="#2C2C2A"/><circle cx="645" cy="640" r="3.5" fill="#A32D2D"/>
 </svg>

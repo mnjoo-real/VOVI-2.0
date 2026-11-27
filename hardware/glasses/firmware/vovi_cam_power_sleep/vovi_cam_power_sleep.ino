@@ -2,7 +2,7 @@
 // (no 3.3 V LDO in hand for the 11/28 demo; one DevKitC-1 per camera, 2026-11-26).
 //
 // Wiring (hardware/glasses/drawings/wiring_hearing.png):
-//   battery + (after the switch) -> DevKitC-1 5V pin    battery - -> DevKitC-1 GND
+//   battery + bus (no switch) -> DevKitC-1 5V pin    battery - -> DevKitC-1 GND
 //   DevKitC-1 3V3 pin -> ESP32-CAM 3.3V pin (bottom of its right header)   DevKitC-1 GND -> ESP32-CAM GND
 // The DevKitC-1's 5V pin feeds its low-dropout 3.3 V regulator (SGM2212, ~800 mA, per forum reports -
 // measure 3V3 with a meter before connecting the camera). Never plug USB into the DevKitC-1 while the

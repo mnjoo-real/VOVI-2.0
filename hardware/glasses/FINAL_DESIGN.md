@@ -337,8 +337,8 @@
 - 펌웨어: 농인용 `MOTORS 4` (오른쪽 앞 GPIO8 · 뒤 GPIO3, 왼쪽 앞 GPIO9 · 뒤 GPIO44). **두 안경 모두 Super Mini (11/25 도착 2개)** — XIAO는 쓰지 않음, `MICS 4` (기본: 왼쪽 쌍 GPIO13, 오른쪽 쌍 GPIO12, 힌지 L/R→GND, 귀 L/R→3V3; 힌지 2개만 달면 `MICS 2`). ESP32-CAM은 보드마다 `CAM_SIDE 'L'` / `'R'` → `vovi-cam-left.local` / `vovi-cam-right.local`.
 - 노트북: `--hearing-cam vovi-cam-left.local,vovi-cam-right.local` (쉼표로 여러 개 = 더 잘 보이는 쪽, `glasses_cam.BestOfCameras`, 테스트 `tests/test_best_camera.py`).
   마이크 방향 `vovi_hud/glasses_mic.py`: 실측 보안경 위치 (4개 = 360°, 2개 = −90~+90°), `tests/test_glasses_mic.py`.
-- **11/27: 청인용 화면 보드 = ESP32-S3 DevKitC-1** (청인용 Super Mini 충전부 고장, 잘 되는 Super Mini는 농인용). 펌웨어·GPIO 그대로, 배터리 → DevKitC-1 5V 핀 + XIAO BAT+/BAT−, 충전은 XIAO USB-C.
-- 배선 `drawings/wiring_deaf.png` (마이크 4), `drawings/wiring_hearing.png` (DevKitC-1 + 카메라 1 + 전원용 XIAO 1, 스위치 없음). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
+- **11/27: 청인용 화면 보드 = ESP32-S3 DevKitC-1** (청인용 Super Mini 충전부 고장, 잘 되는 Super Mini는 농인용). 펌웨어·GPIO 그대로, 카메라 3.3 V = **DevKitC-1 #2** (XIAO 없음, `vovi_cam_power_sleep`). 배터리 → 두 DevKitC-1의 5V 핀. 충전은 배터리 커넥터를 농인용 Super Mini에 꽂아서.
+- 배선 `drawings/wiring_deaf.png` (마이크 4), `drawings/wiring_hearing.png` (DevKitC-1 #1 화면 + #2 카메라 전원 + 카메라 1, 스위치 없음). 미리보기 `cad/preview_final_{hearing,deaf}.png`.
 - 청인용 전류: 카메라 2 × 약 0.2 A + 보드 약 0.1 A ≈ 0.5 A → 602535 (500 mAh)면 **약 1시간**. 선발전 하루를 버티려면 1000 mAh 이상 또는 예비 배터리.
 - 카메라 포드 위치: 양쪽 옆 가리개 바깥, 렌즈가 눈보다 12 mm 앞(렌즈 모서리 옆), 바닥이 받침 다리보다 위. **포드 크기는 핀헤더 측정 후 다시 설계** (지금은 자리만).
 
