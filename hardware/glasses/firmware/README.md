@@ -74,8 +74,9 @@
 - 배선: LCD CS 1 · BLK 2 · SCL 4 · SDA 5 · DC 6 · RES 7 · 마이크 SCK 10 · WS 11 · SD 오른쪽 12 / 왼쪽 13 (L/R: 앞 → GND, 뒤 → 3V3) ·
   모터 GPIO → 1 kΩ → NPN 베이스, 모터 + → 5V 핀, − → 컬렉터, 이미터 → GND, 1N4148 (띠 → 5V).
 - PSRAM 없는 모델(N8)도 된다: "PSRAM Disabled"로 올리면 화면 버퍼를 내부 RAM에서 잡는다. R8 모델은 "OPI PSRAM".
-- **2026-11-27 주의: 이 Mac의 ESP32 보드 패키지가 4.0.0으로 올라가 있어 이 스케치가 컴파일되지 않는다** (GFX Library 1.6.9 안에서 오류).
-  보드 매니저에서 esp32를 **3.3.11**로 되돌리면 된다 (이전 빌드는 모두 3.3.11).
+- **ESP32 보드 패키지는 3.3.11** (4.0.0에서는 GFX Library 1.6.9 안에서 컴파일 오류 → 2026-11-27 3.3.11로 되돌림).
+  컴파일 확인 (3.3.11, GFX 1.6.9, `BOARD 2`, `BENCH 1`): 보드 A (`ROLE 0`) 1,018 KB (PSRAM 없음) / 1,023 KB (OPI) ·
+  보드 B (`ROLE 1`) 987 KB / 993 KB. Tools: 보드 "ESP32S3 Dev Module", USB CDC On Boot "Enabled". 실기 테스트는 아직.
 ```bash
 .venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-bench-lcd.local --hearing-glasses vovi-bench-toled.local --hearing-res 128x64 --hearing-cam local --haptics
 .venv/bin/python -m vovi_hud.glasses_mic vovi-bench-lcd.local    # 마이크 4개 소리 크기·방향 (다른 터미널)
