@@ -44,6 +44,10 @@
 //           laptop webcam with --hearing-cam local)                      (mDNS vovi-hearing.local)
 #define BOARD 1
 #define ROLE 0
+// BENCH 1 = breadboard demo (no glasses, 11/28): display only - the laptop's own mic and webcam feed it.
+//   ROLE 0 -> LCD (mDNS vovi-bench-lcd.local), ROLE 1 -> transparent OLED (vovi-bench-toled.local), so the
+//   names never clash with the glasses. No mics, no motors, OLED upright (flex cable down).
+#define BENCH 0
 #define EYES 1                  // 1 = monocular, 2 = binocular (binocular needs D4 for the 2nd CS: MICS 0)
 #define ROTATION 0              // 0 = glasses (240x280 portrait); watch: 1 or 3 (280x240 landscape)
 #define HAS_CAMERA 0            // 1 = hearing person's glasses: XIAO ESP32S3 Sense (camera board attached)
@@ -65,7 +69,7 @@
 //    PIN_MIC_SD_R the same way. Channel order: 1 left front, 2 left back, 3 right front, 4 right back.
 // 2: only the two hinge mics on PIN_MIC_SD_R (left hinge L/R -> GND, right hinge L/R -> 3V3): left / right only.
 // 0: no mics.
-#if ROLE == 1
+#if ROLE == 1 || BENCH
 #define MICS 0
 #else
 #define MICS 4                  // 0 = no mics soldered yet (the display and motors still work); 2 = hinge mics only
@@ -128,8 +132,8 @@
 #endif
 
 // ---- vibration motors (hardware/haptics/README.md): NPN transistor per motor, PWM on the free pins
-#if ROLE == 1
-#define HAPTICS 0               // hearing glasses: no motors
+#if ROLE == 1 || BENCH
+#define HAPTICS 0               // hearing glasses / breadboard: no motors
 #else
 #define HAPTICS 1               // 0 = no motors attached
 #endif
@@ -159,7 +163,7 @@ const int MOTOR_PIN[MOTORS] = {PIN_MOTOR_R, PIN_MOTOR_L};   // right temple, lef
 #ifndef TOLED
 #define TOLED (ROLE == 1)
 #endif
-#define OLED_FLIP 1             // 1 = glass upside down (flex cable at the top); 0 = flex cable at the bottom
+#define OLED_FLIP (!BENCH)      // 1 = glass upside down (flex cable at the top); 0 = flex cable at the bottom
 #if TOLED
 #undef DISPLAY_ST7789_280
 #define DISPLAY_SSD1309_128x64
@@ -472,7 +476,7 @@ void setup() {
   WiFi.setSleep(false);                         // no power-save pauses: steady frame timing
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   while (WiFi.status() != WL_CONNECTED) delay(200);
-  MDNS.begin((HAS_CAMERA || ROLE == 1) ? "vovi-hearing" : (ROTATION & 1) ? "vovi-watch" : "vovi-glasses");   // laptop can use <name>.local
+  MDNS.begin(BENCH ? (ROLE == 1 ? "vovi-bench-toled" : "vovi-bench-lcd") : (HAS_CAMERA || ROLE == 1) ? "vovi-hearing" : (ROTATION & 1) ? "vovi-watch" : "vovi-glasses");   // laptop can use <name>.local
   server.begin();
   server.setNoDelay(true);
 #if HAS_CAMERA

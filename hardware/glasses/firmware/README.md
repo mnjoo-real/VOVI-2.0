@@ -60,6 +60,21 @@
 그림: `../drawings/wiring_deaf.png` (농인용), `../drawings/wiring_hearing.png` (청인용). XIAO 배선은 `wiring_deaf_xiao.png` (`BOARD 0`).
 마이크를 아직 안 달았으면 `MICS 0` (화면·모터는 그대로 동작).
 
+### 브레드보드 시연 (2026-11-28, 안경과 별개): LCD + 투명 OLED — 그림 `../drawings/wiring_bench.png`
+노트북 마이크 → 자막·수어 아바타 → **LCD (보드 A)**, 노트북 카메라 → 수어 인식 텍스트 → **투명 OLED (보드 B)**. 보드는 화면만 받는다.
+| 보드 | `vovi_glasses_display` 설정 | mDNS |
+|---|---|---|
+| A: Super Mini + 1.69" LCD | `BOARD 1`, `ROLE 0`, **`BENCH 1`** | `vovi-bench-lcd.local` |
+| B: Super Mini + 투명 OLED 드라이버 | `BOARD 1`, `ROLE 1`, **`BENCH 1`** | `vovi-bench-toled.local` |
+
+- `BENCH 1`: 마이크·모터 끔, OLED 바로 세움(FPC 아래, `OLED_FLIP 0`), 안경과 이름이 겹치지 않음 → 안경을 켜 둬도 된다.
+- 배선 (두 보드 같음): CS 1 · BLK 2 (LCD만) · SCL/CLK 4 · SDA/DIN 5 · DC 6 · RES/RST 7 · VCC → 3V3 · GND → GND.
+- 전원: 각 보드 USB-C (노트북 USB 또는 보조배터리). 5V 핀은 쓰지 않음. DevKitC-1도 GPIO 번호 그대로.
+```bash
+.venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-bench-lcd.local --hearing-glasses vovi-bench-toled.local --hearing-res 128x64 --hearing-cam local
+```
+- `.local`이 안 잡히면 각 화면에 뜬 IP를 그대로 넣는다. OLED가 거꾸로 보이면 `OLED_FLIP`을 1로.
+
 ### 청인용 (2026-11-24): 화면 = ESP32-S3 Super Mini, 카메라 = ESP32-CAM — 그림 `../drawings/wiring_hearing.png`
 | 보드 | 스케치 | Arduino 설정 |
 |---|---|---|

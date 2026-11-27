@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
+<title>VoVi 브레드보드 시연 배선도 — 1.69" LCD (농인용 화면) + 투명 OLED (청인용 화면), 각각 ESP32-S3 Super Mini, 노트북 마이크·카메라 → Wi-Fi</title>
+<rect width="1200" height="900" fill="#ffffff"/>
+<text x="600" y="34" text-anchor="middle" font-size="20" font-weight="600" fill="#2C2C2A">VoVi 브레드보드 시연 — LCD + 투명 OLED (안경 없이)</text>
+<text x="600" y="58" text-anchor="middle" font-size="13" fill="#5F5E5A">노트북이 마이크·카메라로 받아 처리하고, 화면만 Wi-Fi로 각 보드에 보낸다 · 보드 2개는 서로 연결하지 않음</text>
+<rect x="250" y="78" width="700" height="120" rx="10" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="600" y="102" text-anchor="middle" font-size="15" font-weight="600" fill="#2C2C2A">노트북 (vovi_hud.app)</text>
+<g font-size="13" fill="#2C2C2A"><text x="270" y="132"><tspan font-weight="600">노트북 마이크</tspan> → 음성 인식 → 자막 + 수어 아바타</text><text x="270" y="154" fill="#5F5E5A">= 농인용 정보 → LCD</text><text x="930" y="132" text-anchor="end"><tspan font-weight="600">노트북 카메라</tspan> → 수어 인식 → 텍스트</text><text x="930" y="154" text-anchor="end" fill="#5F5E5A">= 청인용 정보 → 투명 OLED</text><text x="600" y="184" text-anchor="middle" font-size="12" fill="#5F5E5A">같은 Wi-Fi (휴대폰 핫스팟 가능) · 포트 3333 · JPEG 프레임</text></g>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#534AB7"/></marker></defs>
+<rect x="20" y="225" width="570" height="520" rx="12" fill="none" stroke="#D3D1C7" stroke-width="1"/>
+<text x="40" y="252" font-size="16" font-weight="600" fill="#2C2C2A">① 농인용 화면 — 1.69" LCD</text>
+<text x="40" y="272" font-size="12.5" fill="#5F5E5A">보드 A · 펌웨어 BENCH 1, ROLE 0 · vovi-bench-lcd.local</text>
+<rect x="40" y="300" width="150" height="300" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"/>
+<text x="115" y="324" text-anchor="middle" font-size="14" font-weight="600" fill="#0C447C">1.69" LCD</text>
+<text x="180" y="360" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">GND</text>
+<text x="180" y="390" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">VCC</text>
+<text x="180" y="420" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">SCL</text>
+<text x="180" y="450" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">SDA</text>
+<text x="180" y="480" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">RES</text>
+<text x="180" y="510" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">DC</text>
+<text x="180" y="540" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">CS</text>
+<text x="180" y="570" text-anchor="end" font-size="13" font-weight="500" fill="#0C447C">BLK</text>
+<rect x="423" y="316" width="44" height="16" rx="3" fill="#B4B2A9"/><text x="445" y="328" text-anchor="middle" font-size="10" fill="#2C2C2A">USB-C</text>
+<rect x="345" y="330" width="200" height="300" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.8"/>
+<text x="445" y="622" text-anchor="middle" font-size="12.5" font-weight="600" fill="#27500A">ESP32-S3 Super Mini</text>
+<text x="355" y="365" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">43</text>
+<text x="535" y="365" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">5V</text>
+<text x="355" y="395" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">44</text>
+<text x="535" y="395" text-anchor="end" font-size="13" font-weight="600" fill="#085041">GND</text>
+<text x="355" y="425" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 1</text>
+<text x="535" y="425" text-anchor="end" font-size="13" font-weight="600" fill="#085041">3V3</text>
+<text x="355" y="455" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 2</text>
+<text x="535" y="455" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">13</text>
+<text x="355" y="485" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">3</text>
+<text x="535" y="485" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">12</text>
+<text x="355" y="515" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 4</text>
+<text x="535" y="515" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">11</text>
+<text x="355" y="545" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 5</text>
+<text x="535" y="545" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">10</text>
+<text x="355" y="575" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 6</text>
+<text x="535" y="575" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">9</text>
+<text x="355" y="605" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 7</text>
+<text x="535" y="605" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">8</text>
+<path d="M445 316 L445 296" stroke="#5F5E5A" stroke-width="3"/>
+<text x="437" y="308" text-anchor="end" font-size="11.5" fill="#5F5E5A">USB 전원만 (노트북·보조배터리)</text>
+<rect x="35" y="685" width="540" height="10" rx="2" fill="#FBEAEA" stroke="#A32D2D" stroke-width="0.8"/>
+<rect x="35" y="707" width="540" height="10" rx="2" fill="#ECECEA" stroke="#2C2C2A" stroke-width="0.8"/>
+<text x="40" y="681" font-size="11.5" font-weight="600" fill="#A32D2D">+ 레일 = 3V3</text>
+<text x="40" y="733" font-size="11.5" font-weight="600" fill="#2C2C2A">− 레일 = GND</text>
+<path d="M545 420 L557 420 L557 690" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M545 420 L557 420 L557 690" stroke="#A32D2D" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="557" cy="690" r="4" fill="#A32D2D"/>
+<path d="M545 390 L567 390 L567 712" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M545 390 L567 390 L567 712" stroke="#2C2C2A" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="567" cy="712" r="4" fill="#2C2C2A"/>
+<path d="M190 355 L208 355 L208 712" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 355 L208 355 L208 712" stroke="#2C2C2A" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="208" cy="712" r="4" fill="#2C2C2A"/>
+<path d="M190 385 L198 385 L198 690" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 385 L198 385 L198 690" stroke="#A32D2D" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="198" cy="690" r="4" fill="#A32D2D"/>
+<path d="M190 415 L225 415 L225 510 L345 510" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 415 L225 415 L225 510 L345 510" stroke="#BA7517" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M190 445 L245 445 L245 540 L345 540" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 445 L245 445 L245 540 L345 540" stroke="#185FA5" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M190 475 L265 475 L265 600 L345 600" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 475 L265 475 L265 600 L345 600" stroke="#D4537E" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M190 505 L285 505 L285 570 L345 570" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 505 L285 505 L285 570 L345 570" stroke="#3B6D11" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M190 535 L305 535 L305 420 L345 420" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 535 L305 535 L305 420 L345 420" stroke="#7F77DD" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M190 565 L325 565 L325 450 L345 450" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M190 565 L325 565 L325 450 L345 450" stroke="#0F6E56" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<text x="40" y="720" font-size="1" fill="none"> </text>
+<rect x="610" y="225" width="570" height="520" rx="12" fill="none" stroke="#D3D1C7" stroke-width="1"/>
+<text x="630" y="252" font-size="16" font-weight="600" fill="#2C2C2A">② 청인용 화면 — 투명 OLED</text>
+<text x="630" y="272" font-size="12.5" fill="#5F5E5A">보드 B · 펌웨어 BENCH 1, ROLE 1 · vovi-bench-toled.local</text>
+<rect x="630" y="300" width="150" height="270" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="705" y="324" text-anchor="middle" font-size="14" font-weight="600" fill="#3C3489">투명 OLED 드라이버</text>
+<text x="770" y="360" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">VCC</text>
+<text x="770" y="390" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">GND</text>
+<text x="770" y="420" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">DIN</text>
+<text x="770" y="450" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">CLK</text>
+<text x="770" y="480" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">CS</text>
+<text x="770" y="510" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">DC</text>
+<text x="770" y="540" text-anchor="end" font-size="13" font-weight="500" fill="#3C3489">RST</text>
+<rect x="1013" y="316" width="44" height="16" rx="3" fill="#B4B2A9"/><text x="1035" y="328" text-anchor="middle" font-size="10" fill="#2C2C2A">USB-C</text>
+<rect x="935" y="330" width="200" height="300" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.8"/>
+<text x="1035" y="622" text-anchor="middle" font-size="12.5" font-weight="600" fill="#27500A">ESP32-S3 Super Mini</text>
+<text x="945" y="365" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">43</text>
+<text x="1125" y="365" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">5V</text>
+<text x="945" y="395" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">44</text>
+<text x="1125" y="395" text-anchor="end" font-size="13" font-weight="600" fill="#085041">GND</text>
+<text x="945" y="425" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 1</text>
+<text x="1125" y="425" text-anchor="end" font-size="13" font-weight="600" fill="#085041">3V3</text>
+<text x="945" y="455" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">2</text>
+<text x="1125" y="455" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">13</text>
+<text x="945" y="485" text-anchor="start" font-size="11" font-weight="400" fill="#A8A69C">3</text>
+<text x="1125" y="485" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">12</text>
+<text x="945" y="515" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 4</text>
+<text x="1125" y="515" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">11</text>
+<text x="945" y="545" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 5</text>
+<text x="1125" y="545" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">10</text>
+<text x="945" y="575" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 6</text>
+<text x="1125" y="575" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">9</text>
+<text x="945" y="605" text-anchor="start" font-size="13" font-weight="600" fill="#085041">GPIO 7</text>
+<text x="1125" y="605" text-anchor="end" font-size="11" font-weight="400" fill="#A8A69C">8</text>
+<path d="M1035 316 L1035 296" stroke="#5F5E5A" stroke-width="3"/>
+<text x="1027" y="308" text-anchor="end" font-size="11.5" fill="#5F5E5A">USB 전원만 (노트북·보조배터리)</text>
+<rect x="625" y="685" width="540" height="10" rx="2" fill="#FBEAEA" stroke="#A32D2D" stroke-width="0.8"/>
+<rect x="625" y="707" width="540" height="10" rx="2" fill="#ECECEA" stroke="#2C2C2A" stroke-width="0.8"/>
+<text x="630" y="681" font-size="11.5" font-weight="600" fill="#A32D2D">+ 레일 = 3V3</text>
+<text x="630" y="733" font-size="11.5" font-weight="600" fill="#2C2C2A">− 레일 = GND</text>
+<path d="M1135 420 L1147 420 L1147 690" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M1135 420 L1147 420 L1147 690" stroke="#A32D2D" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="1147" cy="690" r="4" fill="#A32D2D"/>
+<path d="M1135 390 L1157 390 L1157 712" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M1135 390 L1157 390 L1157 712" stroke="#2C2C2A" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="1157" cy="712" r="4" fill="#2C2C2A"/>
+<path d="M780 355 L788 355 L788 690" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 355 L788 355 L788 690" stroke="#A32D2D" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="788" cy="690" r="4" fill="#A32D2D"/>
+<path d="M780 385 L798 385 L798 712" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 385 L798 385 L798 712" stroke="#2C2C2A" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<circle cx="798" cy="712" r="4" fill="#2C2C2A"/>
+<path d="M780 415 L815 415 L815 540 L935 540" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 415 L815 415 L815 540 L935 540" stroke="#185FA5" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M780 445 L835 445 L835 510 L935 510" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 445 L835 445 L835 510 L935 510" stroke="#BA7517" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M780 475 L855 475 L855 420 L935 420" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 475 L855 475 L855 420 L935 420" stroke="#7F77DD" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M780 505 L875 505 L875 570 L935 570" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 505 L875 505 L875 570 L935 570" stroke="#3B6D11" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<path d="M780 535 L895 535 L895 600 L935 600" stroke="#ffffff" stroke-width="6.5" fill="none" stroke-linejoin="round"/>
+<path d="M780 535 L895 535 L895 600 L935 600" stroke="#D4537E" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<text x="630" y="720" font-size="1" fill="none"> </text>
+<text x="705" y="606" text-anchor="middle" font-size="11.5" fill="#5F5E5A">투명 유리판은 FPC로 드라이버에</text>
+<path d="M420 198 L465 290" stroke="#534AB7" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arr)"/>
+<text x="430.5" y="248.0" text-anchor="end" font-size="12.5" font-weight="600" fill="#3C3489">Wi-Fi → 보드 A</text>
+<path d="M900 198 L1035 290" stroke="#534AB7" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arr)"/>
+<text x="955.5" y="248.0" text-anchor="end" font-size="12.5" font-weight="600" fill="#3C3489">Wi-Fi → 보드 B</text>
+<g font-size="12.5" fill="#2C2C2A">
+<text x="30" y="778">· 두 보드 모두 같은 GPIO: CS 1 · BLK 2 (LCD만) · SCL/CLK 4 · SDA/DIN 5 · DC 6 · RES/RST 7 · VCC → 3V3 · GND → GND (5V 핀 쓰지 않음)</text>
+<text x="30" y="800">· 브레드보드 하나에 꽂는다면 + / − 레일을 가운데에서 끊어 보드 A·B 쪽을 따로 (각자 USB에서 전원) — GND만 이어져도 문제는 없음</text>
+<text x="30" y="822">· DevKitC-1을 쓰면 GPIO 번호 그대로 (1 · 2는 오른쪽 줄, 4~7은 왼쪽 줄) — 폭이 넓어 브레드보드 한쪽 구멍이 다 가려지니 점퍼(암-수)로</text>
+<text x="30" y="854" font-size="12.5" font-weight="600" fill="#3C3489">노트북: .venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-bench-lcd.local --hearing-glasses vovi-bench-toled.local --hearing-res 128x64 --hearing-cam local</text>
+</g>
+<rect x="30" y="874" width="22" height="5" fill="#2C2C2A"/><text x="58" y="881" font-size="11.5" fill="#5F5E5A">GND</text>
+<rect x="128" y="874" width="22" height="5" fill="#A32D2D"/><text x="156" y="881" font-size="11.5" fill="#5F5E5A">3V3</text>
+<rect x="226" y="874" width="22" height="5" fill="#BA7517"/><text x="254" y="881" font-size="11.5" fill="#5F5E5A">SCL/CLK</text>
+<rect x="324" y="874" width="22" height="5" fill="#185FA5"/><text x="352" y="881" font-size="11.5" fill="#5F5E5A">SDA/DIN</text>
+<rect x="422" y="874" width="22" height="5" fill="#D4537E"/><text x="450" y="881" font-size="11.5" fill="#5F5E5A">RES/RST</text>
+<rect x="520" y="874" width="22" height="5" fill="#3B6D11"/><text x="548" y="881" font-size="11.5" fill="#5F5E5A">DC</text>
+<rect x="618" y="874" width="22" height="5" fill="#7F77DD"/><text x="646" y="881" font-size="11.5" fill="#5F5E5A">CS</text>
+<rect x="716" y="874" width="22" height="5" fill="#0F6E56"/><text x="744" y="881" font-size="11.5" fill="#5F5E5A">BLK</text>
+</svg>
