@@ -82,6 +82,12 @@ class BoardLink:
         with self._wlock:
             self.ser.write(b"VOF1" + bytes([screen]) + bitmap)
 
+    def send_motors(self, amps, hold_ms: int = 300):
+        """4 motor amplitudes 0..255 (motor 1..4 = by mic 1..4); the board stops them after hold_ms."""
+        a = bytes(int(max(0, min(255, v))) for v in amps)
+        with self._wlock:
+            self.ser.write(b"VOH1" + a + struct.pack("<H", hold_ms))
+
     def set_gain(self, shift: int = 13):
         """32-bit I2S slot >> shift before mu-law (lower = louder)."""
         with self._wlock:

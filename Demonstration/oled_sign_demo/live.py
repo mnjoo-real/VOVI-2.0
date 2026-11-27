@@ -2,7 +2,8 @@
 
     board mics (4 ch) --USB serial--> mono mix --> AudioPipeline (VAD + SenseVoice/Whisper STT)
       -> GlossTranslator -> SignPlayer -> SvgRenderer (same as the glasses LCD)
-      --USB serial--> OLED1 avatar (word card when a word has no sign), OLED2 caption + mic level
+      --USB serial--> OLED1 avatar (word card when a word has no sign), OLED2 caption + L/R vibration bars
+    board mics (4 ch) -> loud_haptics (loudness left vs right) -> vibration motors on GPIO 13-16
 
 Run from the repo root, board on its CP2102 (UART) USB port with vovi_oled_sign flashed:
     .venv/bin/python Demonstration/oled_sign_demo/live.py
@@ -25,7 +26,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE))
-from board_link import BoardLink, dbfs  # noqa: E402
+from board_link import BoardLink  # noqa: E402
+from loud_haptics import LoudnessHaptics, send as send_motors  # noqa: E402
 from make_frames import FONT, H, W, pages, to_oled  # noqa: E402
 from vovi_hud import lang as LANG  # noqa: E402
 from vovi_hud.audio import AudioPipeline  # noqa: E402
@@ -46,6 +48,7 @@ class BoardAudio(AudioPipeline):
         super().__init__(**kw)
         self.link = link
         self.mics = [m - 1 for m in mics]
+        self.ready = False                                # the main loop feeds _feed() once the model is up
         # INMP441 + ESP32 I2S: slow DC drift (0-3 Hz) dominates the raw level -> 100 Hz high-pass
         self._sos = butter(4, 100, "hp", fs=16000, output="sos")
         self._zi = sosfilt_zi(self._sos) * 0.0
@@ -61,7 +64,7 @@ class BoardAudio(AudioPipeline):
         except Exception as e:  # noqa: BLE001
             self.events.put(("error", f"STT load failed: {e}"))
             return
-        self.link.on_audio = self._feed
+        self.ready = True
         print("[audio] board microphones started")
         self._loop()
 
@@ -88,8 +91,7 @@ def wrap(d: ImageDraw.ImageDraw, text: str, f, width: int, max_lines: int) -> li
     return lines[-max_lines:]          # newest words stay visible
 
 
-def caption_screen(text: str | None, gloss: str | None, level_db: float, floor_db: float, speaking: bool,
-                   status: str) -> Image.Image:
+def caption_screen(text: str | None, gloss: str | None, amp, speaking: bool, status: str) -> Image.Image:
     img = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(img)
     top = f"[{gloss}]" if gloss else status
@@ -100,13 +102,14 @@ def caption_screen(text: str | None, gloss: str | None, level_db: float, floor_d
         y0 = 33 - 9 * (len(lines) - 1)
         for i, ln in enumerate(lines):
             d.text((W // 2, y0 + 18 * i), ln, font=f, fill=1, anchor="mm")
-    # mic level bar (bottom): -60..-10 dBFS, tick at the VAD threshold
-    x = int(np.clip((level_db + 60) / 50, 0, 1) * 112)
-    d.rectangle((4, 58, 123, 62), outline=1)
-    if x > 0:
-        d.rectangle((6, 60, 6 + x, 60), fill=1)
-    th = int(np.clip((floor_db + 10 + 60) / 50, 0, 1) * 112) + 6
-    d.line((th, 56, th, 57), fill=1)
+    # vibration bars (bottom): left motors grow left from the centre, right motors grow right
+    d.rectangle((2, 57, 125, 62), outline=1)
+    d.line((63, 55, 63, 62), fill=1)
+    left, right = max(amp[2], amp[3]), max(amp[0], amp[1])
+    if left > 0.02:
+        d.rectangle((62 - int(left * 58), 59, 62, 60), fill=1)
+    if right > 0.02:
+        d.rectangle((64, 59, 64 + int(right * 58), 60), fill=1)
     if speaking:
         d.ellipse((0, 0, 5, 5), fill=1)
     return img
@@ -135,6 +138,8 @@ def main():
     ap.add_argument("--style", default="sketch", choices=list(PRESETS))
     ap.add_argument("--say", default=None, help="skip the mics: play this sentence (test the sign path)")
     ap.add_argument("--say-s", type=float, default=10.0, help="--say: seconds to run")
+    ap.add_argument("--haptics", choices=["side", "mic", "off"], default="side",
+                    help="loudness -> vibration: side = left/right pairs, mic = each motor by its own mic")
     a = ap.parse_args()
 
     L = LANG.get("ko")
@@ -148,6 +153,7 @@ def main():
 
     link = BoardLink(a.port)
     link.set_gain(a.shift)
+    hp = LoudnessHaptics("side" if a.haptics == "off" else a.haptics)
     audio = None
     if a.say is None:
         audio = BoardAudio(link, mics=a.mics, model_size=a.stt_model or STT_DEFAULT, cpu_threads=a.stt_threads,
@@ -155,9 +161,15 @@ def main():
                            prosody=False, speaker_id=False)
         audio.start()
 
+    def on_audio(pcm):
+        hp.feed(pcm)
+        if audio is not None and audio.ready:
+            audio._feed(pcm)
+    link.on_audio = on_audio
+
     caption: tuple[str, float] | None = None
     partial: str | None = None
-    level, floor, speaking = -90.0, -50.0, False
+    speaking = False
     status = "STT 로딩 중" if audio else "테스트"
     sent = [b"", b""]
     last_send = [0.0, 0.0]
@@ -186,7 +198,6 @@ def main():
                     break
                 k = ev[0]
                 if k == "level":
-                    level, floor = ev[1], ev[2]
                     status = "듣는 중"
                 elif k == "vad_start":
                     speaking = True
@@ -202,8 +213,8 @@ def main():
                 elif k == "error":
                     status = "오류"
                     print("[error]", ev[1], flush=True)
-            if audio is None:
-                level = dbfs(float(np.mean(link.rms[[m - 1 for m in a.mics]])))
+            amp = hp.amplitudes() if a.haptics != "off" else np.zeros(4)
+            send_motors(link, amp)
 
             frame, token, _ = player.tick()
             img, _ = renderer.draw(frame, style)
@@ -213,7 +224,7 @@ def main():
             now = time.monotonic()
             text = partial + " …" if partial else (caption[0] if caption and caption[1] > now else None)
             gloss = token.label if token is not None and token.clip is not None else None
-            cap = caption_screen(text, gloss, level, floor, speaking, status)
+            cap = caption_screen(text, gloss, amp, speaking, status)
 
             for scr, im in ((0, av), (1, cap)):
                 b = pages(im)
@@ -229,6 +240,8 @@ def main():
     finally:
         if audio is not None:
             audio.stop()
+        send_motors(link, np.zeros(4), 0)
+        time.sleep(0.1)
         link.close()
 
 

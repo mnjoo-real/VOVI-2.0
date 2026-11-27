@@ -13,12 +13,16 @@
 // I2S1 runs as a slave reading those same pins - so both buses sample on the same clock edges.
 // Both screens are mirrored left-right in the SSD1306 (segment remap) because they are viewed
 // through a reflector; MIRROR 0 = normal.
+// Vibration motors (NPN per motor, as hardware/haptics in VOVI-2.0), PWM 20 kHz on
+//   GPIO13 motor 1 right front · GPIO14 motor 2 right back · GPIO15 motor 3 left front · GPIO16 motor 4 left back
+// (motor i sits by mic i). They stop by themselves when the Mac sends nothing for the hold time.
 // GPIO19/20 are the native USB pins: flash through the UART (CP2102) port.
 //
 // Serial protocol (little-endian):
 //   audio  board->Mac : "VOB1" u16 n, u16 rms[4], u8 ulaw[n][4] (mic1..4 interleaved),
 //                       each mic 1-pole DC-blocked (INMP441 drift) before the mu-law step
 //   frame  Mac->board : "VOF1" u8 screen(0/1), u8 bitmap[1024] (SSD1306 page format)
+//   motors Mac->board : "VOH1" u8 amp[4] (motor 1..4, 0..255), u16 hold ms (motors off after it)
 //   gain   Mac->board : "VOM1" u8 unused (mic mix is done on the Mac), u8 gain shift (8..20)
 //   probe  Mac->board : "VOP1" u8 bits: bit0 pull-up on SD GPIO6 (mic1/2), bit1 on SD GPIO10 (mic3/4).
 //                       A slot no mic drives then reads all ones instead of 0 (wiring diagnosis).
@@ -48,6 +52,14 @@ static uint8_t rx[1024];
 static volatile uint32_t lastFrameMs = 0;
 static volatile uint8_t gainShift = 13;   // 32-bit slot >> 13 = 24-bit sample x 8 in int16 range
 static i2s_chan_handle_t rxch[2];
+static const int MOTOR_PIN[4] = {13, 14, 15, 16};
+static const int MOTOR_MAX_DUTY = 150;    // of 255: ~60 % of 5 V = ~3 V average (3 V coin motors)
+static const int MOTOR_PWM_HZ = 20000;    // above hearing: no whine
+static uint32_t motorUntil = 0;
+
+static void motorsSet(const uint8_t *amp) {
+  for (int i = 0; i < 4; ++i) ledcWrite(MOTOR_PIN[i], (uint32_t)amp[i] * MOTOR_MAX_DUTY / 255);
+}
 
 // ------------------------------------------------------------------ OLED
 static bool cmd(TwoWire &w, uint8_t c) {
@@ -173,6 +185,12 @@ static void pollSerial() {
       if (readExact(rx, 1024, 500) != 1024) continue;
       lastFrameMs = millis() | 1;
       if (ok[screen]) oledShow(screen == 0 ? Wire : Wire1, rx);
+    } else if (win == 0x564F4831) {     // "VOH1"
+      win = 0;
+      uint8_t m[6];
+      if (readExact(m, 6, 200) != 6) continue;
+      motorsSet(m);
+      motorUntil = millis() + (m[4] | (m[5] << 8));
     } else if (win == 0x564F5031) {     // "VOP1"
       win = 0;
       uint8_t m;
@@ -197,6 +215,7 @@ void setup() {
   Wire1.begin(19, 20, 400000);
   ok[0] = oledInit(Wire);
   ok[1] = oledInit(Wire1);
+  for (int i = 0; i < 4; ++i) { ledcAttach(MOTOR_PIN[i], MOTOR_PWM_HZ, 8); ledcWrite(MOTOR_PIN[i], 0); }
   micsInit();
   xTaskCreatePinnedToCore(audioTask, "mic", 8192, NULL, 5, NULL, 1);
 }
@@ -205,6 +224,11 @@ void loop() {
   static int f = 0;
   static uint32_t next = 0;
   pollSerial();
+  if (motorUntil && (int32_t)(millis() - motorUntil) > 0) {
+    static const uint8_t off[4] = {0, 0, 0, 0};
+    motorsSet(off);
+    motorUntil = 0;
+  }
   bool online = lastFrameMs && millis() - lastFrameMs < OFFLINE_MS;
   if (online || (int32_t)(millis() - next) < 0) { delay(1); return; }
   next = millis() + FRAME_MS;
