@@ -163,7 +163,20 @@ class App:
             idx = args.hearing_local
             sense = SenseCamera(args.sense_size, args.sense_kb, args.sense_fps, args.sense_hfov,
                                 args.cam_hfov) if args.sense_sim else None
-            self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, sense)
+            if args.hearing_cam and args.hearing_cam.split(":")[0] != "local":
+                # ESP32-CAM over Wi-Fi feeds the recogniser, the laptop window stands in for the hearing
+                # glasses' display (11/28 demo: --hearing-local --hearing-cam vovi-cam-right.local)
+                from .glasses_cam import PORT as CPORT, GlassesCamera
+                addrs = args.hearing_cam.split(",")
+                cams = [GlassesCamera(h, int(p or CPORT), args.hearing_cam_rotate)
+                        for h, _, p in (a.strip().partition(":") for a in addrs)]
+                if len(cams) == 1:
+                    self.hcam = cams[0]
+                else:
+                    from .glasses_cam import BestOfCameras
+                    self.hcam = BestOfCameras(cams, [a.split(".")[0].split(":")[0] for a in addrs])
+            else:
+                self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, sense)
             self.hlink = LocalDisplay()
             args.recog = True
         # VoVi Watch (hardware/watch): one 280x240 landscape LCD on the wrist, role deaf (captions + avatar)
