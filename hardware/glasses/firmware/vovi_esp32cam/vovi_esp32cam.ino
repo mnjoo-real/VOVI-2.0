@@ -19,7 +19,7 @@
 #include "esp_camera.h"
 #include "secrets.h"            // WIFI_SSID, WIFI_PASS
 
-#define CAM_SIDE 'L'            // 'L' = left side of the hearing glasses, 'R' = right (upload once per board)
+#define CAM_SIDE 'R'            // 'L' = left side of the hearing glasses, 'R' = right (upload once per board)
 #define CAM_SIZE FRAMESIZE_VGA  // 640x480 (QVGA 320x240 if Wi-Fi is weak)
 #define CAM_QUALITY 14          // JPEG 0-63, lower = better (~25-40 KB per VGA frame)
 #define CAM_VFLIP 0             // 1 if the picture is upside down in the pod
