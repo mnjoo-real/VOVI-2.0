@@ -1,8 +1,8 @@
 """Bake VoVi sign clips into frames for the two 128x64 SSD1306 OLEDs (VOVI-1.0 board).
 
-OLED1: the VoVi avatar (vovi_hud.sign.svgrender.SvgRenderer, same bare/black renderer as the
+OLED2: the VoVi avatar (vovi_hud.sign.svgrender.SvgRenderer, same bare/black renderer as the
 glasses LCD) playing the AI-Hub clip from data/signs/<word>.json.
-OLED2: Korean caption of the current word + progress bar (bar is drawn by the firmware).
+OLED1: Korean caption of the current word + progress bar (bar is drawn by the firmware).
 
 Run from the repo root:
     .venv/bin/python Demonstration/oled_sign_demo/make_frames.py [--words 안녕하세요 감사합니다]
