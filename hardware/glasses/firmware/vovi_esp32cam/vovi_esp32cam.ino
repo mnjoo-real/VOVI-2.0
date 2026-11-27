@@ -26,6 +26,8 @@
 #define CAM_HMIRROR 0           // 1 if it is mirrored
 #define CAM_PORT 3334
 #define PIN_FLASH_LED 4         // the bright white LED: kept off
+#define CAM_TX_POWER WIFI_POWER_11dBm  // lower Wi-Fi transmit power = smaller current bursts (camera reset on
+                                       // "Brownout detector was triggered"); the laptop is a few metres away
 
 bool cameraBegin() {
   camera_config_t c = {};
@@ -72,6 +74,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.setTxPower(CAM_TX_POWER);
   while (WiFi.status() != WL_CONNECTED) delay(200);
   MDNS.begin(CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
   camServer.begin();
