@@ -264,7 +264,7 @@ class App:
                 self.sentence.add("워밍업")                               # load Kiwi now, not at the first sign
                 self.sentence.glosses = []
             print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
-                  f"camera {('laptop (hearing side)' if self.args.hearing_local is not None else 'hearing glasses') if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
+                  f"camera {(('Wi-Fi camera ' + (self.args.hearing_cam or 'hearing glasses')) if hasattr(self.hcam, 'addr') or not hasattr(self.hcam, 'index') else 'laptop (hearing side)') if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
