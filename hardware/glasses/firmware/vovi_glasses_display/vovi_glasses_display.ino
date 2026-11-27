@@ -38,15 +38,18 @@
 // ---- configuration -----------------------------------------------------------------------
 // BOARD 1 = ESP32-S3 Super Mini (both glasses since 2026-11-24). Arduino: Tools > Board "ESP32S3 Dev Module",
 //           PSRAM "QSPI PSRAM", Flash Size "4MB", USB CDC On Boot "Enabled".
+// BOARD 2 = ESP32-S3 DevKitC-1: same LCD / mic pins as the Super Mini, the 4 motors on 15-18 (GPIO 44 is wired
+//           to the on-board USB-UART chip there). Arduino: "ESP32S3 Dev Module", PSRAM "OPI PSRAM" for R8
+//           modules (N8R8 / N16R8), else "Disabled" (the frame buffer then comes from internal RAM).
 // BOARD 0 = Seeed XIAO ESP32S3 (earlier plan; pin map kept)
 // ROLE  0 = deaf user's glasses: display + 2 vibration motors + 4 mics   (mDNS vovi-glasses.local)
 // ROLE  1 = hearing person's glasses: display only (camera = separate ESP32-CAM, ../vovi_esp32cam, or the
 //           laptop webcam with --hearing-cam local)                      (mDNS vovi-hearing.local)
 #define BOARD 1
 #define ROLE 0
-// BENCH 1 = breadboard demo (no glasses, 11/28): display only - the laptop's own mic and webcam feed it.
-//   ROLE 0 -> LCD (mDNS vovi-bench-lcd.local), ROLE 1 -> transparent OLED (vovi-bench-toled.local), so the
-//   names never clash with the glasses. No mics, no motors, OLED upright (flex cable down).
+// BENCH 1 = breadboard demo (no glasses, 11/28): ROLE 0 -> LCD + 4 mics + 4 motors (mDNS vovi-bench-lcd.local),
+//   ROLE 1 -> transparent OLED (vovi-bench-toled.local): names never clash with the glasses. OLED upright
+//   (flex cable down); motors run from the board's 5V pin (USB) instead of the battery -> lower duty.
 #define BENCH 0
 #define EYES 1                  // 1 = monocular, 2 = binocular (binocular needs D4 for the 2nd CS: MICS 0)
 #define ROTATION 0              // 0 = glasses (240x280 portrait); watch: 1 or 3 (280x240 landscape)
@@ -69,7 +72,7 @@
 //    PIN_MIC_SD_R the same way. Channel order: 1 left front, 2 left back, 3 right front, 4 right back.
 // 2: only the two hinge mics on PIN_MIC_SD_R (left hinge L/R -> GND, right hinge L/R -> 3V3): left / right only.
 // 0: no mics.
-#if ROLE == 1 || BENCH
+#if ROLE == 1
 #define MICS 0
 #else
 #define MICS 4                  // 0 = no mics soldered yet (the display and motors still work); 2 = hinge mics only
@@ -83,7 +86,26 @@
 // #define DISPLAY_SSD1309_128x64  // 1.51" 128x64 TRANSPARENT OLED (SSD1309, SPI) - hearing glasses 11/28: set automatically below
 
 // ---- wiring --------------------------------------------------------------------------------
-#if BOARD == 1
+#if BOARD == 2
+// ESP32-S3 DevKitC-1 (antenna up): left row 4 5 6 7 15 16 17 18 8 3 46 9 10 11 12 13 14, right row 43 44 1 2 ...
+// LCD 1 2 (right row) + 4-7, mics 10-13, motors 15-18 - all on the left row except CS / BLK.
+// Avoided: strapping 0 3 45 46, USB 19 20, UART 43 44 (USB-UART chip), PSRAM 35-37, RGB LED 38 / 48.
+#define PIN_CS_R   1
+#define PIN_BL     2
+#define PIN_SCK    4
+#define PIN_MOSI   5
+#define PIN_DC     6
+#define PIN_RST    7
+#define PIN_CS_L  -1
+#define PIN_MOTOR_R  15     // right FRONT
+#define PIN_MOTOR_RB 16     // right BACK
+#define PIN_MOTOR_L  17     // left FRONT
+#define PIN_MOTOR_LB 18     // left BACK
+#define PIN_MIC_SCK  10
+#define PIN_MIC_WS   11
+#define PIN_MIC_SD_R 12
+#define PIN_MIC_SD_L 13
+#elif BOARD == 1
 // ESP32-S3 Super Mini: the printed numbers ARE the GPIOs. LCD on the row 1-7, motors + mics on the row 8-13
 // (the other long edge). No strapping pins (0, 3, 45, 46), not the USB pins (19, 20), not UART0 (43, 44).
 #define PIN_CS_R   1
@@ -121,7 +143,7 @@
 #define PIN_MIC_SD_R  5  // D4  mic 3 + 4 (right temple)
 #define PIN_MIC_SD_L  1  // D0  mic 1 + 2 (left temple)
 #endif
-#if BOARD == 1 && EYES == 2
+#if BOARD >= 1 && EYES == 2
 #error "the Super Mini build is wired for one display: EYES 1"
 #endif
 #if BOARD == 0 && MICS > 0 && EYES == 2
@@ -132,15 +154,15 @@
 #endif
 
 // ---- vibration motors (hardware/haptics/README.md): NPN transistor per motor, PWM on the free pins
-#if ROLE == 1 || BENCH
-#define HAPTICS 0               // hearing glasses / breadboard: no motors
+#if ROLE == 1
+#define HAPTICS 0               // hearing glasses: no motors
 #else
 #define HAPTICS 1               // 0 = no motors attached
 #endif
 // 4 motors (final, 2026-11-25): front + back on each temple; the laptop's 4 amplitudes (R-front, R-back,
 // L-front, L-back) drive them one to one (phantom point along each temple, vovi_hud/haptics.py).
 // 2 motors: one per temple; each side's pair of amplitudes is merged with the energy model (sqrt(a^2 + b^2)).
-#if BOARD == 1
+#if BOARD >= 1
 #define MOTORS 4
 #else
 #define MOTORS 2                // XIAO: no pins left for the back motors next to the 4 mics
@@ -150,7 +172,11 @@ const int MOTOR_PIN[MOTORS] = {PIN_MOTOR_R, PIN_MOTOR_RB, PIN_MOTOR_L, PIN_MOTOR
 #else
 const int MOTOR_PIN[MOTORS] = {PIN_MOTOR_R, PIN_MOTOR_L};   // right temple, left temple
 #endif
+#if BENCH
+#define MOTOR_MAX_DUTY 150      // of 255: ~60 % of USB 5 V = ~3 V average (3 V coin motors)
+#else
 #define MOTOR_MAX_DUTY 180      // of 255: ~70 % of a 4.2 V battery = ~3 V average (3 V coin motors)
+#endif
 #define MOTOR_PWM_HZ   20000    // above hearing: no whine
 
 #define PORT      3333
@@ -469,7 +495,10 @@ void setup() {
 #else
   gfx->begin(40000000);                         // 40 MHz (datasheet max 62.5); use 20-27 MHz if long wires flicker
 #endif
-  for (int i = 0; i < EYES; i++) buf[i] = (uint8_t *)ps_malloc(MAX_JPEG);
+  for (int i = 0; i < EYES; i++) {
+    buf[i] = (uint8_t *)ps_malloc(MAX_JPEG);
+    if (!buf[i]) buf[i] = (uint8_t *)malloc(MAX_JPEG);   // no PSRAM (DevKitC-1 N8): 96 KB of internal RAM is fine
+  }
   if (!buf[0] || (EYES == 2 && !buf[1])) { message("no PSRAM"); while (true) delay(1000); }
   message("Wi-Fi ...");
   WiFi.mode(WIFI_STA);

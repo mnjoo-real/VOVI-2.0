@@ -60,20 +60,28 @@
 그림: `../drawings/wiring_deaf.png` (농인용), `../drawings/wiring_hearing.png` (청인용). XIAO 배선은 `wiring_deaf_xiao.png` (`BOARD 0`).
 마이크를 아직 안 달았으면 `MICS 0` (화면·모터는 그대로 동작).
 
-### 브레드보드 시연 (2026-11-28, 안경과 별개): LCD + 투명 OLED — 그림 `../drawings/wiring_bench.png`
-노트북 마이크 → 자막·수어 아바타 → **LCD (보드 A)**, 노트북 카메라 → 수어 인식 텍스트 → **투명 OLED (보드 B)**. 보드는 화면만 받는다.
+### 브레드보드 시연 (2026-11-28, 안경과 별개): ESP32-S3 DevKitC-1 2개 — 그림 `../drawings/wiring_bench.png`
+노트북 마이크 → 자막·수어 아바타 → **보드 A의 LCD**, 노트북 카메라 → 수어 인식 텍스트 → **보드 B의 투명 OLED**.
+보드 A에는 INMP441 4개(소리 방향)와 진동 모터 4개도 연결.
 | 보드 | `vovi_glasses_display` 설정 | mDNS |
 |---|---|---|
-| A: Super Mini + 1.69" LCD | `BOARD 1`, `ROLE 0`, **`BENCH 1`** | `vovi-bench-lcd.local` |
-| B: Super Mini + 투명 OLED 드라이버 | `BOARD 1`, `ROLE 1`, **`BENCH 1`** | `vovi-bench-toled.local` |
+| A: DevKitC-1 + 1.69" LCD + 마이크 4 + 모터 4 | `BOARD 2`, `ROLE 0`, **`BENCH 1`** | `vovi-bench-lcd.local` |
+| B: DevKitC-1 + 투명 OLED 드라이버 | `BOARD 2`, `ROLE 1`, **`BENCH 1`** | `vovi-bench-toled.local` |
 
-- `BENCH 1`: 마이크·모터 끔, OLED 바로 세움(FPC 아래, `OLED_FLIP 0`), 안경과 이름이 겹치지 않음 → 안경을 켜 둬도 된다.
-- 배선 (두 보드 같음): CS 1 · BLK 2 (LCD만) · SCL/CLK 4 · SDA/DIN 5 · DC 6 · RES/RST 7 · VCC → 3V3 · GND → GND.
-- 전원: 각 보드 USB-C (노트북 USB 또는 보조배터리). 5V 핀은 쓰지 않음. DevKitC-1도 GPIO 번호 그대로.
+- `BOARD 2` (DevKitC-1): LCD·마이크 핀은 Super Mini와 같고, 모터만 **15 / 16 / 17 / 18** (오른쪽 앞 / 오른쪽 뒤 / 왼쪽 앞 / 왼쪽 뒤).
+  DevKitC-1의 GPIO 44는 보드의 USB-UART 칩에 연결돼 있어 쓰지 않는다.
+- `BENCH 1`: 안경과 이름이 겹치지 않음 → 안경을 켜 둬도 된다. OLED 바로 세움(FPC 아래), 모터는 USB 5V로 돌아서 `MOTOR_MAX_DUTY` 150 (평균 약 3 V).
+- 배선: LCD CS 1 · BLK 2 · SCL 4 · SDA 5 · DC 6 · RES 7 · 마이크 SCK 10 · WS 11 · SD 오른쪽 12 / 왼쪽 13 (L/R: 앞 → GND, 뒤 → 3V3) ·
+  모터 GPIO → 1 kΩ → NPN 베이스, 모터 + → 5V 핀, − → 컬렉터, 이미터 → GND, 1N4148 (띠 → 5V).
+- PSRAM 없는 모델(N8)도 된다: "PSRAM Disabled"로 올리면 화면 버퍼를 내부 RAM에서 잡는다. R8 모델은 "OPI PSRAM".
+- **2026-11-27 주의: 이 Mac의 ESP32 보드 패키지가 4.0.0으로 올라가 있어 이 스케치가 컴파일되지 않는다** (GFX Library 1.6.9 안에서 오류).
+  보드 매니저에서 esp32를 **3.3.11**로 되돌리면 된다 (이전 빌드는 모두 3.3.11).
 ```bash
-.venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-bench-lcd.local --hearing-glasses vovi-bench-toled.local --hearing-res 128x64 --hearing-cam local
+.venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-bench-lcd.local --hearing-glasses vovi-bench-toled.local --hearing-res 128x64 --hearing-cam local --haptics
+.venv/bin/python -m vovi_hud.glasses_mic vovi-bench-lcd.local    # 마이크 4개 소리 크기·방향 (다른 터미널)
 ```
-- `.local`이 안 잡히면 각 화면에 뜬 IP를 그대로 넣는다. OLED가 거꾸로 보이면 `OLED_FLIP`을 1로.
+- 진동 방향은 앱이 카메라의 얼굴 위치로 정한다 (마이크 4개 방향은 `glasses_mic`에서 따로 보여 줌). 자막은 노트북 마이크.
+- `.local`이 안 잡히면 화면에 뜬 IP를 넣는다. OLED가 거꾸로면 `OLED_FLIP` 1.
 
 ### 청인용 (2026-11-24): 화면 = ESP32-S3 Super Mini, 카메라 = ESP32-CAM — 그림 `../drawings/wiring_hearing.png`
 | 보드 | 스케치 | Arduino 설정 |
