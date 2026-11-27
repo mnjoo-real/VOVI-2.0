@@ -1,6 +1,6 @@
 """Live demo on the VOVI-1.0 board: speech at the board's INMP441 mics -> VoVi sign avatar on the OLEDs.
 
-    board mics --USB serial--> AudioPipeline (VAD + SenseVoice/Whisper STT)
+    board mics (4 ch) --USB serial--> mono mix --> AudioPipeline (VAD + SenseVoice/Whisper STT)
       -> GlossTranslator -> SignPlayer -> SvgRenderer (same as the glasses LCD)
       --USB serial--> OLED1 avatar (word card when a word has no sign), OLED2 caption + mic level
 
@@ -42,15 +42,17 @@ STT_DEFAULT = "sensevoice"   # vovi_hud.app STT_DEFAULT["ko"]
 class BoardAudio(AudioPipeline):
     """AudioPipeline fed by the board's mic stream instead of a sounddevice input."""
 
-    def __init__(self, link: BoardLink, **kw):
+    def __init__(self, link: BoardLink, mics=(1, 2, 3, 4), **kw):
         super().__init__(**kw)
         self.link = link
+        self.mics = [m - 1 for m in mics]
         # INMP441 + ESP32 I2S: slow DC drift (0-3 Hz) dominates the raw level -> 100 Hz high-pass
         self._sos = butter(4, 100, "hp", fs=16000, output="sos")
         self._zi = sosfilt_zi(self._sos) * 0.0
 
     def _feed(self, pcm: np.ndarray):
-        y, self._zi = sosfilt(self._sos, pcm, zi=self._zi)
+        mono = pcm[:, self.mics].mean(1)                  # board sends all 4 mics (n, 4)
+        y, self._zi = sosfilt(self._sos, mono, zi=self._zi)
         self._raw.put(y.astype(np.float32))
 
     def run(self):
@@ -126,7 +128,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", default=None)
     ap.add_argument("--mics", type=int, nargs="+", default=[1, 2, 3, 4], help="mics in the mono mix (drop one that reads 0 - loose jumper)")
-    ap.add_argument("--shift", type=int, default=14, help="I2S 32-bit slot >> shift (lower = louder)")
+    ap.add_argument("--shift", type=int, default=13, help="I2S 32-bit slot >> shift before mu-law (lower = louder)")
     ap.add_argument("--stt-model", default=None, help="default: VoVi's Korean default (sensevoice)")
     ap.add_argument("--stt-threads", type=int, default=3)
     ap.add_argument("--no-partials", dest="partials", action="store_false")
@@ -145,10 +147,10 @@ def main():
     print(f"[sign] {len(dic.clips)} clips")
 
     link = BoardLink(a.port)
-    link.set_mics(sum(1 << (m - 1) for m in a.mics), a.shift)
+    link.set_gain(a.shift)
     audio = None
     if a.say is None:
-        audio = BoardAudio(link, model_size=a.stt_model or STT_DEFAULT, cpu_threads=a.stt_threads,
+        audio = BoardAudio(link, mics=a.mics, model_size=a.stt_model or STT_DEFAULT, cpu_threads=a.stt_threads,
                            partials=a.partials, language="ko", hallucinations=L.hallucinations,
                            prosody=False, speaker_id=False)
         audio.start()

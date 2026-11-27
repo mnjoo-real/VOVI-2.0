@@ -15,7 +15,18 @@ import serial
 
 BAUD = 921600
 SR = 16000
-HDR = b"VOA1"
+HDR = b"VOB1"
+
+
+def _ulaw_table() -> np.ndarray:
+    """G.711 mu-law byte -> float in -1..1 (int16 scale / 32768)."""
+    u = ~np.arange(256, dtype=np.int32) & 0xFF
+    sign, exp, mant = u & 0x80, (u >> 4) & 0x07, u & 0x0F
+    mag = (((mant << 3) + 0x84) << exp) - 0x84
+    return (np.where(sign, -mag, mag) / 32768.0).astype(np.float32)
+
+
+ULAW = _ulaw_table()
 
 
 def find_port() -> str:
@@ -26,7 +37,7 @@ def find_port() -> str:
 
 
 class BoardLink:
-    """Reads mic packets in a thread (on_audio(float32 mono) callback), writes OLED frames."""
+    """Reads mic packets in a thread (on_audio(float32 (n, 4): mic 1..4) callback), writes OLED frames."""
 
     def __init__(self, port: str | None = None, on_audio=None):
         self.ser = serial.Serial(port or find_port(), BAUD, timeout=0.1)
@@ -52,14 +63,14 @@ class BoardLink:
                     del buf[:i]
                     break
                 n, *rms = struct.unpack_from("<H4H", buf, i + 4)
-                end = i + 14 + 2 * n
+                end = i + 14 + 4 * n
                 if n > 2048:
                     del buf[:i + 4]
                     continue
                 if len(buf) < end:
                     del buf[:i]
                     break
-                pcm = np.frombuffer(bytes(buf[i + 14:end]), "<i2").astype(np.float32) / 32768.0
+                pcm = ULAW[np.frombuffer(bytes(buf[i + 14:end]), np.uint8)].reshape(n, 4)
                 del buf[:end]
                 self.rms = np.array(rms, float)
                 self.packets += 1
@@ -71,10 +82,10 @@ class BoardLink:
         with self._wlock:
             self.ser.write(b"VOF1" + bytes([screen]) + bitmap)
 
-    def set_mics(self, mask: int = 0x0F, shift: int = 14):
-        """mask bit i = mic i+1 in the mono mix; shift: 32-bit I2S slot >> shift (lower = louder)."""
+    def set_gain(self, shift: int = 13):
+        """32-bit I2S slot >> shift before mu-law (lower = louder)."""
         with self._wlock:
-            self.ser.write(b"VOM1" + bytes([mask & 0x0F, shift]))
+            self.ser.write(b"VOM1" + bytes([0, shift]))
 
     def close(self):
         self._stop.set()

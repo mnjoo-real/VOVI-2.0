@@ -1,26 +1,32 @@
 // VoVi OLED sign demo (VOVI-1.0 board: ESP32-S3, 2x SSD1306 128x64, 4x INMP441).
 //
 // Live (live.py on the Mac, over the CP2102 USB-UART at 921600 baud):
-//   board -> Mac : microphone audio, 16 kHz mono mix of the enabled mics + per-mic RMS
+//   board -> Mac : all 4 microphones, 16 kHz, G.711 mu-law (direction finding + STT mix on the Mac)
 //   Mac -> board : finished 128x64 frames for each OLED (VoVi avatar / caption)
 // Offline (no frame from the Mac for 3 s): loops the baked clip in frames.h
 // (make_frames.py: VoVi SvgRenderer avatar on OLED1, caption + progress bar on OLED2).
 //
 // Wiring as the VOVI-1.0 firmware: OLED1 SDA17/SCL18 (Wire), OLED2 SDA19/SCL20 (Wire1), 0x3C.
 // Mic1/2 SCK4 WS5 SD6 (I2S0, L/R), Mic3/4 SCK12 WS11 SD10 (I2S1, L/R).
+// ONE clock for all four mics (needed for time-difference direction finding): I2S0 is the master;
+// its RX BCLK/WS are also routed through the GPIO matrix out on GPIO12/11 (mic3/4's SCK/WS), and
+// I2S1 runs as a slave reading those same pins - so both buses sample on the same clock edges.
 // Both screens are mirrored left-right in the SSD1306 (segment remap) because they are viewed
 // through a reflector; MIRROR 0 = normal.
 // GPIO19/20 are the native USB pins: flash through the UART (CP2102) port.
 //
 // Serial protocol (little-endian):
-//   audio  board->Mac : "VOA1" u16 n, u16 rms[4], i16 pcm[n]
+//   audio  board->Mac : "VOB1" u16 n, u16 rms[4], u8 ulaw[n][4] (mic1..4 interleaved),
+//                       each mic 1-pole DC-blocked (INMP441 drift) before the mu-law step
 //   frame  Mac->board : "VOF1" u8 screen(0/1), u8 bitmap[1024] (SSD1306 page format)
-//   mics   Mac->board : "VOM1" u8 mask (bit i = mic i+1 in the mix), u8 gain shift (8..20)
+//   gain   Mac->board : "VOM1" u8 unused (mic mix is done on the Mac), u8 gain shift (8..20)
 //   probe  Mac->board : "VOP1" u8 bits: bit0 pull-up on SD GPIO6 (mic1/2), bit1 on SD GPIO10 (mic3/4).
 //                       A slot no mic drives then reads all ones instead of 0 (wiring diagnosis).
 #include <Wire.h>
 #include "driver/i2s_std.h"
 #include "driver/gpio.h"
+#include "esp_rom_gpio.h"
+#include "soc/i2s_periph.h"
 #include "frames.h"
 
 static const uint8_t ADDR = 0x3C;
@@ -40,8 +46,7 @@ static bool ok[2];
 static uint8_t buf[1024];
 static uint8_t rx[1024];
 static volatile uint32_t lastFrameMs = 0;
-static volatile uint8_t micMask = 0x0F;
-static volatile uint8_t gainShift = 14;   // 32-bit slot >> 14 = 24-bit sample x 4 in int16 range
+static volatile uint8_t gainShift = 13;   // 32-bit slot >> 13 = 24-bit sample x 8 in int16 range
 static i2s_chan_handle_t rxch[2];
 
 // ------------------------------------------------------------------ OLED
@@ -70,8 +75,8 @@ static void oledShow(TwoWire &w, const uint8_t *data) {
 }
 
 // ------------------------------------------------------------------ microphones
-static void i2sInit(int idx, int port, int sck, int ws, int sd) {
-  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG((i2s_port_t)port, I2S_ROLE_MASTER);
+static void i2sInit(int idx, int port, bool master, int sck, int ws, int sd) {
+  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG((i2s_port_t)port, master ? I2S_ROLE_MASTER : I2S_ROLE_SLAVE);
   cc.dma_desc_num = 8;
   cc.dma_frame_num = N;
   ESP_ERROR_CHECK(i2s_new_channel(&cc, NULL, &rxch[idx]));
@@ -83,32 +88,58 @@ static void i2sInit(int idx, int port, int sck, int ws, int sd) {
                  .invert_flags = {false, false, false}},
   };
   ESP_ERROR_CHECK(i2s_channel_init_std_mode(rxch[idx], &sc));
-  ESP_ERROR_CHECK(i2s_channel_enable(rxch[idx]));
+}
+
+static void micsInit() {
+  i2sInit(0, 0, true, 4, 5, 6);     // master: mic1/2, drives SCK4 / WS5
+  i2sInit(1, 1, false, 12, 11, 10); // slave: mic3/4, takes its clock from GPIO12 / 11 (inputs)
+  // drive GPIO12 / 11 with the master's clocks too (pad stays an input for the slave)
+  for (int k = 0; k < 2; ++k) {
+    gpio_num_t pin = k ? GPIO_NUM_11 : GPIO_NUM_12;
+    gpio_set_direction(pin, GPIO_MODE_INPUT_OUTPUT);
+    esp_rom_gpio_connect_out_signal(pin, k ? i2s_periph_signal[0].m_rx_ws_sig : i2s_periph_signal[0].m_rx_bck_sig,
+                                    false, false);
+    esp_rom_gpio_connect_in_signal(pin, k ? i2s_periph_signal[1].s_rx_ws_sig : i2s_periph_signal[1].s_rx_bck_sig,
+                                   false);
+  }
+  ESP_ERROR_CHECK(i2s_channel_enable(rxch[1]));  // slave first: it waits for the master's first frame
+  ESP_ERROR_CHECK(i2s_channel_enable(rxch[0]));
+}
+
+static uint8_t ulaw(int32_t s) {                  // G.711 mu-law
+  const int32_t BIAS = 0x84, CLIP = 32635;
+  uint8_t sign = 0;
+  if (s < 0) { s = -s; sign = 0x80; }
+  if (s > CLIP) s = CLIP;
+  s += BIAS;
+  int exp = 7;
+  for (int32_t m = 0x4000; (s & m) == 0 && exp > 0; m >>= 1) exp--;
+  uint8_t mant = (s >> (exp + 3)) & 0x0F;
+  return ~(sign | (exp << 4) | mant);
 }
 
 static void audioTask(void *) {
   static int32_t raw[2][N * 2];
-  static uint8_t pkt[4 + 2 + 8 + N * 2];
-  memcpy(pkt, "VOA1", 4);
+  static uint8_t pkt[4 + 2 + 8 + N * 4];
+  static float x1[4], y1[4];                      // DC blocker state
+  memcpy(pkt, "VOB1", 4);
   pkt[4] = N & 0xFF; pkt[5] = N >> 8;
-  int16_t *pcm = (int16_t *)(pkt + 14);
+  uint8_t *mu = pkt + 14;
   for (;;) {
     size_t got;
     for (int b = 0; b < 2; ++b)
       i2s_channel_read(rxch[b], raw[b], sizeof(raw[b]), &got, portMAX_DELAY);
-    uint8_t mask = micMask, sh = gainShift;
-    int nmic = __builtin_popcount(mask);
+    uint8_t sh = gainShift;
     double sq[4] = {0, 0, 0, 0};
     for (int i = 0; i < N; ++i) {
       int32_t ch[4] = {raw[0][2 * i] >> sh, raw[0][2 * i + 1] >> sh,
                        raw[1][2 * i] >> sh, raw[1][2 * i + 1] >> sh};
-      int32_t mix = 0;
       for (int c = 0; c < 4; ++c) {
-        sq[c] += (double)ch[c] * ch[c];
-        if (mask & (1 << c)) mix += ch[c];
+        float y = ch[c] - x1[c] + 0.995f * y1[c];  // ~13 Hz high-pass
+        x1[c] = ch[c]; y1[c] = y;
+        sq[c] += (double)y * y;
+        mu[4 * i + c] = ulaw((int32_t)y);
       }
-      if (nmic) mix /= nmic;
-      pcm[i] = (int16_t)constrain(mix, -32768, 32767);
     }
     for (int c = 0; c < 4; ++c) {
       uint32_t r = (uint32_t)sqrt(sq[c] / N);
@@ -152,7 +183,6 @@ static void pollSerial() {
       win = 0;
       uint8_t m[2];
       if (readExact(m, 2, 200) != 2) continue;
-      micMask = m[0] & 0x0F;
       if (m[1] >= 8 && m[1] <= 20) gainShift = m[1];
     }
   }
@@ -167,8 +197,7 @@ void setup() {
   Wire1.begin(19, 20, 400000);
   ok[0] = oledInit(Wire);
   ok[1] = oledInit(Wire1);
-  i2sInit(0, I2S_NUM_0, 4, 5, 6);
-  i2sInit(1, I2S_NUM_1, 12, 11, 10);
+  micsInit();
   xTaskCreatePinnedToCore(audioTask, "mic", 8192, NULL, 5, NULL, 1);
 }
 
