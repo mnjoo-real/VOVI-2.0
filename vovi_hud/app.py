@@ -147,11 +147,10 @@ class App:
                 idx = int(li) if li else -1
                 self.hcam = LocalCamera(None if idx < 0 or idx == args.camera else idx, args.width, args.height, None)
             else:
+                from .glasses_cam import make_camera
                 addrs = (args.hearing_cam or host).split(",")
-                cams = []
-                for a in addrs:                         # "a,b" = one ESP32-CAM per side (11/28): use the better view
-                    chost, _, cport = a.strip().partition(":")
-                    cams.append(GlassesCamera(chost, int(cport or CPORT), args.hearing_cam_rotate))
+                # "a,b" = one ESP32-CAM per side (11/28): use the better view; "serial" = ESP32-CAM-MB over USB
+                cams = [make_camera(a, args.hearing_cam_rotate) for a in addrs]
                 if len(cams) == 1:
                     self.hcam = cams[0]
                 else:
@@ -166,10 +165,9 @@ class App:
             if args.hearing_cam and args.hearing_cam.split(":")[0] != "local":
                 # ESP32-CAM over Wi-Fi feeds the recogniser, the laptop window stands in for the hearing
                 # glasses' display (11/28 demo: --hearing-local --hearing-cam vovi-cam-right.local)
-                from .glasses_cam import PORT as CPORT, GlassesCamera
+                from .glasses_cam import make_camera
                 addrs = args.hearing_cam.split(",")
-                cams = [GlassesCamera(h, int(p or CPORT), args.hearing_cam_rotate)
-                        for h, _, p in (a.strip().partition(":") for a in addrs)]
+                cams = [make_camera(a, args.hearing_cam_rotate) for a in addrs]
                 if len(cams) == 1:
                     self.hcam = cams[0]
                 else:
@@ -264,7 +262,7 @@ class App:
                 self.sentence.add("워밍업")                               # load Kiwi now, not at the first sign
                 self.sentence.glosses = []
             print(f"[recog] {self.recog.lang} sign recognition: {len(self.recog.glosses)} signs ({self.recog.name}), "
-                  f"camera {(('Wi-Fi camera ' + (self.args.hearing_cam or 'hearing glasses')) if hasattr(self.hcam, 'addr') or not hasattr(self.hcam, 'index') else 'laptop (hearing side)') if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
+                  f"camera {(('ESP32-CAM ' + (self.args.hearing_cam or 'hearing glasses')) if hasattr(self.hcam, 'addr') or not hasattr(self.hcam, 'index') else 'laptop (hearing side)') if self.hcam else (args.front_camera if self.front_cap else args.camera)}")
 
     # ------------------------------------------------------------- events
     def handle_text(self, seg_id: int, text: str, info: dict | None, face_id):
@@ -1291,7 +1289,9 @@ def main():
     ap.add_argument("--hearing-cam", default=None, metavar="IP[:PORT]",
                     help="camera address if not the hearing glasses' IP:3334 (emulator: 127.0.0.1:3334); two or more "
                          "comma-separated (vovi-cam-left.local,vovi-cam-right.local) = use whichever sees the signer best; "
-                         "'local' = this laptop's webcam (or local:N) while the hearing glasses have no camera")
+                         "'local' = this laptop's webcam (or local:N) while the hearing glasses have no camera; "
+                         "'serial' = ESP32-CAM on the ESP32-CAM-MB over USB, no Wi-Fi (serial:/dev/cu.usbserial-XXXX; "
+                         "append @vga for 640x480, default 320x240)")
     ap.add_argument("--hearing-res", default=None, metavar="WxH",
                     help="hearing glasses' display size if not the square LCD: 128x64 = the transparent OLED "
                          "(firmware ROLE 1 -> TOLED 1): newest sign only, big, one colour")

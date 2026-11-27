@@ -11,6 +11,9 @@
 // secrets.h. mDNS name: vovi-cam-left.local / vovi-cam-right.local (CAM_SIDE below; 11/28: one on each side of
 // the hearing glasses, the laptop uses whichever sees the signer better).
 // Laptop:  python -m vovi_hud.app ... --hearing-glasses vovi-hearing.local --hearing-cam vovi-cam-left.local,vovi-cam-right.local
+// USB serial (11/28 backup, no Wi-Fi needed): plug the ESP32-CAM-MB into the laptop and run the app with
+//   --hearing-cam serial   -> the laptop sends "S" + 'Q' (320x240) or 'V' (640x480) over the MB's serial port,
+//   the camera turns Wi-Fi off and sends the same "VC" frames at SER_BAUD (Serial Monitor: set SER_BAUD).
 // Power in the glasses: 3.3 V from an LDO (AP2112K / ME6211) on the 3V3 pin - NOT the battery on 5V
 // (the board's AMS1117 drops >1 V and the camera browns out on Wi-Fi bursts).
 
@@ -26,6 +29,7 @@
 #define CAM_HMIRROR 0           // 1 if it is mirrored
 #define CAM_PORT 3334
 #define PIN_FLASH_LED 4         // the bright white LED: kept off
+#define SER_BAUD 2000000         // USB serial streaming speed (the MB's CH340 does 2 Mbaud; 921600 if frames break)
 #define CAM_TX_POWER WIFI_POWER_11dBm  // lower Wi-Fi transmit power = smaller current bursts (camera reset on
                                        // "Brownout detector was triggered"); the laptop is a few metres away
 
@@ -63,27 +67,75 @@ bool readByte(WiFiClient &c, uint8_t &b, uint32_t timeout_ms) {
 
 WiFiServer camServer(CAM_PORT);
 
+bool wifiUp = false;
+
+// laptop over USB serial: "S" + size ('Q' 320x240 / 'V' 640x480), then frames "VC"+len+JPEG, 'A' per frame
+void serialStream(char size) {
+  sensor_t *sen = esp_camera_sensor_get();
+  sen->set_framesize(sen, size == 'V' ? FRAMESIZE_VGA : FRAMESIZE_QVGA);
+  for (int i = 0; i < 3; i++) { camera_fb_t *f = esp_camera_fb_get(); if (f) esp_camera_fb_return(f); }  // drop old size
+  if (wifiUp) { camServer.end(); MDNS.end(); }
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);                 // no Wi-Fi bursts while on USB (less current, no brownout)
+  wifiUp = false;
+  while (true) {
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (!fb) { delay(5); continue; }
+    uint8_t hdr[6] = {'V', 'C', (uint8_t)(fb->len >> 24), (uint8_t)(fb->len >> 16), (uint8_t)(fb->len >> 8), (uint8_t)fb->len};
+    Serial.write(hdr, 6);
+    Serial.write(fb->buf, fb->len);
+    esp_camera_fb_return(fb);
+    uint32_t t0 = millis();
+    int a = -1;
+    while (millis() - t0 < 3000) {
+      if (Serial.available()) { a = Serial.read(); if (a == 'A' || a == 'S') break; }
+      else delay(1);
+    }
+    if (a == 'S') {                    // laptop restarted: new size request
+      uint32_t t1 = millis();
+      while (!Serial.available() && millis() - t1 < 200) delay(1);
+      int z = Serial.available() ? Serial.read() : 'Q';
+      sen->set_framesize(sen, z == 'V' ? FRAMESIZE_VGA : FRAMESIZE_QVGA);
+      continue;
+    }
+    if (a != 'A') return;              // laptop gone: wait for the next "S"
+  }
+}
+
 void setup() {
   pinMode(PIN_FLASH_LED, OUTPUT);
   digitalWrite(PIN_FLASH_LED, LOW);
-  Serial.begin(115200);
+  Serial.setTxBufferSize(16384);
+  Serial.begin(SER_BAUD);
   if (!cameraBegin()) {
     Serial.println("camera init failed - check the ribbon cable and the 3.3 V supply");
     while (true) delay(1000);
   }
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);   // not waited for: USB serial works without Wi-Fi
   WiFi.setTxPower(CAM_TX_POWER);
-  while (WiFi.status() != WL_CONNECTED) delay(200);
-  MDNS.begin(CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
-  camServer.begin();
-  camServer.setNoDelay(true);
-  Serial.printf("ready: camera on %s:%d (%s.local)\n", WiFi.localIP().toString().c_str(), CAM_PORT,
-                CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
 }
 
 void loop() {
+  if (Serial.available()) {
+    int b = Serial.read();
+    if (b == 'S') {
+      uint32_t t1 = millis();
+      while (!Serial.available() && millis() - t1 < 200) delay(1);
+      serialStream(Serial.available() ? Serial.read() : 'Q');
+    }
+    return;
+  }
+  if (!wifiUp) {
+    if (WiFi.getMode() == WIFI_OFF || WiFi.status() != WL_CONNECTED) { delay(20); return; }
+    MDNS.begin(CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
+    camServer.begin();
+    camServer.setNoDelay(true);
+    wifiUp = true;
+    Serial.printf("ready: camera on %s:%d (%s.local)\n", WiFi.localIP().toString().c_str(), CAM_PORT,
+                  CAM_SIDE == 'R' ? "vovi-cam-right" : "vovi-cam-left");
+  }
   WiFiClient c = camServer.available();
   if (!c) { delay(20); return; }
   c.setNoDelay(true);

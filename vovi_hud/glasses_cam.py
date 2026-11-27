@@ -13,6 +13,7 @@ newest picture, so lag never builds up (a slow link lowers the frame rate, not t
     python -m vovi_hud.glasses_cam --emulate                     # fake camera glasses: this webcam
     python -m vovi_hud.glasses_cam --emulate --video sign.mp4    # ... or a video (loops)
     python -m vovi_hud.glasses_cam --view 127.0.0.1              # show what arrives
+    python -m vovi_hud.glasses_cam --view serial                 # ESP32-CAM-MB over USB (no Wi-Fi)
 """
 from __future__ import annotations
 
@@ -213,6 +214,123 @@ class GlassesCamera:
                 time.sleep(1.0)
 
 
+class SerialCamera:
+    """ESP32-CAM on the ESP32-CAM-MB plugged into the laptop (USB serial, no Wi-Fi; 11/28 backup).
+    Same .latest() / .status() / .close() as GlassesCamera. The laptop sends b"S" + b"Q" (320x240) or b"V"
+    (640x480); the camera answers with the usual b"VC" + length + JPEG frames, one 'A' per frame."""
+
+    def __init__(self, port: str | None = None, baud: int = 2000000, size: str = "Q", rotate: int = 0):
+        self.port, self.baud, self.size = port, baud, size
+        self.rot = ROTATE[rotate]
+        self.addr = (port or "serial", 0)
+        self._lock = threading.Lock()
+        self._frame: np.ndarray | None = None
+        self._t = 0.0
+        self.n = 0
+        self.fps = 0.0
+        self.bytes = 0
+        self.connected = False
+        self._stop = False
+        threading.Thread(target=self._run, daemon=True).start()
+
+    latest = GlassesCamera.latest
+
+    def status(self) -> str:
+        if not self.connected:
+            return f"USB camera {self.port or '(searching)'}: not connected"
+        return f"USB camera: {self.n} frames, {self.fps:.1f} fps, {self.bytes / max(1, self.n) / 1000:.0f} KB/frame"
+
+    def close(self):
+        self._stop = True
+
+    @staticmethod
+    def find_port() -> str | None:
+        import glob
+        ports = sorted(glob.glob("/dev/cu.usbserial-*") + glob.glob("/dev/cu.wchusbserial*"))
+        return ports[0] if ports else None
+
+    def _open(self):
+        import serial
+        port = self.port or self.find_port()
+        if port is None:
+            raise OSError("no USB serial port (ESP32-CAM-MB plugged in?)")
+        s = serial.Serial()
+        s.port, s.baudrate, s.timeout = port, self.baud, 0.5
+        s.dtr = s.rts = False           # the MB wires DTR/RTS to IO0/EN: keep the camera running, not in download mode
+        s.open()
+        self.port = port
+        return s
+
+    def _read_frame(self, s) -> bytes:
+        t0 = time.monotonic()
+        prev = b""
+        while True:                                       # resync on "VC" (boot text / broken frames are skipped)
+            b = s.read(1)
+            if not b:
+                if time.monotonic() - t0 > 3.0:
+                    raise TimeoutError("no frame")
+                continue
+            if prev == b"V" and b == b"C":
+                break
+            prev = b
+        n = struct.unpack(">I", s.read(4))[0]
+        if not 100 < n < 400_000:
+            raise ValueError(f"bad length {n}")
+        jpg = s.read(n)
+        if len(jpg) != n:
+            raise TimeoutError("short frame")
+        return jpg
+
+    def _run(self):
+        while not self._stop:
+            try:
+                with self._open() as s:
+                    s.reset_input_buffer()
+                    s.write(b"S" + self.size.encode())
+                    print(f"[hearing-cam] USB serial {self.port} @ {self.baud}")
+                    t_prev = time.monotonic()
+                    while not self._stop:
+                        try:
+                            jpg = self._read_frame(s)
+                        except ValueError:
+                            continue
+                        except TimeoutError:                # camera reset or missed the request: ask again
+                            s.write(b"S" + self.size.encode())
+                            continue
+                        s.write(b"A")
+                        img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
+                        if img is None:
+                            continue
+                        if self.rot is not None:
+                            img = cv2.rotate(img, self.rot)
+                        now = time.monotonic()
+                        with self._lock:
+                            self._frame, self._t = img, now
+                            self.n += 1
+                        self.connected = True
+                        self.bytes += len(jpg)
+                        self.fps = 0.9 * self.fps + 0.1 / max(now - t_prev, 1e-3) if self.n > 1 else 0.0
+                        t_prev = now
+            except Exception as e:                          # unplugged / port busy (Serial Monitor open?)
+                if self.connected:
+                    print(f"[hearing-cam] USB serial lost ({e}); retrying")
+                self.connected = False
+                time.sleep(1.0)
+
+
+def make_camera(addr: str, rotate: int = 0):
+    """--hearing-cam entry -> camera: "serial[:PORT]" / "usb[:PORT]" (+ "@vga" for 640x480) = SerialCamera,
+    anything else = GlassesCamera at HOST[:PORT]."""
+    a = addr.strip()
+    size = "Q"
+    if a.endswith("@vga"):
+        a, size = a[:-4], "V"
+    kind, _, rest = a.partition(":")
+    if kind in ("serial", "usb"):
+        return SerialCamera(rest or None, size=size, rotate=rotate)
+    return GlassesCamera(kind, int(rest or PORT), rotate)
+
+
 def _recv(c, n):
     b = bytearray()
     while len(b) < n:
@@ -264,7 +382,7 @@ def emulate(port: int = PORT, camera: int = 0, video: str | None = None, size=(6
 
 
 def view(host: str, port: int = PORT, rotate: int = 0):
-    cam = GlassesCamera(host, port, rotate)
+    cam = make_camera(host, rotate) if host.split(":")[0] in ("serial", "usb") else GlassesCamera(host, port, rotate)
     last = -1
     while True:
         img, n, age = cam.latest()
