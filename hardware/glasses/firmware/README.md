@@ -64,6 +64,7 @@
 | 보드 | 스케치 | Arduino 설정 |
 |---|---|---|
 | ESP32-S3 Super Mini (화면) | `vovi_glasses_display` 에서 **`#define BOARD 1`, `#define ROLE 1`** | 보드 "ESP32S3 Dev Module", PSRAM "QSPI PSRAM", Flash Size "4MB", USB CDC On Boot "Enabled" |
+| **ESP32-S3 DevKitC-1 (화면, 2026-11-27~)** — 청인용 Super Mini 충전부 고장으로 교체 | 같은 스케치·같은 GPIO (`BOARD 1`, `ROLE 1`) | 보드 "ESP32S3 Dev Module", PSRAM: N8R8 등 R8 모델은 "OPI PSRAM", 모르면 "Disabled" · 전원: 배터리 + → **5V 핀**, − → GND (왼쪽 줄 아래), 드라이버 GND·CS는 오른쪽 줄 (GND 아래에서 2번째, GPIO1) · 충전은 XIAO USB-C · 배터리 꽂힌 채 DevKitC-1 USB 금지 |
 | ESP32-CAM AI-Thinker (카메라) | **`vovi_esp32cam`** (새로, `secrets.h` 따로) | 보드 "AI Thinker ESP32-CAM" · 업로드는 ESP32-CAM-MB |
 
 | LCD 핀 | Super Mini GPIO |

@@ -1,99 +1,127 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 청인용 안경 배선도 — Super Mini · Waveshare 투명 OLED 드라이버 · XIAO ESP32S3 (카메라 3.3 V) · ESP32-CAM 1개 · 배터리 (스위치 없음, 핀 헤더 이음판)</title>
-<rect width="960" height="720" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
+<title>VoVi 청인용 안경 배선도 — ESP32-S3 DevKitC-1 · Waveshare 투명 OLED 드라이버 · XIAO ESP32S3 (카메라 3.3 V) · ESP32-CAM 1개 · 배터리 (스위치 없음, 핀 헤더 이음판)</title>
+<rect width="1000" height="680" fill="#ffffff"/>
 
 <!-- OLED glass + driver -->
-<rect x="40" y="40" width="140" height="40" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="110" y="65" text-anchor="middle" font-size="13" font-weight="500" fill="#444441">투명 OLED</text>
-<line x1="110" y1="80" x2="110" y2="105" stroke="#5F5E5A" stroke-width="3" stroke-dasharray="3 3"/>
-<rect x="30" y="105" width="160" height="240" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
-<text x="110" y="127" text-anchor="middle" font-size="14" font-weight="500" fill="#3C3489">Waveshare 드라이버</text>
+<rect x="40" y="10" width="140" height="34" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="110" y="32" text-anchor="middle" font-size="13" font-weight="500" fill="#444441">투명 OLED</text>
+<line x1="110" y1="44" x2="110" y2="90" stroke="#5F5E5A" stroke-width="3" stroke-dasharray="3 3"/>
+<rect x="30" y="90" width="160" height="250" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="110" y="114" text-anchor="middle" font-size="14" font-weight="500" fill="#3C3489">Waveshare 드라이버</text>
 <g font-size="13" font-weight="500" fill="#3C3489" text-anchor="end">
-<text x="180" y="155">VCC</text><text x="180" y="185">GND</text><text x="180" y="215">DIN</text><text x="180" y="245">CLK</text><text x="180" y="275">CS</text><text x="180" y="305">DC</text><text x="180" y="335">RST</text>
+<text x="180" y="144">VCC</text><text x="180" y="174">GND</text><text x="180" y="204">DIN</text><text x="180" y="234">CLK</text><text x="180" y="264">CS</text><text x="180" y="294">DC</text><text x="180" y="324">RST</text>
 </g>
 
-<!-- Super Mini front -->
-<rect x="468" y="46" width="44" height="16" rx="3" fill="#B4B2A9"/><text x="490" y="58" text-anchor="middle" font-size="10" fill="#2C2C2A">USB-C</text>
-<rect x="400" y="60" width="180" height="290" rx="8" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.8"/>
-<g font-size="12" fill="#A8A69C">
-<text x="410" y="95">43</text><text x="410" y="125">44</text><text x="410" y="185">2</text><text x="410" y="215">3</text>
-<text x="570" y="95" text-anchor="end">5V</text>
-<text x="570" y="185" text-anchor="end">13</text><text x="570" y="215" text-anchor="end">12</text><text x="570" y="245" text-anchor="end">11</text><text x="570" y="275" text-anchor="end">10</text><text x="570" y="305" text-anchor="end">9</text><text x="570" y="335" text-anchor="end">8</text>
-</g>
-<g font-size="13" font-weight="500" fill="#27500A">
-<text x="410" y="155">GPIO 1</text><text x="410" y="245">GPIO 4</text><text x="410" y="275">GPIO 5</text><text x="410" y="305">GPIO 6</text><text x="410" y="335">GPIO 7</text>
-<text x="570" y="125" text-anchor="end">GND</text><text x="570" y="155" text-anchor="end">3V3</text>
-</g>
-<text x="490" y="368" text-anchor="middle" font-size="13" font-weight="500" fill="#27500A">Super Mini 앞면</text>
+<!-- DevKitC-1 (antenna up, USB down) -->
+<rect x="380" y="80" width="180" height="510" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<rect x="398" y="88" width="144" height="34" rx="4" fill="#C6E9DC"/>
+<text x="470" y="110" text-anchor="middle" font-size="13" font-weight="600" fill="#085041">ESP32-S3 DevKitC-1</text>
+<text x="390" y="144" font-size="13" font-weight="600" fill="#085041">3V3</text>
+<text x="550" y="144" text-anchor="end" font-size="11" fill="#A8A69C">GND</text>
+<text x="390" y="164" font-size="11" fill="#A8A69C">3V3</text>
+<text x="550" y="164" text-anchor="end" font-size="11" fill="#A8A69C">TX</text>
+<text x="390" y="184" font-size="11" fill="#A8A69C">RST</text>
+<text x="550" y="184" text-anchor="end" font-size="11" fill="#A8A69C">RX</text>
+<text x="390" y="204" font-size="13" font-weight="600" fill="#085041">GPIO 4</text>
+<text x="550" y="204" text-anchor="end" font-size="13" font-weight="600" fill="#085041">GPIO 1</text>
+<text x="390" y="224" font-size="13" font-weight="600" fill="#085041">GPIO 5</text>
+<text x="550" y="224" text-anchor="end" font-size="11" fill="#A8A69C">2</text>
+<text x="390" y="244" font-size="13" font-weight="600" fill="#085041">GPIO 6</text>
+<text x="550" y="244" text-anchor="end" font-size="11" fill="#A8A69C">42</text>
+<text x="390" y="264" font-size="13" font-weight="600" fill="#085041">GPIO 7</text>
+<text x="550" y="264" text-anchor="end" font-size="11" fill="#A8A69C">41</text>
+<text x="390" y="284" font-size="11" fill="#A8A69C">15</text>
+<text x="550" y="284" text-anchor="end" font-size="11" fill="#A8A69C">40</text>
+<text x="390" y="304" font-size="11" fill="#A8A69C">16</text>
+<text x="550" y="304" text-anchor="end" font-size="11" fill="#A8A69C">39</text>
+<text x="390" y="324" font-size="11" fill="#A8A69C">17</text>
+<text x="550" y="324" text-anchor="end" font-size="11" fill="#A8A69C">38</text>
+<text x="390" y="344" font-size="11" fill="#A8A69C">18</text>
+<text x="550" y="344" text-anchor="end" font-size="11" fill="#A8A69C">37</text>
+<text x="390" y="364" font-size="11" fill="#A8A69C">8</text>
+<text x="550" y="364" text-anchor="end" font-size="11" fill="#A8A69C">36</text>
+<text x="390" y="384" font-size="11" fill="#A8A69C">3</text>
+<text x="550" y="384" text-anchor="end" font-size="11" fill="#A8A69C">35</text>
+<text x="390" y="404" font-size="11" fill="#A8A69C">46</text>
+<text x="550" y="404" text-anchor="end" font-size="11" fill="#A8A69C">0</text>
+<text x="390" y="424" font-size="11" fill="#A8A69C">9</text>
+<text x="550" y="424" text-anchor="end" font-size="11" fill="#A8A69C">45</text>
+<text x="390" y="444" font-size="11" fill="#A8A69C">10</text>
+<text x="550" y="444" text-anchor="end" font-size="11" fill="#A8A69C">48</text>
+<text x="390" y="464" font-size="11" fill="#A8A69C">11</text>
+<text x="550" y="464" text-anchor="end" font-size="11" fill="#A8A69C">47</text>
+<text x="390" y="484" font-size="11" fill="#A8A69C">12</text>
+<text x="550" y="484" text-anchor="end" font-size="11" fill="#A8A69C">21</text>
+<text x="390" y="504" font-size="11" fill="#A8A69C">13</text>
+<text x="550" y="504" text-anchor="end" font-size="11" fill="#A8A69C">20</text>
+<text x="390" y="524" font-size="11" fill="#A8A69C">14</text>
+<text x="550" y="524" text-anchor="end" font-size="11" fill="#A8A69C">19</text>
+<text x="390" y="544" font-size="13" font-weight="600" fill="#085041">5V</text>
+<text x="550" y="544" text-anchor="end" font-size="13" font-weight="600" fill="#085041">GND</text>
+<text x="390" y="564" font-size="13" font-weight="600" fill="#085041">GND</text>
+<text x="550" y="564" text-anchor="end" font-size="11" fill="#A8A69C">GND</text>
+<rect x="420" y="590" width="34" height="12" rx="2" fill="#B4B2A9"/><rect x="486" y="590" width="34" height="12" rx="2" fill="#B4B2A9"/>
+<g font-size="9" fill="#2C2C2A" text-anchor="middle"><text x="437" y="600">USB</text><text x="503" y="600">USB</text></g>
 
+<!-- driver -> DevKitC-1 -->
 <g stroke-width="2.2" fill="none">
-<path d="M190 150 L215 150 L215 30 L630 30 L630 150 L580 150" stroke="#A32D2D"/>
-<path d="M190 180 L230 180 L230 40 L615 40 L615 120 L580 120" stroke="#2C2C2A"/>
-<path d="M190 210 L310 210 L310 270 L400 270" stroke="#185FA5"/>
-<path d="M190 240 L400 240" stroke="#BA7517"/>
-<path d="M190 270 L280 270 L280 150 L400 150" stroke="#7F77DD"/>
-<path d="M190 300 L400 300" stroke="#3B6D11"/>
-<path d="M190 330 L400 330" stroke="#D4537E"/>
+<path d="M190 140 L209 140 A6 6 0 0 1 221 140 L229 140 A6 6 0 0 1 241 140 L380 140" stroke="#A32D2D"/>
+<path d="M190 170 L215 170 L215 56 L625 56 L625 540 L560 540" stroke="#2C2C2A"/>
+<path d="M190 200 L229 200 A6 6 0 0 1 241 200 L300 200 L300 220 L324 220 A6 6 0 0 1 336 220 L380 220" stroke="#185FA5"/>
+<path d="M190 230 L229 230 A6 6 0 0 1 241 230 L330 230 L330 200 L380 200" stroke="#BA7517"/>
+<path d="M190 260 L235 260 L235 66 L615 66 L615 200 L560 200" stroke="#7F77DD"/>
+<path d="M190 290 L350 290 L350 240 L380 240" stroke="#3B6D11"/>
+<path d="M190 320 L360 320 L360 260 L380 260" stroke="#D4537E"/>
 </g>
 
 <!-- legend -->
 <g font-size="12" fill="#3d3d3a">
-<rect x="700" y="60" width="40" height="12" rx="1" fill="#2C2C2A"/>
-<rect x="706" y="63" width="4" height="6" fill="#D4A017"/><rect x="718" y="63" width="4" height="6" fill="#D4A017"/><rect x="730" y="63" width="4" height="6" fill="#D4A017"/>
-<text x="750" y="71">이음판 (수 헤더, 아래 핀 납땜)</text>
-<rect x="700" y="88" width="10" height="20" fill="#2C2C2A"/><rect x="712" y="88" width="14" height="9" fill="#555"/><rect x="712" y="99" width="14" height="9" fill="#555"/>
-<text x="750" y="102">배터리 커넥터 (수 ↔ 암)</text>
-<text x="700" y="132">꽂으면 켜짐 · 빼면 꺼짐</text>
+<rect x="650" y="16" width="40" height="12" rx="1" fill="#2C2C2A"/>
+<rect x="656" y="19" width="4" height="6" fill="#D4A017"/><rect x="668" y="19" width="4" height="6" fill="#D4A017"/><rect x="680" y="19" width="4" height="6" fill="#D4A017"/>
+<text x="700" y="27">이음판 (수 헤더, 아래 핀 납땜)</text>
+<rect x="650" y="36" width="10" height="20" fill="#2C2C2A"/><rect x="662" y="36" width="14" height="9" fill="#555"/><rect x="662" y="47" width="14" height="9" fill="#555"/>
+<text x="700" y="50">배터리 커넥터 (수 ↔ 암)</text>
+<text x="650" y="72">꽂으면 켜짐 · 빼면 꺼짐 · 충전 = XIAO USB-C</text>
+<text x="650" y="88" fill="#A32D2D">배터리 꽂힌 채 DevKitC-1 USB ✕</text>
 </g>
-
-<line x1="30" y1="400" x2="930" y2="400" stroke="#D3D1C7" stroke-width="1"/>
-
-<!-- battery + connector -->
-<rect x="30" y="500" width="100" height="50" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
-<text x="80" y="530" text-anchor="middle" font-size="13" font-weight="500" fill="#633806">배터리</text>
-<path d="M130 512 L140 512" stroke="#A32D2D" stroke-width="2.5"/><path d="M130 538 L140 538" stroke="#2C2C2A" stroke-width="2.5"/>
-<rect x="140" y="504" width="9" height="42" fill="#2C2C2A"/>
-<rect x="151" y="507" width="15" height="10" fill="#555"/><rect x="151" y="533" width="15" height="10" fill="#555"/>
-<text x="150" y="498" text-anchor="middle" font-size="11" fill="#5F5E5A">수 · 암</text>
-
-<!-- + / - buses -->
-<path d="M166 512 L200 512" stroke="#A32D2D" stroke-width="2.5"/>
-<path d="M166 538 L200 538" stroke="#2C2C2A" stroke-width="2.5"/>
-<rect x="200" y="506" width="40" height="12" rx="1" fill="#2C2C2A"/>
-<rect x="206" y="509" width="4" height="6" fill="#D4A017"/><rect x="218" y="509" width="4" height="6" fill="#D4A017"/><rect x="230" y="509" width="4" height="6" fill="#D4A017"/>
-<rect x="200" y="532" width="40" height="12" rx="1" fill="#2C2C2A"/>
-<rect x="206" y="535" width="4" height="6" fill="#D4A017"/><rect x="218" y="535" width="4" height="6" fill="#D4A017"/><rect x="230" y="535" width="4" height="6" fill="#D4A017"/>
-<text x="220" y="500" text-anchor="middle" font-size="12" font-weight="500" fill="#A32D2D">+</text>
-<text x="220" y="562" text-anchor="middle" font-size="12" font-weight="500" fill="#2C2C2A">−</text>
-<g fill="none" stroke-width="2.2">
-<path d="M240 512 L270 512 L270 530 L300 530" stroke="#A32D2D"/>
-<path d="M270 512 L270 470 L470 470 L470 530 L500 530" stroke="#A32D2D"/>
-<path d="M240 538 L285 538 L285 556 L300 556" stroke="#2C2C2A"/>
-<path d="M285 556 L285 600 L460 600 L460 556 L500 556" stroke="#2C2C2A"/>
-</g>
-<circle cx="270" cy="512" r="3.5" fill="#A32D2D"/><circle cx="285" cy="556" r="3.5" fill="#2C2C2A"/>
-
-<!-- Super Mini back -->
-<rect x="300" y="490" width="120" height="80" rx="6" fill="#EAF3DE" stroke="#3B6D11" stroke-width="0.8"/>
-<text x="360" y="508" text-anchor="middle" font-size="13" font-weight="500" fill="#27500A">Super Mini 뒷면</text>
-<g font-size="13" font-weight="500" fill="#27500A"><text x="310" y="534">B+ (납땜)</text><text x="310" y="560">B− (납땜)</text></g>
 
 <!-- XIAO -->
-<rect x="500" y="490" width="140" height="110" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/>
-<text x="570" y="508" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">XIAO ESP32S3</text>
-<g font-size="12" font-weight="500" fill="#712B13"><text x="510" y="534">뒷면 BAT+</text><text x="510" y="560">뒷면 BAT−</text></g>
-<g font-size="12" text-anchor="end"><text x="630" y="534" fill="#A8A69C">5V</text><text x="630" y="560" font-weight="500" fill="#712B13">GND</text><text x="630" y="586" font-weight="500" fill="#712B13">3V3</text></g>
+<rect x="665" y="180" width="130" height="110" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/>
+<text x="730" y="200" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">XIAO ESP32S3</text>
+<g font-size="12" font-weight="500" fill="#712B13"><text x="673" y="230">뒷면 BAT+</text><text x="673" y="256">뒷면 BAT−</text></g>
+<g font-size="12" text-anchor="end"><text x="787" y="230" fill="#A8A69C">5V</text><text x="787" y="256" font-weight="500" fill="#712B13">GND</text><text x="787" y="282" font-weight="500" fill="#712B13">3V3</text></g>
 
 <!-- ESP32-CAM -->
-<text x="820" y="470" text-anchor="middle" font-size="14" font-weight="500" fill="#3C3489">ESP32-CAM (오른쪽 핀 줄)</text>
-<rect x="720" y="480" width="200" height="220" rx="6" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
-<g font-size="12" fill="#A8A69C">
-<text x="732" y="504">GND</text><text x="732" y="530">U0T</text><text x="732" y="556">U0R</text><text x="732" y="634">IO0</text><text x="732" y="660">IO16</text>
-</g>
-<text x="732" y="582" font-size="12" font-weight="500" fill="#A32D2D">3.3V/5V ✕</text>
-<g font-size="13" font-weight="500" fill="#3C3489"><text x="732" y="608">GND</text><text x="732" y="686">3.3V</text></g>
+<text x="900" y="100" text-anchor="middle" font-size="13" font-weight="500" fill="#3C3489">ESP32-CAM (오른쪽 핀 줄)</text>
+<rect x="820" y="110" width="160" height="222" rx="6" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<g font-size="12" fill="#A8A69C"><text x="832" y="138">GND</text><text x="832" y="164">U0T</text><text x="832" y="190">U0R</text><text x="832" y="268">IO0</text><text x="832" y="294">IO16</text></g>
+<text x="832" y="216" font-size="12" font-weight="500" fill="#A32D2D">3.3V/5V ✕</text>
+<g font-size="13" font-weight="500" fill="#3C3489"><text x="832" y="242">GND</text><text x="832" y="320">3.3V</text></g>
 <g fill="none" stroke-width="2.2">
-<path d="M640 556 L690 556 L690 604 L720 604" stroke="#2C2C2A"/>
-<path d="M640 582 L670 582 L670 682 L720 682" stroke="#A32D2D"/>
+<path d="M795 252 L805 252 L805 238 L820 238" stroke="#2C2C2A"/>
+<path d="M795 278 L810 278 L810 316 L820 316" stroke="#A32D2D"/>
 </g>
+
+<!-- battery + connector + buses -->
+<rect x="880" y="600" width="90" height="55" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="925" y="632" text-anchor="middle" font-size="13" font-weight="500" fill="#633806">배터리</text>
+<path d="M871 615 L880 615" stroke="#2C2C2A" stroke-width="2.5"/><path d="M871 640 L880 640" stroke="#A32D2D" stroke-width="2.5"/>
+<rect x="862" y="605" width="9" height="45" fill="#2C2C2A"/>
+<rect x="847" y="610" width="15" height="10" fill="#555"/><rect x="847" y="635" width="15" height="10" fill="#555"/>
+<text x="858" y="598" text-anchor="middle" font-size="11" fill="#5F5E5A">암 · 수</text>
+<path d="M820 615 L847 615" stroke="#2C2C2A" stroke-width="2.5"/>
+<path d="M820 640 L847 640" stroke="#A32D2D" stroke-width="2.5"/>
+<rect x="780" y="609" width="40" height="12" rx="1" fill="#2C2C2A"/>
+<rect x="786" y="612" width="4" height="6" fill="#D4A017"/><rect x="798" y="612" width="4" height="6" fill="#D4A017"/><rect x="810" y="612" width="4" height="6" fill="#D4A017"/>
+<rect x="780" y="634" width="40" height="12" rx="1" fill="#2C2C2A"/>
+<rect x="786" y="637" width="4" height="6" fill="#D4A017"/><rect x="798" y="637" width="4" height="6" fill="#D4A017"/><rect x="810" y="637" width="4" height="6" fill="#D4A017"/>
+<text x="800" y="603" text-anchor="middle" font-size="13" font-weight="600" fill="#2C2C2A">−</text>
+<text x="800" y="664" text-anchor="middle" font-size="13" font-weight="600" fill="#A32D2D">+</text>
+<g fill="none" stroke-width="2.2">
+<path d="M780 615 L651 615 A6 6 0 0 0 639 615 L365 615 L365 560 L380 560" stroke="#2C2C2A"/>
+<path d="M655 615 L655 252 L665 252" stroke="#2C2C2A"/>
+<path d="M780 640 L355 640 L355 540 L380 540" stroke="#A32D2D"/>
+<path d="M645 640 L645 226 L665 226" stroke="#A32D2D"/>
+</g>
+<circle cx="655" cy="615" r="3.5" fill="#2C2C2A"/><circle cx="645" cy="640" r="3.5" fill="#A32D2D"/>
 </svg>
