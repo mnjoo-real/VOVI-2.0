@@ -1,19 +1,22 @@
 """Live demo on the VOVI-1.0 board: speech at the board's INMP441 mics -> VoVi sign avatar on the OLEDs.
 
     board mics (4 ch) --USB serial--> mono mix --> AudioPipeline (VAD + SenseVoice/Whisper STT)
-      -> GlossTranslator -> SignPlayer -> SvgRenderer (same as the glasses LCD)
+      -> language by script (Hangul -> Korean / KSL, Latin -> English / ASL; --lang to force one)
+      -> GlossTranslator(En) -> SignPlayer -> SvgRenderer (same as the glasses LCD)
       --USB serial--> OLED1 avatar (word card when a word has no sign), OLED2 caption + L/R vibration bars
     board mics (4 ch) -> loud_haptics (VOVI-1.0 left/right estimator + loudness) -> motors on GPIO 13-16
 
 Run from the repo root, board on its CP2102 (UART) USB port with vovi_oled_sign flashed:
     .venv/bin/python Demonstration/oled_sign_demo/live.py
     .venv/bin/python Demonstration/oled_sign_demo/live.py --mics 1 3 4 --stt-model base    # leave out a mic
+    .venv/bin/python Demonstration/oled_sign_demo/live.py --say "Nice to meet you"        # ASL path
 Stop with Ctrl+C; the board then goes back to its baked offline loop after 3 s.
 """
 from __future__ import annotations
 
 import argparse
 import queue
+import re
 import sys
 import time
 from pathlib import Path
@@ -91,10 +94,11 @@ def wrap(d: ImageDraw.ImageDraw, text: str, f, width: int, max_lines: int) -> li
     return lines[-max_lines:]          # newest words stay visible
 
 
-def caption_screen(text: str | None, gloss: str | None, amp, speaking: bool, status: str) -> Image.Image:
+def caption_screen(text: str | None, gloss: str | None, amp, speaking: bool, status: str,
+                   sign_lang: str = "") -> Image.Image:
     img = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(img)
-    top = f"[{gloss}]" if gloss else status
+    top = f"{sign_lang} [{gloss}]".strip() if gloss else status
     d.text((W // 2, 6), top, font=font(11, bool(gloss)), fill=1, anchor="mm")
     if text:
         f = font(15)
@@ -136,6 +140,8 @@ def main():
     ap.add_argument("--stt-threads", type=int, default=3)
     ap.add_argument("--no-partials", dest="partials", action="store_false")
     ap.add_argument("--style", default="sketch", choices=list(PRESETS))
+    ap.add_argument("--lang", choices=["auto", "ko", "en"], default="auto",
+                    help="auto: Hangul -> Korean / KSL, Latin letters -> English / ASL, per sentence")
     ap.add_argument("--say", default=None, help="skip the mics: play this sentence (test the sign path)")
     ap.add_argument("--say-s", type=float, default=10.0, help="--say: seconds to run")
     ap.add_argument("--haptics", choices=["on", "off"], default="on", help="loudness -> left/right vibration")
@@ -143,14 +149,25 @@ def main():
                     help="mics for the left/right decision (VOVI-1.0 best: 1_3)")
     a = ap.parse_args()
 
-    L = LANG.get("ko")
-    dic = SignDictionary(L.sign_dir).load()
-    translator = L.make_translator(dic)
+    profiles = {}                                   # code -> (Profile, translator)
+    for code in (("ko", "en") if a.lang == "auto" else (a.lang,)):
+        P = LANG.get(code)
+        dic = SignDictionary(P.sign_dir).load()
+        profiles[code] = (P, P.make_translator(dic))
+        print(f"[sign] {P.sign_language}: {len(dic.clips)} clips from {P.sign_dir.name}")
+    L = profiles["ko" if "ko" in profiles else "en"][0]
     player = SignPlayer()
     player.lang = L.code
+    sign_lang = {"ko": "KSL", "en": "ASL"}[L.code]
+
+    def lang_of(text: str) -> str:
+        if len(profiles) == 1:
+            return next(iter(profiles))
+        hangul = len(re.findall(r"[가-힣]", text))
+        latin = len(re.findall(r"[A-Za-z]", text))
+        return "en" if latin > 2 * hangul else "ko"
     renderer = SvgRenderer(360, 400, bare=True)
     style = PRESETS[a.style]
-    print(f"[sign] {len(dic.clips)} clips")
 
     link = BoardLink(a.port)
     link.set_gain(a.shift)
@@ -158,7 +175,7 @@ def main():
     audio = None
     if a.say is None:
         audio = BoardAudio(link, mics=a.mics, model_size=a.stt_model or STT_DEFAULT, cpu_threads=a.stt_threads,
-                           partials=a.partials, language="ko", hallucinations=L.hallucinations,
+                           partials=a.partials, language="en" if a.lang == "en" else "ko", hallucinations=tuple(h for P, _ in profiles.values() for h in P.hallucinations),
                            prosody=False, speaker_id=False)
         audio.start()
 
@@ -177,14 +194,18 @@ def main():
     seg = 0
 
     def handle(text: str, seg_id: int):
-        nonlocal caption
+        nonlocal caption, sign_lang
+        code = lang_of(text)
+        P, translator = profiles[code]
         tokens = translator.translate(text)
-        tokens = intensity.apply(text, tokens, L.code, None, 1.0)
-        gram = L.classify(text)
+        tokens = intensity.apply(text, tokens, P.code, None, 1.0)
+        gram = P.classify(text)
+        player.lang = P.code                  # mouthing language
+        sign_lang = P.sign_language
         player.enqueue(tokens, seg_id, gram)
         caption = (text, time.monotonic() + CAPTION_S)
         seq = " ".join(f"[{t.label}]" if t.kind == "sign" else f"'{t.label}'" for t in tokens)
-        print(f"[text] {text}\n[gloss] {seq}", flush=True)
+        print(f"[text] {text}\n[gloss {P.sign_language}] {seq}", flush=True)
 
     if a.say:
         handle(a.say, 1)
@@ -225,7 +246,7 @@ def main():
             now = time.monotonic()
             text = partial + " …" if partial else (caption[0] if caption and caption[1] > now else None)
             gloss = token.label if token is not None and token.clip is not None else None
-            cap = caption_screen(text, gloss, amp, speaking, status)
+            cap = caption_screen(text, gloss, amp, speaking, status, sign_lang)
 
             for scr, im in ((0, av), (1, cap)):
                 b = pages(im)
