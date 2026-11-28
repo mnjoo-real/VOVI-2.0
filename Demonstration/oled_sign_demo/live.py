@@ -157,6 +157,9 @@ def main():
     ap.add_argument("--say", default=None, help="skip the mics: play this sentence (test the sign path)")
     ap.add_argument("--say-s", type=float, default=10.0, help="--say: seconds to run")
     ap.add_argument("--haptics", choices=["on", "off"], default="on", help="loudness -> left/right vibration")
+    ap.add_argument("--queue", action="store_true",
+                    help="queue every sentence (old behaviour); default: one at a time - speech that ends "
+                         "while a sentence is still being signed is dropped")
     ap.add_argument("--haptic-mics", choices=["1_3", "all", "2_4"], default="1_3",
                     help="mics for the left/right decision (VOVI-1.0 best: 1_3)")
     a = ap.parse_args()
@@ -206,6 +209,10 @@ def main():
     last_send = [0.0, 0.0]
     seg = 0
 
+    def busy() -> bool:
+        """A sentence is still being signed (current item or anything queued)."""
+        return player.cur is not None or bool(player.queue)
+
     def handle(text: str, seg_id: int):
         nonlocal caption, sign_lang
         code = lang_of(text)
@@ -224,6 +231,7 @@ def main():
         handle(a.say, 1)
 
     next_t = t_start = time.monotonic()
+    last_beat, last_packets = t_start, 0
     try:
         while True:
             while audio is not None:
@@ -240,10 +248,13 @@ def main():
                 elif k == "vad_end":
                     speaking = False
                 elif k == "partial":
-                    partial = ev[2]
+                    if a.queue or not busy():
+                        partial = ev[2]
                 elif k == "final":
                     partial = None
-                    if ev[2]:
+                    if ev[2] and not a.queue and busy():
+                        print(f"[skip] {ev[2]}  (still signing the previous sentence)", flush=True)
+                    elif ev[2]:
                         seg += 1
                         handle(ev[2], ev[1])
                 elif k == "error":
@@ -252,6 +263,13 @@ def main():
             amp = hp.amplitudes() if a.haptics != "off" else None
             if amp is not None:
                 send_motors(link, amp)
+
+            if time.monotonic() - last_beat >= 10:     # heartbeat: is audio still coming in?
+                pk = link.packets
+                print(f"[status] mic {level[0]:6.1f} dBFS (speech above {level[1] + 10:6.1f})  "
+                      f"audio packets/s {(pk - last_packets) / (time.monotonic() - last_beat):4.0f}  "
+                      f"queue {player.queued_seconds():.1f}s", flush=True)
+                last_beat, last_packets = time.monotonic(), pk
 
             frame, token, _ = player.tick()
             img, _ = renderer.draw(frame, style)
