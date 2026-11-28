@@ -95,7 +95,9 @@ def wrap(d: ImageDraw.ImageDraw, text: str, f, width: int, max_lines: int) -> li
 
 
 def caption_screen(text: str | None, gloss: str | None, amp, speaking: bool, status: str,
-                   sign_lang: str = "") -> Image.Image:
+                   sign_lang: str = "", level: tuple[float, float] | None = None) -> Image.Image:
+    """amp: 4 motor strengths -> L/R vibration bars; amp None -> the mic level bar from `level`
+    (dBFS, VAD noise floor), as before the motors were added."""
     img = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(img)
     top = f"{sign_lang} [{gloss}]".strip() if gloss else status
@@ -106,14 +108,24 @@ def caption_screen(text: str | None, gloss: str | None, amp, speaking: bool, sta
         y0 = 33 - 9 * (len(lines) - 1)
         for i, ln in enumerate(lines):
             d.text((W // 2, y0 + 18 * i), ln, font=f, fill=1, anchor="mm")
-    # vibration bars (bottom): left motors grow left from the centre, right motors grow right
-    d.rectangle((2, 57, 125, 62), outline=1)
-    d.line((63, 55, 63, 62), fill=1)
-    left, right = max(amp[2], amp[3]), max(amp[0], amp[1])
-    if left > 0.02:
-        d.rectangle((62 - int(left * 58), 59, 62, 60), fill=1)
-    if right > 0.02:
-        d.rectangle((64, 59, 64 + int(right * 58), 60), fill=1)
+    if amp is None:
+        # mic level bar (bottom): -60..-10 dBFS, tick at the VAD threshold (floor + 10 dB)
+        level_db, floor_db = level or (-90.0, -50.0)
+        x = int(np.clip((level_db + 60) / 50, 0, 1) * 112)
+        d.rectangle((4, 58, 123, 62), outline=1)
+        if x > 0:
+            d.rectangle((6, 60, 6 + x, 60), fill=1)
+        th = int(np.clip((floor_db + 10 + 60) / 50, 0, 1) * 112) + 6
+        d.line((th, 56, th, 57), fill=1)
+    else:
+        # vibration bars (bottom): left motors grow left from the centre, right motors grow right
+        d.rectangle((2, 57, 125, 62), outline=1)
+        d.line((63, 55, 63, 62), fill=1)
+        left, right = max(amp[2], amp[3]), max(amp[0], amp[1])
+        if left > 0.02:
+            d.rectangle((62 - int(left * 58), 59, 62, 60), fill=1)
+        if right > 0.02:
+            d.rectangle((64, 59, 64 + int(right * 58), 60), fill=1)
     if speaking:
         d.ellipse((0, 0, 5, 5), fill=1)
     return img
@@ -188,6 +200,7 @@ def main():
     caption: tuple[str, float] | None = None
     partial: str | None = None
     speaking = False
+    level = (-90.0, -50.0)            # (dBFS, VAD noise floor) from the STT pipeline
     status = "STT 로딩 중" if audio else "테스트"
     sent = [b"", b""]
     last_send = [0.0, 0.0]
@@ -220,6 +233,7 @@ def main():
                     break
                 k = ev[0]
                 if k == "level":
+                    level = (ev[1], ev[2])
                     status = "듣는 중"
                 elif k == "vad_start":
                     speaking = True
@@ -235,8 +249,9 @@ def main():
                 elif k == "error":
                     status = "오류"
                     print("[error]", ev[1], flush=True)
-            amp = hp.amplitudes() if a.haptics != "off" else np.zeros(4)
-            send_motors(link, amp)
+            amp = hp.amplitudes() if a.haptics != "off" else None
+            if amp is not None:
+                send_motors(link, amp)
 
             frame, token, _ = player.tick()
             img, _ = renderer.draw(frame, style)
@@ -246,7 +261,7 @@ def main():
             now = time.monotonic()
             text = partial + " …" if partial else (caption[0] if caption and caption[1] > now else None)
             gloss = token.label if token is not None and token.clip is not None else None
-            cap = caption_screen(text, gloss, amp, speaking, status, sign_lang)
+            cap = caption_screen(text, gloss, amp, speaking, status, sign_lang, level)
 
             for scr, im in ((0, av), (1, cap)):
                 b = pages(im)
