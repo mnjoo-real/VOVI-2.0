@@ -17,10 +17,14 @@ Strength: how far the louder side is above its noise, 0 at +ON_DB, 1 at +ON_DB+R
 Motors (motor i by mic i): LEFT -> left pair, RIGHT -> right pair, CENTER -> all four at A * sqrt(1/2)
 (energy model, the same total as one side).
 
-Measuring and buzzing never overlap - the motors' own vibration would reach the mics on the frame:
-    LISTEN  (>= MIN_STEPS of audio)  -> side + strength decided -> BUZZ BUZZ_S at that fixed strength
-    -> SETTLE (motors off) SETTLE_S while they spin down -> window cleared -> LISTEN
-Audio from BUZZ and SETTLE is dropped from the direction window AND from the noise-floor history.
+Measuring and buzzing never overlap - the motors' own vibration reaches the mics on the frame
+(2026-11-28: +8..+13 dB above the noise, above ON_DB, so it re-triggered itself and buzzed nonstop):
+    LISTEN (>= MIN_STEPS of audio) -> side + strength decided -> BUZZ for BUZZ_S at that fixed strength
+    -> motors off -> mics IGNORED until ECHO_S after the buzz ended -> window cleared -> LISTEN
+Timed by the Mac's clock, not by audio samples: the motor noise turned up in the received audio
+0.55-1.05 s after a 0.3 s buzz command (serial round trip ~70 ms; the rest is the ERM motor spinning
+up and down), so ECHO_S = 0.9 s. Ignored audio enters neither the direction window nor the noise floor.
+While someone keeps talking this gives one pulse about every 1.4 s.
 
     .venv/bin/python Demonstration/oled_sign_demo/loud_haptics.py              # motors + live readout
     .venv/bin/python Demonstration/oled_sign_demo/loud_haptics.py --calib      # talk from straight ahead, 10 s
@@ -51,7 +55,7 @@ WINDOW_STEPS = 10      # 0.5 s power window
 FLOOR_STEPS = 100      # 5 s history for each mic's noise power
 MIN_STEPS = 4          # >= 0.2 s of clean audio before a decision (VOVI-1.0 arrow: >= 0.2 s)
 BUZZ_S = 0.30          # one vibration burst
-SETTLE_S = 0.15        # motors off, mics ignored while the motors spin down
+ECHO_S = 0.90          # after the burst: mics still hear the motors (measured 0.55-1.05 s after the command)
 ON_DB = 6.0
 RANGE_DB = 24.0
 MOTOR_NAMES = ("R-front", "R-back", "L-front", "L-back")
@@ -79,7 +83,9 @@ class LoudnessHaptics:
         self.buzz = buzz                # False: measure only (calibration), never vibrate
         self.amp = np.zeros(4)
         self.side = "CENTER"
-        self.state, self._left_steps = "LISTEN", 0
+        self.state = "LISTEN"
+        self.buzz_until = 0.0           # time.monotonic(): motors on until then
+        self.deaf_until = 0.0           # ... and the mics are ignored until then
         self.d_db: float | None = None
         self.loud_db = 0.0
         self.lock = threading.Lock()
@@ -99,17 +105,14 @@ class LoudnessHaptics:
                 self.n = 0
 
     def _step(self, power: np.ndarray):
+        t = time.monotonic()
         with self.lock:
-            if self.state != "LISTEN":                     # BUZZ / SETTLE: the mics hear the motors
-                self._left_steps -= 1
-                if self._left_steps <= 0:
-                    if self.state == "BUZZ":
-                        self.state, self._left_steps = "SETTLE", round(SETTLE_S / STEP_S)
-                        self.amp = np.zeros(4)
-                    else:
-                        self.state = "LISTEN"
-                        self.win.clear()                   # start the next window from clean audio
+            if t < self.deaf_until:                         # the mics may be hearing the motors
+                self.state = "BUZZ" if t < self.buzz_until else "ECHO"
                 return
+            if self.state != "LISTEN":
+                self.state = "LISTEN"
+                self.win.clear()                            # start the next window from clean audio
         self.hist.append(power)
         self.win.append(power)
         noise = np.percentile(np.array(self.hist), 20, axis=0)          # each mic's quiet power
@@ -127,11 +130,13 @@ class LoudnessHaptics:
                 self.side = cls
                 self.amp = (np.array([0, 0, a, a]) if cls == "LEFT" else np.array([a, a, 0, 0]) if cls == "RIGHT"
                             else np.full(4, a * np.sqrt(0.5)))
-                self.state, self._left_steps = "BUZZ", round(BUZZ_S / STEP_S)
+                self.state = "BUZZ"
+                self.buzz_until = t + BUZZ_S
+                self.deaf_until = t + BUZZ_S + ECHO_S
 
     def amplitudes(self) -> np.ndarray:
         with self.lock:
-            return self.amp.copy()
+            return self.amp.copy() if time.monotonic() < self.buzz_until else np.zeros(4)
 
 
 def send(link: BoardLink, amp: np.ndarray, hold_ms: int = 300):
