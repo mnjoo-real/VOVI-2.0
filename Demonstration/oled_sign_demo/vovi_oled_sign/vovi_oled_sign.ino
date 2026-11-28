@@ -14,8 +14,8 @@
 // Both screens are mirrored left-right in the SSD1306 (segment remap) because they are viewed
 // through a reflector; MIRROR 0 = normal.
 // Vibration motors (NPN per motor, as hardware/haptics in VOVI-2.0), PWM 20 kHz on
-//   GPIO13 motor 1 right front · GPIO14 motor 2 right back · GPIO15 motor 3 left front · GPIO16 motor 4 left back
-// (motor i sits by mic i). They stop by themselves when the Mac sends nothing for the hold time.
+//   wiring (2026-11-28): GPIO13 left top · GPIO14 right top · GPIO15 left bottom · GPIO16 right bottom
+//   amp[] order from the Mac (as vovi_hud.haptics): 0 R-front(top) 1 R-back(bottom) 2 L-front(top) 3 L-back(bottom) They stop by themselves when the Mac sends nothing for the hold time.
 // GPIO19/20 are the native USB pins: flash through the UART (CP2102) port.
 //
 // Serial protocol (little-endian):
@@ -52,7 +52,7 @@ static uint8_t rx[1024];
 static volatile uint32_t lastFrameMs = 0;
 static volatile uint8_t gainShift = 13;   // 32-bit slot >> 13 = 24-bit sample x 8 in int16 range
 static i2s_chan_handle_t rxch[2];
-static const int MOTOR_PIN[4] = {13, 14, 15, 16};
+static const int MOTOR_PIN[4] = {14, 16, 13, 15};   // R-top, R-bottom, L-top, L-bottom
 static const int MOTOR_MAX_DUTY = 150;    // of 255: ~60 % of 5 V = ~3 V average (3 V coin motors)
 static const int MOTOR_PWM_HZ = 20000;    // above hearing: no whine
 static uint32_t motorUntil = 0;
