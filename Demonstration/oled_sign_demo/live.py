@@ -157,6 +157,9 @@ def main():
     ap.add_argument("--say", default=None, help="skip the mics: play this sentence (test the sign path)")
     ap.add_argument("--say-s", type=float, default=10.0, help="--say: seconds to run")
     ap.add_argument("--haptics", choices=["on", "off"], default="on", help="loudness -> left/right vibration")
+    ap.add_argument("--cards", action="store_true",
+                    help="also flash words that have no sign as text cards (default: sign clips only; "
+                         "the whole sentence is still on OLED2)")
     ap.add_argument("--queue", action="store_true",
                     help="queue every sentence (old behaviour); default: one at a time - speech that ends "
                          "while a sentence is still being signed is dropped")
@@ -219,6 +222,8 @@ def main():
         P, translator = profiles[code]
         tokens = translator.translate(text)
         tokens = intensity.apply(text, tokens, P.code, None, 1.0)
+        if not a.cards:                       # no text cards / fingerspelled letters on the avatar screen
+            tokens = [t for t in tokens if t.kind == "sign"]
         gram = P.classify(text)
         player.lang = P.code                  # mouthing language
         sign_lang = P.sign_language
