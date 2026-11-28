@@ -270,7 +270,13 @@ def to_korean(toks: list[Tok], question: bool | None = None, final: bool = True)
 WH_EN = {"WHAT", "WHERE", "WHEN", "WHY", "WHO", "HOW", "WHICH"}
 
 
+EN_WORD = {"THANKYOU": "thank you"}
+
+
 def to_english(glosses: list[str]) -> str:
+    # ASL Citizen variant numbers (LUNCH1, WHAT1, HOW1) are not words
+    glosses = [g.split("|")[0].strip().rstrip("0123456789") or g for g in glosses]
+    glosses = [EN_WORD.get(g.upper(), g) for g in glosses]
     gs = [g for n, g in enumerate(glosses) if n == 0 or g != glosses[n - 1]]
     if not gs:
         return ""
