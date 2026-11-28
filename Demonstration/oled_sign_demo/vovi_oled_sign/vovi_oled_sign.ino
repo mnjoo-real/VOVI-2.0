@@ -23,6 +23,9 @@
 //                       each mic 1-pole DC-blocked (INMP441 drift) before the mu-law step
 //   frame  Mac->board : "VOF1" u8 screen(0/1), u8 bitmap[1024] (SSD1306 page format)
 //   motors Mac->board : "VOH1" u8 amp[4] (motor 1..4, 0..255), u16 hold ms (motors off after it)
+//   motorDC Mac->board: "VOD1" u8 mask - wiring test: bit i = motor i FULLY ON (plain 3.3 V, no PWM);
+//                       mask 0 goes back to PWM
+//   ack    board->Mac : "VOK1" u8 cmd ('H' / 'D'), u8 PWM-attach ok bits, u8 value[4] (after VOH1 / VOD1)
 //   gain   Mac->board : "VOM1" u8 unused (mic mix is done on the Mac), u8 gain shift (8..20)
 //   probe  Mac->board : "VOP1" u8 bits: bit0 pull-up on SD GPIO6 (mic1/2), bit1 on SD GPIO10 (mic3/4).
 //                       A slot no mic drives then reads all ones instead of 0 (wiring diagnosis).
@@ -57,8 +60,36 @@ static const int MOTOR_MAX_DUTY = 150;    // of 255: ~60 % of 5 V = ~3 V average
 static const int MOTOR_PWM_HZ = 20000;    // above hearing: no whine
 static uint32_t motorUntil = 0;
 
+static uint8_t pwmOk = 0;                 // bit i: ledcAttach succeeded on motor i's pin
+static bool dcMode = false;
+
 static void motorsSet(const uint8_t *amp) {
+  if (dcMode) return;
   for (int i = 0; i < 4; ++i) ledcWrite(MOTOR_PIN[i], (uint32_t)amp[i] * MOTOR_MAX_DUTY / 255);
+}
+
+static void motorsAttach() {
+  pwmOk = 0;
+  for (int i = 0; i < 4; ++i) {
+    if (ledcAttach(MOTOR_PIN[i], MOTOR_PWM_HZ, 8)) pwmOk |= 1 << i;
+    ledcWrite(MOTOR_PIN[i], 0);
+  }
+}
+
+static void motorsDC(uint8_t mask) {         // wiring test: full 3.3 V on the base resistor, no PWM
+  if (mask == 0) {
+    if (dcMode) { for (int i = 0; i < 4; ++i) digitalWrite(MOTOR_PIN[i], LOW); motorsAttach(); }
+    dcMode = false;
+    return;
+  }
+  if (!dcMode) for (int i = 0; i < 4; ++i) { ledcDetach(MOTOR_PIN[i]); pinMode(MOTOR_PIN[i], OUTPUT); }
+  dcMode = true;
+  for (int i = 0; i < 4; ++i) digitalWrite(MOTOR_PIN[i], (mask >> i) & 1 ? HIGH : LOW);
+}
+
+static void ack(char cmd, const uint8_t *v) {
+  uint8_t p[10] = {'V', 'O', 'K', '1', (uint8_t)cmd, pwmOk, v[0], v[1], v[2], v[3]};
+  Serial.write(p, sizeof(p));                 // one write: never splits an audio packet
 }
 
 // ------------------------------------------------------------------ OLED
@@ -191,6 +222,14 @@ static void pollSerial() {
       if (readExact(m, 6, 200) != 6) continue;
       motorsSet(m);
       motorUntil = millis() + (m[4] | (m[5] << 8));
+      ack('H', m);
+    } else if (win == 0x564F4431) {     // "VOD1"
+      win = 0;
+      uint8_t m;
+      if (readExact(&m, 1, 200) != 1) continue;
+      motorsDC(m);
+      uint8_t v[4] = {(uint8_t)(m & 1), (uint8_t)((m >> 1) & 1), (uint8_t)((m >> 2) & 1), (uint8_t)((m >> 3) & 1)};
+      ack('D', v);
     } else if (win == 0x564F5031) {     // "VOP1"
       win = 0;
       uint8_t m;
@@ -215,7 +254,7 @@ void setup() {
   Wire1.begin(19, 20, 400000);
   ok[0] = oledInit(Wire);
   ok[1] = oledInit(Wire1);
-  for (int i = 0; i < 4; ++i) { ledcAttach(MOTOR_PIN[i], MOTOR_PWM_HZ, 8); ledcWrite(MOTOR_PIN[i], 0); }
+  motorsAttach();
   micsInit();
   xTaskCreatePinnedToCore(audioTask, "mic", 8192, NULL, 5, NULL, 1);
 }

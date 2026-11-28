@@ -45,6 +45,7 @@ class BoardLink:
         self.on_audio = on_audio
         self.rms = np.zeros(4)               # per-mic RMS (int16 scale) of the last packet
         self.packets = 0
+        self.acks: deque = deque(maxlen=50)   # (cmd, pwm-attach bits, values[4]) replies to VOH1 / VOD1
         self._wlock = threading.Lock()
         self._stop = threading.Event()
         self._t = threading.Thread(target=self._run, daemon=True)
@@ -54,6 +55,9 @@ class BoardLink:
         buf = bytearray()
         while not self._stop.is_set():
             buf += self.ser.read(4096)
+            while (j := buf.find(b"VOK1")) >= 0 and len(buf) >= j + 10:     # acks sit between packets
+                self.acks.append((chr(buf[j + 4]), buf[j + 5], list(buf[j + 6:j + 10])))
+                del buf[j:j + 10]
             while True:
                 i = buf.find(HDR)
                 if i < 0:
@@ -87,6 +91,11 @@ class BoardLink:
         a = bytes(int(max(0, min(255, v))) for v in amps)
         with self._wlock:
             self.ser.write(b"VOH1" + a + struct.pack("<H", hold_ms))
+
+    def motors_dc(self, mask: int):
+        """Wiring test: bit i = motor i fully on (plain 3.3 V on the base, no PWM); 0 = back to PWM."""
+        with self._wlock:
+            self.ser.write(b"VOD1" + bytes([mask & 0x0F]))
 
     def set_gain(self, shift: int = 13):
         """32-bit I2S slot >> shift before mu-law (lower = louder)."""
