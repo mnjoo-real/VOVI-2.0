@@ -1,0 +1,44 @@
+[
+ {
+  "wrtSn": 13306841,
+  "clip_gloss": "머리",
+  "expected": "머리",
+  "top": [
+   [
+    "머리",
+    0.99
+   ],
+   [
+    "추억",
+    0.003
+   ],
+   [
+    "왜",
+    0.0
+   ]
+  ],
+  "vocabulary": 2791,
+  "model": "models/recog/ksl"
+ },
+ {
+  "wrtSn": 13307279,
+  "clip_gloss": "아프다",
+  "expected": "아프다",
+  "top": [
+   [
+    "아프다",
+    0.946
+   ],
+   [
+    "결점",
+    0.031
+   ],
+   [
+    "방금",
+    0.005
+   ]
+  ],
+  "vocabulary": 2791,
+  "model": "models/recog/ksl"
+ }
+]

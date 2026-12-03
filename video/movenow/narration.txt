@@ -1,0 +1,33 @@
+VOVI — MoveNow pitch: OPTIONAL narration (for the team to review and record yourselves)
+======================================================================================
+The video is designed to work muted (burned-in captions). If you add a voice, record it
+yourselves - no AI voice. Lines are placed in the gaps so they never fight the on-screen text.
+About 125 words; read calmly (~130 words/min). Timecodes are from the start of the video.
+
+[0:00-0:09]  SCENE 1 - the desk
+  In a hospital, almost everything happens by voice.
+  But when a Deaf patient answers in sign language, the conversation breaks down - in both directions.
+
+[0:10-0:19]  SCENE 2 - waiting room + evidence
+  Names are called out loud. Calls get missed.
+  In Korea, eighty-three percent of primary sign language users named healthcare institutions
+  a priority area for sign language interpretation.
+
+[0:20-0:28]  SCENE 3 - VOVI
+  We are building VOVI: two pairs of glasses - one for the Deaf signer, one for hospital staff.
+
+[0:29-0:38]  SCENE 4 - speech to sign
+  When the receptionist speaks, the patient sees the sentence as sign language, with the facial grammar that goes with it.
+
+[0:39-0:48]  SCENE 5 - sign to text
+  When the patient signs, the receptionist's glasses recognise the signs and show them as text.
+
+[0:49-0:57]  SCENE 6 - restored
+  Two-way communication - and no more missed names.
+
+[0:58-1:08]  SCENE 7 - impact
+  Our prototype is built. With MoveNow, we will adapt it to healthcare and test it with Deaf signers -
+  so that equal communication means equal access to care.
+
+Team intro (optional, if you want to say who you are - adds ~5 s; then shorten Scene 3's line):
+  "Hi, we're [names], students from [school] in Seoul."
