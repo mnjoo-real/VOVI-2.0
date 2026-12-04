@@ -11,9 +11,11 @@ const {
   BorderStyle, ShadingType, HeadingLevel, LevelFormat, Footer, PageNumber,
 } = require("docx");
 
-const DIR = __dirname;
-const NAME = "DoctorSIGN_기술설계서";
-const md = fs.readFileSync(path.join(DIR, NAME + ".md"), "utf8").replace(/\r/g, "");
+// optional argv[2]: another markdown source (e.g. brief/닥터SIGN_기술설계서_요약.md); outputs go next to it
+const SRC = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "DoctorSIGN_기술설계서.md");
+const DIR = path.dirname(SRC);
+const NAME = path.basename(SRC, ".md");
+const md = fs.readFileSync(SRC, "utf8").replace(/\r/g, "");
 const FONT = "Malgun Gothic";
 const INK = "161616", INK2 = "52514E", ACCENT = "6250D6", LINE = "C8C7C2", HEAD_FILL = "ECEBFA";
 
@@ -26,7 +28,11 @@ function parse(src) {
     if (!l.trim()) continue;
     let m;
     if ((m = l.match(/^(#{1,3}) (.*)$/))) { out.push({ t: "h", lv: m[1].length, text: m[2] }); continue; }
-    if ((m = l.match(/^!\[(.*?)\]\((.*?)\)/))) { out.push({ t: "img", alt: m[1], src: m[2] }); continue; }
+    if ((m = l.match(/^!\[(.*?)\]\((.*?)\)/))) {        // ![alt|80](src): optional width in % of the text width
+      const [alt, pct] = m[1].split("|");
+      out.push({ t: "img", alt, src: m[2], pct: pct ? +pct : 100 });
+      continue;
+    }
     if (/^\*\*그림 \d+\./.test(l) && L[i + 1] && /^\*[^*].*\*$/.test(L[i + 1])) {
       out.push({ t: "cap", title: l.replace(/^\*\*|\*\*$/g, ""), desc: L[i + 1].slice(1, -1) });
       i++;
@@ -128,7 +134,7 @@ blocks.forEach((b, k) => {
     children.push(new Paragraph({ spacing: { before: 0, after: 120 }, children: [] }));
   } else if (b.t === "img") {
     const { w, h, data } = pngSize(path.join(DIR, b.src));
-    const W = 600;                                                    // px at 96 dpi = 6.25 in
+    const W = Math.round(600 * b.pct / 100);                                                    // px at 96 dpi = 6.25 in
     children.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 200, after: 80 },
       children: [new ImageRun({ type: "png", data, transformation: { width: W, height: Math.round(W * h / w) },
         altText: { title: b.alt, description: b.alt, name: b.alt } })] }));
@@ -181,7 +187,7 @@ blocks.forEach((b, k) => {
   else if (b.t === "p") html += `<p${/^\*\*\(\d\)/.test(b.text) ? ' class="step"' : ""}>${ih(b.text)}</p>\n`;
   else if (b.t === "table") html += "<table>" + b.rows.map((r, ri) => "<tr>" + r.map((c) =>
     ri ? `<td>${ih(c)}</td>` : `<th>${ih(c)}</th>`).join("") + "</tr>").join("") + "</table>\n";
-  else if (b.t === "img") html += `<figure><img src="${b.src}" alt="${esc(b.alt)}">`;
+  else if (b.t === "img") html += `<figure><img src="${b.src}" alt="${esc(b.alt)}" style="width:${b.pct}%">`;
   else if (b.t === "cap") html += `<figcaption><b>${esc(b.title)}</b><br><i>${esc(b.desc)}</i></figcaption></figure>\n`;
   else if (b.t === "list") html += "<ul>" + b.items.map((x) => `<li>${ih(x)}</li>`).join("") + "</ul>\n";
 });

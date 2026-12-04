@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>닥터SIGN 기술설계서</title><style>
+@page { size: A4; margin: 22mm 22mm 20mm; }
+body { font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #161616; font-size: 10.5pt; line-height: 1.68; }
+h1.title { text-align: center; font-size: 26pt; margin: 6mm 0 2mm; }
+p.subtitle { text-align: center; font-size: 14pt; font-weight: 700; color: #6250d6; margin: 0 0 1.5mm; }
+p.en { text-align: center; color: #52514e; margin: 0; }
+p.label { text-align: center; color: #52514e; margin: 2mm 0 7mm; padding-bottom: 4mm; border-bottom: 1.5px solid #6250d6; }
+h2 { font-size: 15pt; margin: 9mm 0 3mm; break-after: avoid; }
+h3 { font-size: 12pt; color: #6250d6; margin: 6mm 0 2mm; break-after: avoid; }
+p { margin: 0 0 2.6mm; text-align: justify; }
+p.step { margin-top: 3.5mm; break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 0.6pt solid #c8c7c2; padding: 1.6mm 2.4mm; text-align: left; vertical-align: top; }
+th { background: #ecebfa; }
+td:first-child, th:first-child { width: 36%; }
+figure { margin: 5mm 0 6mm; text-align: center; break-inside: avoid; }
+figure img { width: 100%; }
+figcaption { font-size: 9.5pt; margin-top: 2mm; line-height: 1.5; }
+figcaption i { color: #52514e; }
+code { font-family: Menlo, monospace; font-size: 8.8pt; }
+ul { font-size: 9.5pt; padding-left: 5mm; }
+</style></head><body>
+<h1 class="title">닥터SIGN</h1>
+<p class="subtitle">투명 HUD 기반 AI 양방향 수어통역으로 만드는 포용적 의료도시</p>
+<p class="en"><i>국가시범도시 AI 아이디어 기술 공모전 · 기술설계서 (요약본)</i></p>
+<p class="label"><b>헬스케어·돌봄 분야  |  적용 도시: 세종 5-1생활권 · 부산 에코델타시티</b></p>
+<h2>1. 닥터SIGN은 무엇인가요?</h2>
+<p>농인(청각장애인)이 병원에 가면 가장 먼저 부딪히는 벽은 ‘말이 통하지 않는 것’입니다. 국립국어원 2023년 조사에서 농인의 83.0%가 수어통역이 가장 필요한 곳으로 의료기관을 꼽았고, 92.5%는 수어로 소통할 수 있는 직원을 원했습니다. 하지만 수어통역사를 모든 병원 창구에 둘 수는 없습니다.</p>
+<p><b>닥터SIGN은 병원 접수 창구나 진료실 책상 위에 올려 두는 ‘투명한 AI 수어통역 화면’입니다.</b> 의료진이 말하면 화면 속 아바타가 한국수어로 보여 주고, 농인 환자가 수어로 답하면 의료진 화면에 한국어 문장이 나타납니다. 화면이 투명하기 때문에 환자는 통역 화면을 보면서도 의료진의 얼굴과 표정을 그대로 볼 수 있습니다.</p>
+<ul><li><b>양방향 통역</b>: 말 → 수어, 수어 → 글자를 한 기기에서 모두 처리합니다.</li><li><b>얼굴을 마주 보는 대화</b>: 투명 화면 덕분에 모니터나 태블릿을 사이에 두고 고개를 숙일 필요가 없습니다.</li><li><b>도시 기반 서비스</b>: 설치 병원 정보와 이용 통계를 도시 데이터와 연결해, 시민은 ‘수어로 소통 가능한 병원’을 찾고 도시는 필요한 곳에 기기를 늘립니다.</li></ul>
+<figure><img src="../figures/fig01_product_design.png" alt="닥터SIGN 화면과 설치 모습" style="width:78%"><figcaption><b>그림 1. 닥터SIGN이 보여 주는 화면과 책상 위 설치 모습</b><br><i>(a) 환자가 보는 면: 투명판 너머로 의료진이 보이고, 그 위에 수어 아바타와 자막이 뜹니다. (b) 의료진이 보는 면: 환자의 수어가 한국어 문장으로 나타납니다. (c) 설치 구상(측면). 사람과 아바타는 개략적인 그림입니다.</i></figcaption></figure>
+<h2>2. 어떻게 작동하나요?</h2>
+<p>닥터SIGN은 두 방향의 통역을 동시에 처리합니다. 사람이 하던 통역 과정을 네 단계로 나누어 AI가 차례로 처리한다고 생각하면 쉽습니다.</p>
+<figure><img src="figures/b2_how_it_works.png" alt="작동 원리" style="width:100%"><figcaption><b>그림 2. 닥터SIGN의 양방향 통역 과정</b><br><i>그림 속 수어 단어와 문장은 기존 VOVI 시제품 프로그램에 실제로 넣어서 얻은 결과입니다.</i></figcaption></figure>
+<p><b>① 의료진의 말 → 수어.</b> 마이크가 의료진의 말을 듣고, AI가 이를 글자로 받아씁니다. 한국수어는 한국어와 어순과 문법이 다르기 때문에, 문장을 그대로 옮기지 않고 수어 단어의 순서로 다시 배열합니다. 질문인지, 부정인지 같은 정보는 수어에서 표정으로 나타나므로 이것도 함께 표시합니다. 마지막으로 미리 준비한 수어 동작을 이어 붙여 아바타가 수어로 보여 줍니다.</p>
+<p><b>② 환자의 수어 → 글자.</b> 카메라가 환자를 촬영하면, AI는 영상 자체를 저장하지 않고 손가락·팔·어깨의 위치만 점으로 읽어 냅니다. 이 점들의 움직임을 보고 어떤 수어 단어인지 알아맞힌 뒤, 단어들을 자연스러운 한국어 문장으로 바꾸어 의료진 화면에 띄웁니다. AI가 확신하지 못하는 경우에는 억지로 번역하지 않고 환자에게 다시 요청합니다.</p>
+<h2>3. 어떻게 만들 것인가요?</h2>
+<h3>3-1. 기기: 책상 위의 투명 화면</h3>
+<p>닥터SIGN의 화면은 방송국에서 쓰는 프롬프터와 같은 원리로 만듭니다. 일반 디스플레이를 위를 보게 눕혀 두고, 그 위에 반투명 판을 45° 기울여 세우면 판에 화면이 비쳐 환자 쪽에서 보입니다. 동시에 판은 투명하기 때문에 반대편 의료진의 모습도 그대로 보입니다. 값비싼 투명 디스플레이 대신 일반 디스플레이와 유리판을 쓰므로, 여러 기관에 설치하기 쉬운 가격으로 만들 수 있습니다.</p>
+<figure><img src="figures/b3_transparent_screen.png" alt="투명 화면의 원리" style="width:80%"><figcaption><b>그림 3. 투명 화면의 원리 (옆에서 본 모습, 설계 구상)</b><br><i>눕혀 둔 화면의 빛이 45° 반투명 판에 반사되어 환자에게 보이고, 의료진의 모습은 판을 그대로 통과합니다.</i></figcaption></figure>
+<p>기기 한 대에는 환자 쪽 투명 화면(수어 아바타·자막), 의료진 쪽 작은 화면(번역된 문장), 환자의 수어를 찍는 카메라, 주변 소음을 줄이고 의료진의 말만 골라 듣는 지향성 마이크, 그리고 받침 안의 AI 처리 장치가 들어갑니다.</p>
+<h3>3-2. AI 소프트웨어</h3>
+<table><tr><th>기능</th><th>쉽게 말하면</th><th>만드는 방법</th></tr><tr><td>음성 인식</td><td>말을 글자로 받아쓰기</td><td>공개된 한국어 음성 인식 AI를 병원 소음 환경에 맞게 조정</td></tr><tr><td>한국어 → 수어 번역</td><td>한국어 문장을 수어 단어 순서로 바꾸기</td><td>한국수어 문법 규칙 + 의료 상황별 자주 쓰는 문장 사전</td></tr><tr><td>수어 아바타</td><td>수어 동작을 화면에 보여 주기</td><td>수어 동작 데이터 6,174개를 이어 붙이고 표정을 더함</td></tr><tr><td>수어 인식</td><td>수어 동작을 보고 단어 알아맞히기</td><td>공개 수어 영상 데이터로 AI 학습, 의료 단어부터 집중 학습</td></tr></table>
+<h3>3-3. 안전과 개인정보</h3>
+<p>진료 대화는 매우 민감한 정보이므로, 닥터SIGN은 <b>대화 영상과 음성을 가능한 한 기기 안에서 처리하고, 불필요한 개인정보는 저장하지 않는 것</b>을 원칙으로 합니다. 도시로 보내는 정보는 ‘어느 기관에서 몇 번 사용되었는지’ 같은 개인을 알 수 없는 통계뿐입니다. 또 AI 통역은 사람 통역사를 대신하는 것이 아니라 <b>접수·안내, 검사 준비사항 설명처럼 일상적인 대화를 돕는 도구</b>입니다. 번역 신뢰도가 낮거나 진단·치료·의료적 동의처럼 중요한 대화가 필요할 때는 전문 수어통역 서비스를 연계합니다.</p>
+<h2>4. 도시에는 어떻게 적용하나요?</h2>
+<p>닥터SIGN의 정보는 건강보험심사평가원의 의료기관 위치·시설 정보와 연결됩니다. 이를 통해 시민은 집 근처에서 ‘수어 소통이 가능한 병원·보건소’를 쉽게 찾아 혼자서도 방문할 수 있고, 세종시와 부산시는 이용이 많은 지역과 부족한 지역을 파악해 기기를 늘릴 곳을 정할 수 있습니다.</p>
+<figure><img src="figures/b4_city_data.png" alt="도시 데이터 연계" style="width:85%"><figcaption><b>그림 4. 도시 데이터와의 연계</b><br><i>개인 정보가 아닌 기관 정보와 이용 통계만 사용합니다.</i></figcaption></figure>
+<table><tr><th>단계</th><th>내용</th></tr><tr><td>1단계: 시범 설치</td><td>세종 5-1생활권, 부산 에코델타시티의 보건소 등 공공 의료시설에 도시별 3곳씩 설치</td></tr><tr><td>2단계: 효과 확인</td><td>농인 이용자와 의료진의 의견으로 화면·번역을 개선하고, 기존 필담 대비 의사소통 시간 30% 단축 · 반복 확인 50% 감소 목표를 점검</td></tr><tr><td>3단계: 확대</td><td>이용 수요가 높은 지역을 중심으로 민간 의료기관까지 확대</td></tr></table>
+<h2>5. 지금 어디까지 준비되었나요?</h2>
+<p>닥터SIGN은 처음부터 새로 만드는 기술이 아닙니다. 청각장애인을 위한 실시간 통역 시제품인 <b>VOVI</b>를 개발하면서 만든 음성 인식, 한국어 → 수어 번역, 수어 아바타, 수어 인식 기술을 바탕으로 합니다.</p>
+<table><tr><th>항목</th><th>현재 상태 (VOVI 시제품 시험 결과)</th></tr><tr><td>말을 글자로 받아쓰기</td><td>회의실 수준의 소음에서 글자 100개 중 약 2~5개 오류</td></tr><tr><td>통역 속도</td><td>말이 끝난 뒤 자막은 약 0.4초, 수어 아바타는 약 0.55초 안에 시작</td></tr><tr><td>수어 사전</td><td>수어 동작 데이터 6,174개 확보</td></tr><tr><td>수어 인식</td><td>2,771개 단어 중에서 맞히는 시험에서 정답률 약 42% → <b>아직 개선이 필요한 부분</b></td></tr></table>
+<p>수어를 글자로 바꾸는 기술은 아직 정확도가 충분하지 않습니다. 그래서 닥터SIGN은 병원에서 자주 쓰는 단어와 문장으로 범위를 좁혀 정확도를 높이고, AI가 확신하지 못할 때는 다시 묻거나 전문 수어통역 서비스를 연계하는 방식으로 실제 현장에서도 안전하게 쓸 수 있도록 설계합니다. 앞으로 남은 일은 투명 화면 기기의 제작, 의료 대화에 맞춘 번역 개선, 그리고 시범 도시의 의료기관에서 농인 이용자와 함께하는 실증입니다.</p>
+</body></html>
