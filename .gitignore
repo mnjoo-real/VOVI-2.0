@@ -51,3 +51,43 @@ data/colab_results/
 
 # second-PC extraction drops (asl.tar, ksl.tar ~1.9 GB)
 data/incoming/
+
+# Paper drafts and personal working notes (local only)
+PAPER.md
+paper/
+presentation/ISEF_DECK_PLAN.md
+vovi_recog/WINDOWS_EXTRACT.md
+hardware/watch/DEMO_SCRIPT.md
+hardware/glasses/drawings/measure_*
+AGENTS.md
+CLAUDE.md
+.vscode/
+.pytest_cache/
+
+# Firmware build output (rebuild with arduino-cli / Arduino IDE)
+**/firmware/**/build/
+
+# Personal working material: slide sources, previews, design notes, promo video, sign practice (local only)
+Demonstration/sign_practice/
+presentation/*
+!presentation/VOVI_ISEF_Interview_Presentation.pptx
+results/presentation_figures/
+results/svg/
+video/
+hardware/hud/
+hardware/watch/
+hardware/haptics/
+hardware/glasses/FINAL_DESIGN.md
+hardware/glasses/PARTS.md
+hardware/glasses/PRINT.md
+hardware/glasses/*_preview.png
+hardware/glasses/cad/preview_plates/
+hardware/glasses/cad/preview_*.png
+!hardware/glasses/cad/preview_iso.png
+!hardware/glasses/cad/preview_onepiece_120_iso.png
+!hardware/glasses/cad/preview_top.png
+!hardware/glasses/cad/preview_wear_binocular.png
+kcf/
+hardware/glasses/display_128_vs_240.png
+hardware/glasses/drawings/toled_screen_preview.png
+Demonstration/oled_sign_demo/preview.gif

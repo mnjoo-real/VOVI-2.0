@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="680" viewBox="0 0 1000 680" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 청인용 안경 배선도 — ESP32-S3 DevKitC-1 · Waveshare 투명 OLED 드라이버 · DevKitC-1 #2 (카메라 3.3 V) · ESP32-CAM 1개 · 배터리 (스위치 없음, 핀 헤더 이음판)</title>
+<title>VoVi hearing user's glasses wiring — ESP32-S3 DevKitC-1 · Waveshare transparent OLED driver · DevKitC-1 #2 (camera 3.3 V) · 1× ESP32-CAM · battery (no switch, pin-header joiner)</title>
 <rect width="1000" height="680" fill="#ffffff"/>
 
 <!-- OLED glass + driver -->
 <rect x="40" y="10" width="140" height="34" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="110" y="32" text-anchor="middle" font-size="13" font-weight="500" fill="#444441">투명 OLED</text>
+<text x="110" y="32" text-anchor="middle" font-size="13" font-weight="500" fill="#444441">Transparent OLED</text>
 <line x1="110" y1="44" x2="110" y2="90" stroke="#5F5E5A" stroke-width="3" stroke-dasharray="3 3"/>
 <rect x="30" y="90" width="160" height="250" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
-<text x="110" y="114" text-anchor="middle" font-size="14" font-weight="500" fill="#3C3489">Waveshare 드라이버</text>
+<text x="110" y="114" text-anchor="middle" font-size="14" font-weight="500" fill="#3C3489">Waveshare driver</text>
 <g font-size="13" font-weight="500" fill="#3C3489" text-anchor="end">
 <text x="180" y="144">VCC</text><text x="180" y="174">GND</text><text x="180" y="204">DIN</text><text x="180" y="234">CLK</text><text x="180" y="264">CS</text><text x="180" y="294">DC</text><text x="180" y="324">RST</text>
 </g>
@@ -78,11 +78,11 @@
 <g font-size="12" fill="#3d3d3a">
 <rect x="650" y="16" width="40" height="12" rx="1" fill="#2C2C2A"/>
 <rect x="656" y="19" width="4" height="6" fill="#D4A017"/><rect x="668" y="19" width="4" height="6" fill="#D4A017"/><rect x="680" y="19" width="4" height="6" fill="#D4A017"/>
-<text x="700" y="27">이음판 (수 헤더, 아래 핀 납땜)</text>
+<text x="700" y="27">Joiner (male header, pins soldered below)</text>
 <rect x="650" y="36" width="10" height="20" fill="#2C2C2A"/><rect x="662" y="36" width="14" height="9" fill="#555"/><rect x="662" y="47" width="14" height="9" fill="#555"/>
-<text x="700" y="50">배터리 커넥터 (수 ↔ 암)</text>
-<text x="650" y="72">꽂으면 켜짐 · 빼면 꺼짐 · 충전 = 농인용 Super Mini에 꽂아서</text>
-<text x="650" y="88" fill="#A32D2D">배터리 꽂힌 채 DevKitC-1 USB ✕</text>
+<text x="700" y="50">Battery connector (M ↔ F)</text>
+<text x="650" y="72">Plug in = on · unplug = off · charge on Deaf glasses</text>
+<text x="650" y="88" fill="#A32D2D">No DevKitC-1 USB while battery is connected</text>
 </g>
 
 <!-- DevKitC-1 #2 = camera 3.3 V supply -->
@@ -96,7 +96,7 @@
 </g>
 
 <!-- ESP32-CAM -->
-<text x="900" y="100" text-anchor="middle" font-size="13" font-weight="500" fill="#3C3489">ESP32-CAM (오른쪽 핀 줄)</text>
+<text x="900" y="100" text-anchor="middle" font-size="13" font-weight="500" fill="#3C3489">ESP32-CAM (right header)</text>
 <rect x="820" y="110" width="160" height="222" rx="6" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
 <g font-size="12" fill="#A8A69C"><text x="832" y="138">GND</text><text x="832" y="164">U0T</text><text x="832" y="190">U0R</text><text x="832" y="268">IO0</text><text x="832" y="294">IO16</text></g>
 <text x="832" y="216" font-size="12" font-weight="500" fill="#A32D2D">3.3V/5V ✕</text>
@@ -104,11 +104,11 @@
 
 <!-- battery + connector + buses -->
 <rect x="880" y="600" width="90" height="55" rx="6" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
-<text x="925" y="632" text-anchor="middle" font-size="13" font-weight="500" fill="#633806">배터리</text>
+<text x="925" y="632" text-anchor="middle" font-size="13" font-weight="500" fill="#633806">Battery</text>
 <path d="M871 615 L880 615" stroke="#2C2C2A" stroke-width="2.5"/><path d="M871 640 L880 640" stroke="#A32D2D" stroke-width="2.5"/>
 <rect x="862" y="605" width="9" height="45" fill="#2C2C2A"/>
 <rect x="847" y="610" width="15" height="10" fill="#555"/><rect x="847" y="635" width="15" height="10" fill="#555"/>
-<text x="858" y="598" text-anchor="middle" font-size="11" fill="#5F5E5A">암 · 수</text>
+<text x="858" y="598" text-anchor="middle" font-size="11" fill="#5F5E5A">F · M</text>
 <path d="M820 615 L847 615" stroke="#2C2C2A" stroke-width="2.5"/>
 <path d="M820 640 L847 640" stroke="#A32D2D" stroke-width="2.5"/>
 <rect x="780" y="609" width="40" height="12" rx="1" fill="#2C2C2A"/>

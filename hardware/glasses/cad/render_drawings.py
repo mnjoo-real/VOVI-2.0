@@ -2,7 +2,7 @@
 
     .venv/bin/python hardware/glasses/cad/render_drawings.py          (needs openscad)
 
-Renders glasses_assembled.scad with OpenSCAD, then adds Korean labels / dimensions with Pillow.
+Renders glasses_assembled.scad with OpenSCAD, then adds English labels / dimensions with Pillow.
 Label positions come from the 3-D coordinates (params.scad / module_geom.scad), projected with the
 same camera, so they follow the design when it changes.
 """
@@ -165,13 +165,13 @@ def main():
     pj = Persp(eye, ctr, S)
     dr = ImageDraw.Draw(hero)
     items = [  # key, badge position (px), text, sub
-        ("frame", (1500, 230), "3D 프린팅 안경테", "눈썹 위 막대 · 시선을 가리지 않음"),
-        ("lid", (650, 230), "디스플레이 모듈", f"길이 {mod_len:.0f} mm · 한쪽 눈"),
-        ("pod", (110, 430), "전자부품 포드", "XIAO ESP32S3 + 500 mAh + 스위치"),
-        ("splitter", (1530, 1080), "하프 미러", "바깥 풍경 + 화면이 겹쳐 보임"),
-        ("pupil", (1750, 820), "오른쪽 눈", None),
-        ("nose", (1750, 560), "코받침", None),
-        ("usb", (300, 1100), "USB-C 충전", None),
+        ("frame", (1500, 230), "3D-printed frame", "brow bar · keeps the line of sight clear"),
+        ("lid", (650, 230), "Display module", f"length {mod_len:.0f} mm · one eye"),
+        ("pod", (110, 430), "Electronics pod", "XIAO ESP32S3 + 500 mAh + switch"),
+        ("splitter", (1530, 1080), "Half mirror", "screen overlaid on the real view"),
+        ("pupil", (1750, 820), "Right eye", None),
+        ("nose", (1750, 560), "Nose pad", None),
+        ("usb", (300, 1100), "USB-C charging", None),
     ]
     for i, (k, xy, t, sub) in enumerate(items, 1):
         callout(dr, pj(P[k]), xy, i, t, sub, side="right" if xy[0] < 400 and k == "pod" else None)
@@ -184,11 +184,11 @@ def main():
     po = Ortho(c2, d2, S2, "top")
     dr = ImageDraw.Draw(top)
     for k, xy, t, sub in [
-        ("lcd", (420, 420), "LCD 1.69\" 240×280", "초점 조절 슬라이드에 고정"),
-        ("mirror", (1500, 1130), "45° 거울", None),
-        ("lens", (1640, 820), f"볼록렌즈 f {g['lens_f']:.0f} mm", f"지름 {g['lens_d']:.0f} mm"),
-        ("splitter", (1640, 300), "하프 미러 (45°)", None),
-        ("pupil", (900, 300), "눈", None),
+        ("lcd", (420, 420), "LCD 1.69\" 240×280", "on the focus-adjust slide"),
+        ("mirror", (1500, 1130), "45° mirror", None),
+        ("lens", (1640, 820), f"Convex lens f {g['lens_f']:.0f} mm", f"diameter {g['lens_d']:.0f} mm"),
+        ("splitter", (1640, 300), "Half mirror (45°)", None),
+        ("pupil", (900, 300), "Eye", None),
     ]:
         callout(dr, po(P[k]), xy, None or {"lcd": 1, "mirror": 2, "lens": 3, "splitter": 4, "pupil": 5, "pod": 6}[k], t, sub,
                 side="right" if k == "lcd" else None)
@@ -200,8 +200,8 @@ def main():
     dim(dr, b1, c1, f"c = {g['path_c']:.1f}", off=(150, 0), vertical=True)
     dim(dr, po((0, yR, 0)), c1, f"{g['bs_to_eye']:.0f} mm", off=(0, -70))
     f = font(30)
-    dr.text((60, 50), "빨간 선 = 빛의 경로: LCD → 거울 → 렌즈 → 하프 미러 → 눈", fill=RED, font=f)
-    dr.text((60, 95), f"가상 화면: 눈앞 1.5 m · 시야각 {g.get('fov', 15.5):.1f}°", fill=MUTED, font=f)
+    dr.text((60, 50), "Red line = light path: LCD → mirror → lens → half mirror → eye", fill=RED, font=f)
+    dr.text((60, 95), f"Virtual image: 1.5 m in front of the eye · field of view {g.get('fov', 15.5):.1f}°", fill=MUTED, font=f)
     top.save(OUT / "glasses_top_lightpath.png")
 
     # ---------------------------------------------------------------- 3. side view (from the right) + size
@@ -214,8 +214,8 @@ def main():
     zb, zt = g["z_lo"] - g["wall"], g["top_z"] + g["wall"]
     dim(dr, ps((x0, 0, zb)), ps((x1, 0, zb)), f"{mod_len:.0f} mm", off=(0, 90))
     dim(dr, ps((x1, 0, zb)), ps((x1, 0, zt)), f"{mod_h:.0f} mm", off=(60, 0), vertical=True)
-    callout(dr, ps((P["pod"][0], 0, P["pod"][2])), (560, 130), 1, "전자부품 포드", "모듈 바깥 옆면 · 케이블 타이")
-    callout(dr, ps((-104, 0, -12)), (420, 820), 2, "귀걸이", None, side="right")
+    callout(dr, ps((P["pod"][0], 0, P["pod"][2])), (560, 130), 1, "Electronics pod", "outer side of module · cable tie")
+    callout(dr, ps((-104, 0, -12)), (420, 820), 2, "Ear hook", None, side="right")
     side.save(OUT / "glasses_side.png")
 
     # ---------------------------------------------------------------- 4. one slide: all three
@@ -225,10 +225,10 @@ def main():
     sheet.paste(top.resize((1640, 1000)), (2180, 190))
     sheet.paste(side.resize((1640, 820)), (2180, 1300))
     dr = ImageDraw.Draw(sheet)
-    dr.text((90, 80), "VoVi 농인용 안경 — 완전 조립도", fill=INK, font=font(84))
-    dr.text((95, 200), "한쪽 눈(오른쪽) 버전 · 3D 프린팅 안경테 + 디스플레이 모듈 + 전자부품 포드",
+    dr.text((90, 80), "VoVi Deaf user's glasses — full assembly", fill=INK, font=font(84))
+    dr.text((95, 200), "Single-eye (right) version · 3D-printed frame + display module + electronics pod",
             fill=MUTED, font=font(40))
-    for (x, y), t in [((2200, 120), "위에서 본 모습 (뚜껑 열고): 광학 경로"), ((2200, 1250), "옆에서 본 모습: 크기")]:
+    for (x, y), t in [((2200, 120), "Top view (lid off): optical path"), ((2200, 1250), "Side view: dimensions")]:
         dr.text((x, y), t, fill=INK, font=font(40))
     dr.line([(2170, 150), (2170, 2100)], fill=(220, 220, 225), width=3)
     sheet.save(OUT / "glasses_assembly_sheet.png")

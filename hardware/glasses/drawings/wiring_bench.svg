@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1330" viewBox="0 0 1400 1330" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 브레드보드 시연 배선도 — ESP32-S3 DevKitC-1 2개: A = 1.69" LCD + INMP441 4 + 진동 모터 4, B = 투명 OLED</title>
+<title>VoVi breadboard demo wiring — 2× ESP32-S3 DevKitC-1: A = 1.69" LCD + 4× INMP441 + 4 vibration motors, B = transparent OLED</title>
 <rect width="1400" height="1330" fill="#ffffff"/>
-<text x="700" y="34" text-anchor="middle" font-size="21" font-weight="600" fill="#2C2C2A">VoVi 브레드보드 시연 — ESP32-S3 DevKitC-1 2개 (안경 없이)</text>
-<text x="700" y="58" text-anchor="middle" font-size="13" fill="#5F5E5A">노트북: 마이크 → 자막·수어 아바타 → 보드 A의 LCD · 카메라 → 수어 인식 텍스트 → 보드 B의 투명 OLED · 보드 A 마이크 4개 → 소리 방향 · 모터 4개 ← 진동 (모두 Wi-Fi)</text>
+<text x="700" y="34" text-anchor="middle" font-size="21" font-weight="600" fill="#2C2C2A">VoVi breadboard demo — 2× ESP32-S3 DevKitC-1 (without glasses)</text>
+<text x="700" y="58" text-anchor="middle" font-size="13" fill="#5F5E5A">Laptop: mic → captions + sign avatar → board A LCD · camera → recognized sign text → board B transparent OLED · board A 4 mics → sound direction · 4 motors ← vibration (all over Wi-Fi)</text>
 <rect x="20" y="78" width="1360" height="835" rx="12" fill="none" stroke="#D3D1C7"/>
-<text x="40" y="106" font-size="17" font-weight="600" fill="#2C2C2A" text-anchor="start">보드 A — DevKitC-1 #A · LCD + 마이크 4 + 모터 4</text>
-<text x="40" y="128" font-size="12.5" font-weight="400" fill="#5F5E5A" text-anchor="start">펌웨어 vovi_glasses_display: BOARD 2 · ROLE 0 · BENCH 1 → vovi-bench-lcd.local</text>
+<text x="40" y="106" font-size="17" font-weight="600" fill="#2C2C2A" text-anchor="start">Board A — DevKitC-1 #A · LCD + 4 mics + 4 motors</text>
+<text x="40" y="128" font-size="12.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Firmware vovi_glasses_display: BOARD 2 · ROLE 0 · BENCH 1 → vovi-bench-lcd.local</text>
 <rect x="230" y="150" width="150" height="620" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <rect x="250" y="158" width="110" height="30" rx="4" fill="#C6E9DC"/>
 <text x="305" y="178" font-size="12.5" font-weight="600" fill="#085041" text-anchor="middle">DevKitC-1 #A</text>
 <rect x="224" y="204" width="12" height="12" rx="2" fill="#A32D2D"/>
 <text x="248" y="215" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">3V3</text>
-<text x="218" y="215" font-size="12.5" font-weight="600" fill="#A32D2D" text-anchor="end">3V3 → + 레일 (3V3)</text>
+<text x="218" y="215" font-size="12.5" font-weight="600" fill="#A32D2D" text-anchor="end">3V3 → + rail (3V3)</text>
 <rect x="374" y="204" width="12" height="12" rx="2" fill="#2C2C2A"/>
 <text x="362" y="215" font-size="12.5" font-weight="700" fill="#085041" text-anchor="end">GND</text>
-<text x="392" y="215" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="start">GND → − 레일</text>
+<text x="392" y="215" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="start">GND → − rail</text>
 <text x="248" y="240" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="start">3V3</text>
 <text x="362" y="240" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">43</text>
 <text x="248" y="265" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="start">RST</text>
@@ -41,19 +41,19 @@
 <text x="362" y="365" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">41</text>
 <rect x="224" y="379" width="12" height="12" rx="2" fill="#C2185B"/>
 <text x="248" y="390" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">15</text>
-<text x="218" y="390" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">모터 ① 오른쪽 앞</text>
+<text x="218" y="390" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">Motor ① right front</text>
 <text x="362" y="390" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">40</text>
 <rect x="224" y="404" width="12" height="12" rx="2" fill="#C2185B"/>
 <text x="248" y="415" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">16</text>
-<text x="218" y="415" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">모터 ② 오른쪽 뒤</text>
+<text x="218" y="415" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">Motor ② right back</text>
 <text x="362" y="415" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">39</text>
 <rect x="224" y="429" width="12" height="12" rx="2" fill="#C2185B"/>
 <text x="248" y="440" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">17</text>
-<text x="218" y="440" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">모터 ③ 왼쪽 앞</text>
+<text x="218" y="440" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">Motor ③ left front</text>
 <text x="362" y="440" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">38</text>
 <rect x="224" y="454" width="12" height="12" rx="2" fill="#C2185B"/>
 <text x="248" y="465" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">18</text>
-<text x="218" y="465" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">모터 ④ 왼쪽 뒤</text>
+<text x="218" y="465" font-size="12.5" font-weight="600" fill="#C2185B" text-anchor="end">Motor ④ left back</text>
 <text x="362" y="465" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">37</text>
 <text x="248" y="490" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="start">8</text>
 <text x="362" y="490" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">36</text>
@@ -65,43 +65,43 @@
 <text x="362" y="565" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">45</text>
 <rect x="224" y="579" width="12" height="12" rx="2" fill="#8B5A2B"/>
 <text x="248" y="590" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">10</text>
-<text x="218" y="590" font-size="12.5" font-weight="600" fill="#8B5A2B" text-anchor="end">마이크 SCK (4개 공통)</text>
+<text x="218" y="590" font-size="12.5" font-weight="600" fill="#8B5A2B" text-anchor="end">Mic SCK (shared by 4)</text>
 <text x="362" y="590" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">48</text>
 <rect x="224" y="604" width="12" height="12" rx="2" fill="#B8860B"/>
 <text x="248" y="615" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">11</text>
-<text x="218" y="615" font-size="12.5" font-weight="600" fill="#B8860B" text-anchor="end">마이크 WS (4개 공통)</text>
+<text x="218" y="615" font-size="12.5" font-weight="600" fill="#B8860B" text-anchor="end">Mic WS (shared by 4)</text>
 <text x="362" y="615" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">47</text>
 <rect x="224" y="629" width="12" height="12" rx="2" fill="#1D9E75"/>
 <text x="248" y="640" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">12</text>
-<text x="218" y="640" font-size="12.5" font-weight="600" fill="#1D9E75" text-anchor="end">마이크 SD 오른쪽 2개</text>
+<text x="218" y="640" font-size="12.5" font-weight="600" fill="#1D9E75" text-anchor="end">Mic SD, right pair</text>
 <text x="362" y="640" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">21</text>
 <rect x="224" y="654" width="12" height="12" rx="2" fill="#1D9E75"/>
 <text x="248" y="665" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">13</text>
-<text x="218" y="665" font-size="12.5" font-weight="600" fill="#1D9E75" text-anchor="end">마이크 SD 왼쪽 2개</text>
+<text x="218" y="665" font-size="12.5" font-weight="600" fill="#1D9E75" text-anchor="end">Mic SD, left pair</text>
 <text x="362" y="665" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">20</text>
 <text x="248" y="690" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="start">14</text>
 <text x="362" y="690" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">19</text>
 <rect x="224" y="704" width="12" height="12" rx="2" fill="#D85A30"/>
 <text x="248" y="715" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">5V</text>
-<text x="218" y="715" font-size="12.5" font-weight="600" fill="#D85A30" text-anchor="end">5V → 모터 전원 레일</text>
+<text x="218" y="715" font-size="12.5" font-weight="600" fill="#D85A30" text-anchor="end">5V → motor power rail</text>
 <text x="362" y="715" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">GND</text>
 <rect x="224" y="729" width="12" height="12" rx="2" fill="#2C2C2A"/>
 <text x="248" y="740" font-size="12.5" font-weight="700" fill="#085041" text-anchor="start">GND</text>
-<text x="218" y="740" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="end">GND → − 레일</text>
+<text x="218" y="740" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="end">GND → − rail</text>
 <text x="362" y="740" font-size="10.5" font-weight="400" fill="#A8A69C" text-anchor="end">GND</text>
 <rect x="283" y="766" width="44" height="16" rx="3" fill="#B4B2A9"/>
 <text x="305" y="778" font-size="10" font-weight="400" fill="#2C2C2A" text-anchor="middle">USB-C</text>
-<text x="305" y="800" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="middle">USB-C 전원 (노트북·보조배터리)</text>
+<text x="305" y="800" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="middle">USB-C power (laptop / power bank)</text>
 <rect x="620" y="150" width="740" height="150" rx="10" fill="#F7FAFD" stroke="#185FA5" stroke-width="0.8"/>
-<text x="636" y="176" font-size="14" font-weight="600" fill="#0C447C" text-anchor="start">1.69" LCD (ST7789) — 핀 8개</text>
+<text x="636" y="176" font-size="14" font-weight="600" fill="#0C447C" text-anchor="start">1.69" LCD (ST7789) — 8 pins</text>
 <rect x="640" y="196" width="52" height="24" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.6"/>
 <text x="666" y="213" font-size="12.5" font-weight="600" fill="#0C447C" text-anchor="middle">GND</text>
 <path d="M692 208 L712 208" stroke="#2C2C2A" stroke-width="3"/>
-<text x="718" y="213" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="start">− 레일</text>
+<text x="718" y="213" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="start">− rail</text>
 <rect x="820" y="196" width="52" height="24" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.6"/>
 <text x="846" y="213" font-size="12.5" font-weight="600" fill="#0C447C" text-anchor="middle">VCC</text>
 <path d="M872 208 L892 208" stroke="#A32D2D" stroke-width="3"/>
-<text x="898" y="213" font-size="12.5" font-weight="600" fill="#A32D2D" text-anchor="start">+ 레일 (3V3)</text>
+<text x="898" y="213" font-size="12.5" font-weight="600" fill="#A32D2D" text-anchor="start">+ rail (3V3)</text>
 <rect x="1000" y="196" width="52" height="24" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.6"/>
 <text x="1026" y="213" font-size="12.5" font-weight="600" fill="#0C447C" text-anchor="middle">SCL</text>
 <path d="M1052 208 L1072 208" stroke="#BA7517" stroke-width="3"/>
@@ -126,83 +126,83 @@
 <text x="1206" y="257" font-size="12.5" font-weight="600" fill="#0C447C" text-anchor="middle">BLK</text>
 <path d="M1232 252 L1252 252" stroke="#0F6E56" stroke-width="3"/>
 <text x="1258" y="257" font-size="12.5" font-weight="600" fill="#0F6E56" text-anchor="start">GPIO 2</text>
-<text x="640" y="288" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">GPIO 1 · 2는 오른쪽 줄, 4~7은 왼쪽 줄 — LCD를 보드 아래쪽 브레드보드에 꽂고 점퍼로</text>
+<text x="640" y="288" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">GPIO 1 · 2 on the right header, 4–7 on the left — LCD on the lower breadboard, wired with jumpers</text>
 <rect x="620" y="318" width="740" height="290" rx="10" fill="#F3FAF7" stroke="#1D9E75" stroke-width="0.8"/>
-<text x="636" y="344" font-size="14" font-weight="600" fill="#0F5E45" text-anchor="start">INMP441 마이크 4개 — 공통: VDD → + 레일 (3V3) · GND → − 레일 · SCK → GPIO 10 · WS → GPIO 11</text>
+<text x="636" y="344" font-size="14" font-weight="600" fill="#0F5E45" text-anchor="start">4× INMP441 mics — shared: VDD → + rail (3V3) · GND → − rail · SCK → GPIO 10 · WS → GPIO 11</text>
 <rect x="660" y="383" width="300" height="190" rx="12" fill="none" stroke="#B4B2A9" stroke-dasharray="4 4"/>
-<text x="810" y="376" font-size="12" font-weight="600" fill="#5F5E5A" text-anchor="middle">▲ 앞 (말하는 사람 쪽)</text>
-<text x="810" y="484" font-size="12" font-weight="400" fill="#A8A69C" text-anchor="middle">위에서 본 배치</text>
-<text x="810" y="502" font-size="12" font-weight="600" fill="#5F5E5A" text-anchor="middle">좌우 약 15 cm · 앞뒤 약 9 cm</text>
+<text x="810" y="376" font-size="12" font-weight="600" fill="#5F5E5A" text-anchor="middle">▲ Front (toward speaker)</text>
+<text x="810" y="484" font-size="12" font-weight="400" fill="#A8A69C" text-anchor="middle">Top-view layout</text>
+<text x="810" y="502" font-size="12" font-weight="600" fill="#5F5E5A" text-anchor="middle">≈15 cm left–right · ≈9 cm front–back</text>
 <rect x="664" y="400" width="68" height="32" rx="6" fill="#D5F0E5" stroke="#1D9E75"/>
-<text x="698" y="421" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">① 왼쪽 앞</text>
+<text x="698" y="421" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">① Left front</text>
 <rect x="664" y="524" width="68" height="32" rx="6" fill="#D5F0E5" stroke="#1D9E75"/>
-<text x="698" y="545" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">② 왼쪽 뒤</text>
+<text x="698" y="545" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">② Left back</text>
 <rect x="888" y="400" width="68" height="32" rx="6" fill="#D5F0E5" stroke="#1D9E75"/>
-<text x="922" y="421" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">③ 오른쪽 앞</text>
+<text x="922" y="421" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">③ Right front</text>
 <rect x="888" y="524" width="68" height="32" rx="6" fill="#D5F0E5" stroke="#1D9E75"/>
-<text x="922" y="545" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">④ 오른쪽 뒤</text>
-<text x="1010" y="380" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">마이크</text>
+<text x="922" y="545" font-size="11.5" font-weight="600" fill="#0F5E45" text-anchor="middle">④ Right back</text>
+<text x="1010" y="380" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">Mic</text>
 <text x="1120" y="380" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">SD →</text>
 <text x="1220" y="380" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">L/R →</text>
-<text x="1010" y="410" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">① 왼쪽 앞</text>
+<text x="1010" y="410" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">① Left front</text>
 <text x="1120" y="410" font-size="13" font-weight="600" fill="#1D9E75" text-anchor="start">GPIO 13</text>
-<text x="1220" y="410" font-size="13" font-weight="600" fill="#2C2C2A" text-anchor="start">GND (− 레일)</text>
-<text x="1010" y="440" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">② 왼쪽 뒤</text>
+<text x="1220" y="410" font-size="13" font-weight="600" fill="#2C2C2A" text-anchor="start">GND (− rail)</text>
+<text x="1010" y="440" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">② Left back</text>
 <text x="1120" y="440" font-size="13" font-weight="600" fill="#1D9E75" text-anchor="start">GPIO 13</text>
-<text x="1220" y="440" font-size="13" font-weight="600" fill="#A32D2D" text-anchor="start">3V3 (+ 레일)</text>
-<text x="1010" y="470" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">③ 오른쪽 앞</text>
+<text x="1220" y="440" font-size="13" font-weight="600" fill="#A32D2D" text-anchor="start">3V3 (+ rail)</text>
+<text x="1010" y="470" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">③ Right front</text>
 <text x="1120" y="470" font-size="13" font-weight="600" fill="#1D9E75" text-anchor="start">GPIO 12</text>
-<text x="1220" y="470" font-size="13" font-weight="600" fill="#2C2C2A" text-anchor="start">GND (− 레일)</text>
-<text x="1010" y="500" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">④ 오른쪽 뒤</text>
+<text x="1220" y="470" font-size="13" font-weight="600" fill="#2C2C2A" text-anchor="start">GND (− rail)</text>
+<text x="1010" y="500" font-size="13" font-weight="600" fill="#0F5E45" text-anchor="start">④ Right back</text>
 <text x="1120" y="500" font-size="13" font-weight="600" fill="#1D9E75" text-anchor="start">GPIO 12</text>
-<text x="1220" y="500" font-size="13" font-weight="600" fill="#A32D2D" text-anchor="start">3V3 (+ 레일)</text>
-<text x="1010" y="543" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">같은 쪽 2개가 SD 한 줄을 같이 씀 (L/R로 구분)</text>
-<text x="1010" y="563" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">마이크는 점퍼로 빼서 위 간격대로 놓기</text>
-<text x="1010" y="583" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">(브레드보드 폭 5.5 cm로는 앞뒤 9 cm가 안 나옴)</text>
+<text x="1220" y="500" font-size="13" font-weight="600" fill="#A32D2D" text-anchor="start">3V3 (+ rail)</text>
+<text x="1010" y="543" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">Each side's 2 mics share one SD line (split by L/R)</text>
+<text x="1010" y="563" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">Place mics on jumpers at the spacing above</text>
+<text x="1010" y="583" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">(a 5.5 cm breadboard cannot give 9 cm front–back)</text>
 <rect x="620" y="626" width="740" height="270" rx="10" fill="#FDF4F7" stroke="#C2185B" stroke-width="0.8"/>
-<text x="636" y="652" font-size="14" font-weight="600" fill="#8E1245" text-anchor="start">진동 모터 4개 — 모터마다 같은 회로 (NPN S8050 / 2N2222 + 1 kΩ + 1N4148)</text>
+<text x="636" y="652" font-size="14" font-weight="600" fill="#8E1245" text-anchor="start">4 vibration motors — same circuit per motor (NPN S8050 / 2N2222 + 1 kΩ + 1N4148)</text>
 <g stroke-width="2.4" fill="none"><path d="M810 684 L810 716" stroke="#D85A30"/><path d="M810 776 L810 806" stroke="#C2185B"/><path d="M810 846 L810 864" stroke="#2C2C2A"/><path d="M660 826 L700 826" stroke="#C2185B"/><path d="M750 826 L788 826" stroke="#C2185B"/><path d="M810 701 L875 701 L875 728" stroke="#5F5E5A"/><path d="M875 764 L875 791 L810 791" stroke="#5F5E5A"/></g>
-<text x="810" y="678" font-size="12" font-weight="600" fill="#D85A30" text-anchor="middle">5V 레일</text>
+<text x="810" y="678" font-size="12" font-weight="600" fill="#D85A30" text-anchor="middle">5V rail</text>
 <circle cx="810" cy="746" r="30" fill="#FBE3EC" stroke="#C2185B" stroke-width="1.5"/>
-<text x="810" y="751" font-size="12.5" font-weight="600" fill="#8E1245" text-anchor="middle">모터</text>
-<text x="892" y="780" font-size="10.5" font-weight="400" fill="#8E1245" text-anchor="start">모터 빨강 + 위 · 검정 − 아래</text>
+<text x="810" y="751" font-size="12.5" font-weight="600" fill="#8E1245" text-anchor="middle">Motor</text>
+<text x="892" y="780" font-size="10.5" font-weight="400" fill="#8E1245" text-anchor="start">Red + top · black − bottom</text>
 <rect x="700" y="817" width="50" height="18" rx="3" fill="#fff" stroke="#C2185B" stroke-width="1.5"/>
 <text x="725" y="830" font-size="11" font-weight="600" fill="#8E1245" text-anchor="middle">1 kΩ</text>
 <text x="656" y="816" font-size="11.5" font-weight="600" fill="#C2185B" text-anchor="start">GPIO</text>
 <circle cx="810" cy="826" r="22" fill="#fff" stroke="#2C2C2A" stroke-width="1.5"/>
 <path d="M796 814 L796 838 M788 826 L796 826 M796 820 L810 808 M796 832 L810 844" stroke="#2C2C2A" stroke-width="1.6" fill="none"/>
 <text x="838" y="816" font-size="11.5" font-weight="600" fill="#2C2C2A" text-anchor="start">NPN</text>
-<text x="838" y="832" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="start">C 위 · B 왼쪽 · E 아래</text>
-<text x="810" y="881" font-size="12" font-weight="600" fill="#2C2C2A" text-anchor="middle">− 레일 (GND)</text>
+<text x="838" y="832" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="start">C top · B left · E bottom</text>
+<text x="810" y="881" font-size="12" font-weight="600" fill="#2C2C2A" text-anchor="middle">− rail (GND)</text>
 <path d="M865 728 L885 728 M865 764 L885 764 L875 730 Z" fill="#2C2C2A" stroke="#2C2C2A" stroke-width="1.5"/>
 <text x="892" y="746" font-size="11.5" font-weight="600" fill="#2C2C2A" text-anchor="start">1N4148</text>
-<text x="892" y="762" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="start">띠(캐소드) → 5V 쪽</text>
-<text x="1040" y="688" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">모터 (머리 위에서)</text>
-<text x="1210" y="688" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">1 kΩ 앞 GPIO</text>
-<text x="1040" y="718" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">① 오른쪽 앞</text>
+<text x="892" y="762" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Band (cathode) → 5V side</text>
+<text x="1040" y="688" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">Motors (top of head)</text>
+<text x="1210" y="688" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">GPIO before 1 kΩ</text>
+<text x="1040" y="718" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">① Right front</text>
 <text x="1210" y="718" font-size="13" font-weight="600" fill="#C2185B" text-anchor="start">GPIO 15</text>
-<text x="1040" y="748" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">② 오른쪽 뒤</text>
+<text x="1040" y="748" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">② Right back</text>
 <text x="1210" y="748" font-size="13" font-weight="600" fill="#C2185B" text-anchor="start">GPIO 16</text>
-<text x="1040" y="778" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">③ 왼쪽 앞</text>
+<text x="1040" y="778" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">③ Left front</text>
 <text x="1210" y="778" font-size="13" font-weight="600" fill="#C2185B" text-anchor="start">GPIO 17</text>
-<text x="1040" y="808" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">④ 왼쪽 뒤</text>
+<text x="1040" y="808" font-size="13" font-weight="600" fill="#8E1245" text-anchor="start">④ Left back</text>
 <text x="1210" y="808" font-size="13" font-weight="600" fill="#C2185B" text-anchor="start">GPIO 18</text>
-<text x="1040" y="851" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">모터는 선을 길게 빼서 브레드보드 밖에</text>
-<text x="1040" y="871" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">(진동이 마이크로 들어가고 점퍼가 빠짐)</text>
-<text x="40" y="880" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">레일: + = 3V3 (LCD·마이크) · 5V = 모터 전용 (따로 한 줄) · − = GND 전부</text>
+<text x="1040" y="851" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">Keep motors off the breadboard on long leads</text>
+<text x="1040" y="871" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">(vibration leaks into mics and loosens jumpers)</text>
+<text x="40" y="880" font-size="12.5" font-weight="600" fill="#5F5E5A" text-anchor="start">Rails: + = 3V3 (LCD · mics) · 5V = motors only (separate rail) · − = all GND</text>
 <rect x="20" y="928" width="1360" height="255" rx="12" fill="none" stroke="#D3D1C7"/>
-<text x="40" y="956" font-size="17" font-weight="600" fill="#2C2C2A" text-anchor="start">보드 B — DevKitC-1 #B · 투명 OLED</text>
-<text x="40" y="978" font-size="12.5" font-weight="400" fill="#5F5E5A" text-anchor="start">펌웨어: BOARD 2 · ROLE 1 · BENCH 1 → vovi-bench-toled.local</text>
+<text x="40" y="956" font-size="17" font-weight="600" fill="#2C2C2A" text-anchor="start">Board B — DevKitC-1 #B · transparent OLED</text>
+<text x="40" y="978" font-size="12.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Firmware: BOARD 2 · ROLE 1 · BENCH 1 → vovi-bench-toled.local</text>
 <rect x="40" y="1000" width="1320" height="120" rx="10" fill="#F6F5FE" stroke="#534AB7" stroke-width="0.8"/>
-<text x="56" y="1026" font-size="14" font-weight="600" fill="#3C3489" text-anchor="start">투명 OLED 드라이버 (Waveshare 1.51", SPI) — 핀 7개 · 유리판은 FPC로 드라이버에</text>
+<text x="56" y="1026" font-size="14" font-weight="600" fill="#3C3489" text-anchor="start">Transparent OLED driver (Waveshare 1.51", SPI) — 7 pins · glass panel to driver via FPC</text>
 <rect x="60" y="1048" width="52" height="24" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.6"/>
 <text x="86" y="1065" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="middle">VCC</text>
 <path d="M112 1060 L132 1060" stroke="#A32D2D" stroke-width="3"/>
-<text x="138" y="1065" font-size="12.5" font-weight="600" fill="#A32D2D" text-anchor="start">3V3 (왼쪽 줄 맨 위)</text>
+<text x="138" y="1065" font-size="12.5" font-weight="600" fill="#A32D2D" text-anchor="start">3V3 (top of left header)</text>
 <rect x="380" y="1048" width="52" height="24" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.6"/>
 <text x="406" y="1065" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="middle">GND</text>
 <path d="M432 1060 L452 1060" stroke="#2C2C2A" stroke-width="3"/>
-<text x="458" y="1065" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="start">GND (오른쪽 줄 맨 위)</text>
+<text x="458" y="1065" font-size="12.5" font-weight="600" fill="#2C2C2A" text-anchor="start">GND (top of right header)</text>
 <rect x="700" y="1048" width="52" height="24" rx="4" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.6"/>
 <text x="726" y="1065" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="middle">DIN</text>
 <path d="M752 1060 L772 1060" stroke="#185FA5" stroke-width="3"/>
@@ -223,12 +223,12 @@
 <text x="726" y="1101" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="middle">RST</text>
 <path d="M752 1096 L772 1096" stroke="#D4537E" stroke-width="3"/>
 <text x="778" y="1101" font-size="12.5" font-weight="600" fill="#D4537E" text-anchor="start">GPIO 7</text>
-<text x="1020" y="1026" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">보드 A와 같은 GPIO 번호 (BLK 없음) · 전원은 보드 B의 USB-C</text>
-<text x="40" y="1150" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">보드 A·B를 한 브레드보드에 꽂으면 레일을 가운데서 끊어 각자 따로 (GND는 이어져도 괜찮음) · DevKitC-1은 폭이 넓어 한쪽 구멍이 가려지므로 2개를 붙여 놓은 브레드보드에 걸치거나 암-수 점퍼로</text>
-<text x="40" y="1170" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">피할 핀: 0 · 3 · 45 · 46 (부팅) · 19 · 20 (USB) · 43 · 44 (USB-UART 칩) · 35~37 (PSRAM) · 38 · 48 (RGB LED)</text>
-<text x="40" y="1215" font-size="13" font-weight="600" fill="#3C3489" text-anchor="start">노트북 (보드 2개 켜고 화면에 IP가 뜬 뒤):</text>
+<text x="1020" y="1026" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">Same GPIOs as board A (no BLK) · powered by board B's USB-C</text>
+<text x="40" y="1150" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">If A and B share a breadboard, split the rails in the middle (shared GND is fine) · DevKitC-1 is wide and covers one row, so straddle two joined breadboards or use M–F jumpers</text>
+<text x="40" y="1170" font-size="12" font-weight="400" fill="#5F5E5A" text-anchor="start">Avoid pins: 0 · 3 · 45 · 46 (boot) · 19 · 20 (USB) · 43 · 44 (USB-UART) · 35–37 (PSRAM) · 38 · 48 (RGB LED)</text>
+<text x="40" y="1215" font-size="13" font-weight="600" fill="#3C3489" text-anchor="start">Laptop (after both boards show their IP):</text>
 <text x="40" y="1240" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="start">.venv/bin/python -m vovi_hud.app --lang ko --display glasses --glasses-res 240 --glasses-host vovi-bench-lcd.local --hearing-glasses vovi-bench-toled.local --hearing-res 128x64 --hearing-cam local --haptics</text>
-<text x="40" y="1265" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="start">마이크 4개 방향 (다른 터미널): .venv/bin/python -m vovi_hud.glasses_mic vovi-bench-lcd.local</text>
+<text x="40" y="1265" font-size="12.5" font-weight="600" fill="#3C3489" text-anchor="start">4-mic direction (second terminal): .venv/bin/python -m vovi_hud.glasses_mic vovi-bench-lcd.local</text>
 <rect x="40" y="1293" width="22" height="6" fill="#2C2C2A"/>
 <text x="68" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">GND</text>
 <rect x="142" y="1293" width="22" height="6" fill="#A32D2D"/>
@@ -248,11 +248,11 @@
 <rect x="856" y="1293" width="22" height="6" fill="#0F6E56"/>
 <text x="884" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">BLK</text>
 <rect x="958" y="1293" width="22" height="6" fill="#8B5A2B"/>
-<text x="986" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">마이크 SCK</text>
+<text x="986" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Mic SCK</text>
 <rect x="1060" y="1293" width="22" height="6" fill="#B8860B"/>
-<text x="1088" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">마이크 WS</text>
+<text x="1088" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Mic WS</text>
 <rect x="1162" y="1293" width="22" height="6" fill="#1D9E75"/>
-<text x="1190" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">마이크 SD</text>
+<text x="1190" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Mic SD</text>
 <rect x="1264" y="1293" width="22" height="6" fill="#C2185B"/>
-<text x="1292" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">모터</text>
+<text x="1292" y="1301" font-size="11.5" font-weight="400" fill="#5F5E5A" text-anchor="start">Motor</text>
 </svg>

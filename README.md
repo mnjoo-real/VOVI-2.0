@@ -1,78 +1,77 @@
-
 # VOVI 2.0
-### Bidirectional Multimodal Live Sign Language Translation Glasses
+### Two-Way Multimodal Live Sign Language Translation Glasses
 
-**Making face-to-face communication more accessible across spoken and signed languages.**
+**[Presentation slides (PowerPoint)](presentation/VOVI_ISEF_Interview_Presentation.pptx)** · **[VOVI 1.0 (previous stage)](https://github.com/mnjoo-real/VOVI-1.0)**
 
-VOVI 2.0 is a human-centered AI research project developing a wearable, bidirectional communication interface for Deaf and hearing individuals.
+VOVI 2.0 is a pair of role-specific glasses for face-to-face conversation between a Deaf signer and a hearing speaker. **Each person wears glasses that do a different job:**
 
-The system integrates automatic speech recognition, computer vision, sign language recognition, retrieval-based sign production, parametric avatar animation, speaker identification, and haptic feedback into a unified multimodal communication architecture.
+- **The Deaf user's glasses** turn the hearing person's speech into captions, a signing avatar, speaker identity and directional vibration.
+- **The hearing user's glasses** capture the Deaf person's signing with a camera and show the recognized signs as text.
 
-Unlike conventional accessibility tools that primarily deliver captions to Deaf users, VOVI investigates how both communication partners can receive information through their respective communication modalities while maintaining face-to-face interaction.
+Most accessibility tools only deliver captions to the Deaf user. VOVI gives both partners information in their own language, so they can keep looking at each other while they talk.
 
-![VOVI Bidirectional Communication](results/presentation_figures/01_two_way/figure_01_two_way.png)
+![Two-way communication with role-specific glasses](figures/two_way.png)
 
-**Development Period:** 2026–Present  
-**Research Areas:** Human-Centered AI, Human-Computer Interaction, Computer Vision, Natural Language Processing, Embedded Systems
+| | |
+| --- | --- |
+| **Development period** | 2026 – present |
+| **Research areas** | Human-centered AI · Human-computer interaction · Computer vision · Speech and language processing · Embedded systems |
+| **Languages** | Korean / Korean Sign Language (KSL) and English / American Sign Language (ASL) |
 
 ## Recognition
 
-- Selected for the Korean National Delegation, 2027 Regeneron International Science and Engineering Fair (ISEF)
-- Bronze Award — Korea Code Fair 2026
+- Selected for the Korean national delegation to the 2027 Regeneron International Science and Engineering Fair (ISEF)
+- Bronze Award, Korea Code Fair 2026
 - President's Award, Korean Institute of Information Scientists and Engineers (KIISE)
 
-The project is currently under continued development in preparation for Regeneron ISEF 2027.
+Development continues toward Regeneron ISEF 2027.
 
 ## Research Motivation
 
-Communication between Deaf signers and hearing speakers frequently requires one or both participants to adapt to an unfamiliar communication modality.
+When a Deaf signer and a hearing speaker talk, one or both of them usually has to switch to an unfamiliar way of communicating.
 
-Existing assistive technologies address parts of this challenge, but limitations remain:
+Existing assistive tools solve part of the problem, but gaps remain:
 
-- Conventional captions primarily convey spoken linguistic content.
-- Text-based communication may require participants to look away from each other.
-- Sign language recognition systems frequently operate on isolated signs rather than natural conversations.
-- Speech recognition performance deteriorates in noisy and multi-speaker environments.
-- Visual interfaces may omit linguistically meaningful facial expressions and other non-manual markers.
+- Captions carry the spoken words, but not who is speaking or from where.
+- Reading text on a phone or screen pulls the eyes away from the other person.
+- Most sign recognition systems handle isolated signs, not natural conversation.
+- Speech recognition degrades in noise and when several people talk at once.
+- Signing avatars often drop facial expressions and other non-manual markers that carry grammar.
 
-VOVI investigates how these challenges can be addressed through a wearable, bidirectional, multimodal communication system.
+VOVI studies how a wearable, two-way, multimodal system can address these gaps.
 
 ## Research Questions
 
-1. How can spoken and signed language processing be integrated into a unified bidirectional communication architecture?
-
-2. How can linguistically relevant manual and non-manual information be represented through a computationally efficient signing avatar?
-
-3. How can speech recognition, speaker identification, and overlapping speech processing support communication in multi-speaker environments?
-
-4. How does sign recognition performance change under the visual constraints of a head-mounted camera?
-
-5. How can multimodal communication systems achieve practical inference latency on accessible computing hardware?
+1. How can spoken-language and sign-language processing be combined into one two-way communication system?
+2. How can a lightweight signing avatar keep the manual and non-manual information that matters linguistically?
+3. How can speech recognition, speaker identification and overlapping-speech handling support conversations with several people?
+4. How does sign recognition accuracy change under the constraints of a head-mounted camera?
+5. Can the whole system run with practical latency on an ordinary laptop CPU?
 
 ## System Overview
 
-VOVI consists of two role-specific wearable interfaces connected to a shared computational system.
+![VOVI processing pipeline](figures/fig1_pipeline.png)
 
-### Hearing-to-Deaf Communication
+### Hearing → Deaf (the Deaf user's glasses)
 
-The hearing participant's speech is processed and presented to the Deaf participant through:
+The hearing person's speech is shown to the Deaf user as:
 
-- Sign language avatar animation
+- A signing avatar (KSL or ASL)
 - Text captions
 - Speaker identification
-- Sound direction information
+- Sound direction
 - Directional haptic feedback
 
-### Deaf-to-Hearing Communication
+### Deaf → Hearing (the hearing user's glasses)
 
-The Deaf participant's signing is captured through a camera and processed through:
+A camera on the hearing user's glasses captures the Deaf person's signing. The system then:
 
-- Body, hand, and facial landmark extraction
-- Temporal sign segmentation
-- Transformer-based sign classification
-- Text representation of recognized signs
+- Extracts body, hand and face landmarks
+- Segments the motion into individual signs
+- Classifies each sign with a Transformer encoder
+- Shows the recognized signs as text
 
-The current sign-to-text implementation performs isolated sign recognition rather than unrestricted continuous sign language translation.
+The current sign-to-text path recognizes **isolated signs**. It is not unrestricted continuous sign language translation.
 
 ## System Architecture
 
@@ -86,7 +85,7 @@ flowchart TD
     F --> G[Sign Dictionary Retrieval]
     G --> H[Manual and Non-Manual Markers]
     H --> I[Parametric SVG Avatar]
-    I --> J[Deaf User Interface]
+    I --> J[Deaf User's Glasses]
     E --> J
 
     K[Deaf Participant] --> L[Camera Input]
@@ -94,130 +93,116 @@ flowchart TD
     M --> N[Temporal Sign Segmentation]
     N --> O[Transformer Encoder]
     O --> P[Recognized Sign Output]
-    P --> Q[Hearing User Interface]
+    P --> Q[Hearing User's Glasses]
 
     R[Microphone Array] --> S[Sound Direction Estimation]
     S --> T[Directional Haptic Feedback]
     T --> J
 ```
 
-![VOVI Processing Pipeline](paper/figures/fig1_pipeline.png)
-
 ## Core Technical Contributions
 
 ### 1. Transformer-Based Sign Language Recognition
 
-The sign recognition system investigates temporal patterns in human motion through landmark-based representations.
-
-Instead of directly classifying RGB video frames, the pipeline extracts structured anatomical landmarks and models their temporal relationships.
-
-The recognition architecture incorporates:
+Instead of classifying raw RGB video, the recognizer extracts anatomical landmarks and models how they move over time.
 
 - MediaPipe Holistic landmark extraction
 - Spatial landmark normalization
 - Temporal resampling
 - Geometric data augmentation
 - Motion stabilization
-- Four-layer Transformer encoders
-- Positional embeddings
-- Multi-head self-attention
+- Four-layer Transformer encoder with positional embeddings and multi-head self-attention
 - Masked mean pooling
-- ONNX-based CPU inference
+- ONNX inference on CPU
 
-Experiments investigate the effects of vocabulary size, signer diversity, landmark selection, and simulated head-mounted camera conditions.
+The experiments vary vocabulary size, number of training signers, landmark selection and simulated head-mounted camera conditions.
 
-Both Korean Sign Language (KSL) and American Sign Language (ASL) are investigated using separate language-specific data and recognition configurations.
+KSL and ASL use separate language-specific data and models.
 
 ### 2. Speech-to-Sign Production
 
-The speech-to-sign pipeline converts recognized speech into animated sign sequences.
-
-The process includes:
+The speech-to-sign pipeline turns recognized speech into an animated sign sequence:
 
 1. Automatic speech recognition
 2. Language-specific linguistic preprocessing
 3. Gloss conversion and rule-based reordering
-4. Retrieval of sign motion sequences
+4. Retrieval of sign motion clips from a dictionary
 5. Transition interpolation
 6. Non-manual marker overlays
 7. Parametric avatar rendering
 
-The current implementation uses retrieval-based sign production rather than a generative sign language translation model.
+Sign production is **retrieval-based**. It does not use a generative translation model.
 
 ### 3. Parametric SVG Signing Avatar
 
-VOVI implements a lightweight, customizable two-dimensional signing avatar designed for compact near-eye displays.
+VOVI uses a lightweight, adjustable 2D signing avatar designed for small near-eye displays.
 
-The rendering system represents the body, hands, and face through independently controllable visual components.
-
-Key capabilities include:
+Body, hands and face are separate, independently controlled parts:
 
 - Parametric body and hand geometry
 - Finger articulation
-- Facial expression rendering
-- Adjustable visual detail
+- Facial expressions
+- Adjustable level of visual detail
 - Motion interpolation
 - Sentence-level grammatical markers
 - Mouthing and prosodic overlays
 
-The architecture enables systematic investigation of how visual complexity can be adjusted while retaining information relevant to sign language communication.
+This makes it possible to reduce visual complexity step by step while checking what information remains.
 
-Whether these visual representations preserve sufficient linguistic information for native signers remains a subject for human evaluation.
+![Avatar detail levels and grammatical faces](figures/fig14_renderer.png)
+
+*(a) Four detail levels of the same frame, with the number of drawn primitives and ink coverage. (b) Wh-question faces in KSL and ASL. (c) Basic vs. motion-enhanced rendering.*
+
+Whether these simplified avatars keep enough linguistic information for native signers still needs to be tested with human participants.
 
 ### 4. Manual and Non-Manual Linguistic Information
 
-Sign languages communicate linguistic information through more than hand movements alone.
-
-VOVI incorporates rule-based representations of non-manual information, including:
+Sign languages carry grammar in more than the hands. VOVI adds rule-based non-manual markers:
 
 - Eyebrow movement
 - Eye and eyelid states
 - Head movement and orientation
-- Mouth configurations
+- Mouth shapes
 - Facial expression
-- Sentence-level grammatical markers
+- Sentence-level grammatical markers (questions, negation, intensity)
 
-These components are integrated into the avatar animation pipeline rather than rendered as independent decorative expressions.
+These markers are driven by the sentence grammar inside the animation pipeline. They are not decorative expressions added afterwards.
+
+![Non-manual marker channels](figures/fig2_nmm_channels.png)
 
 ### 5. Speaker Identification and Spatial Awareness
 
-VOVI investigates speaker-aware communication through a combination of acoustic and visual information.
+VOVI combines acoustic and visual cues to tell the Deaf user who is speaking and where to look:
 
-The system includes:
-
-- Voice embedding-based speaker identification
+- Speaker identification from voice embeddings
 - Session-based speaker clustering
-- Unknown-speaker handling
-- Camera-based mouth movement analysis
-- Microphone-array direction estimation
+- Handling of unknown speakers
+- Camera-based mouth-movement analysis
+- Sound direction estimation from a microphone array
 - Directional haptic feedback
-
-These modules are intended to help users identify who is speaking and where to direct their attention.
 
 ### 6. Overlapping Speech Processing
 
-Multi-speaker conversations frequently contain overlapping utterances, which degrade conventional automatic speech recognition.
+When people talk over each other, ordinary speech recognition breaks down.
 
-VOVI evaluates a gated speech separation architecture that applies source separation selectively when overlapping speech is detected.
-
-The experimental framework compares:
+VOVI evaluates **gated separation**: speech source separation is applied only when overlap is detected. The experiment compares:
 
 - Unprocessed mixed speech
-- Voice activity detection-based segmentation
+- Segmentation by voice activity detection (VAD)
 - Continuous source separation
 - Overlap detection followed by selective separation
 
-This design investigates the trade-off between recognition accuracy and unnecessary signal modification.
+This tests the trade-off between recognition accuracy and unnecessary changes to clean speech.
 
-The overlapping speech module has been evaluated offline and is not yet integrated into the live wearable application.
+The overlapping-speech module has been evaluated offline. It is not yet part of the live application.
 
 ## Experimental Evaluation
 
 ### American Sign Language Recognition
 
-The ASL recognition models were evaluated using the official ASL Citizen split, including 11 test signers unseen during training.
+ASL models were evaluated on the official ASL Citizen split, whose 11 test signers never appear in training.
 
-| Vocabulary Size | Test Videos | Top-1 Accuracy | Top-5 Accuracy |
+| Vocabulary size | Test videos | Top-1 accuracy | Top-5 accuracy |
 | ---: | ---: | ---: | ---: |
 | 100 | 1,231 | 84.16% | 95.94% |
 | 300 | 3,654 | 82.40% | 94.42% |
@@ -225,206 +210,207 @@ The ASL recognition models were evaluated using the official ASL Citizen split, 
 | 800 | 9,719 | 76.08% | 92.10% |
 | 2,731 | 32,941 | 68.90% | 88.84% |
 
-![ASL Recognition Results](paper/figures/fig10_recog.png)
+![ASL recognition results](figures/fig10_recog.png)
 
 ### Korean Sign Language Recognition
 
-KSL experiments investigate the relationship between training-signer diversity and recognition performance.
+The KSL experiments measure how accuracy changes with the number of different signers in the training data.
 
-| Vocabulary Size | 1 Signer | 4 Signers | 8 Signers | 16 Signers |
+| Vocabulary size | 1 signer | 4 signers | 8 signers | 16 signers |
 | ---: | ---: | ---: | ---: | ---: |
 | 300 | 30.57% | 36.94% | 42.68% | 43.31% |
 | 880 | 34.37% | 40.10% | 41.05% | 44.15% |
 | 2,771 | 25.71% | 35.24% | 37.62% | 41.90% |
 
-The models were evaluated on a single unseen signer from a separate data source. The limited evaluation population constrains conclusions about broader signer-independent generalization.
+The models were tested on one unseen signer from a separate data source. With only one test signer, these results say little about generalization to signers in general.
 
-![KSL Recognition Results](paper/figures/fig12_ksl.png)
+![KSL recognition results](figures/fig12_ksl.png)
 
 ### Speech Recognition and Noise Robustness
 
-Multiple automatic speech recognition models were evaluated under clean and synthetically mixed meeting-noise conditions.
+Several speech recognition models were evaluated on clean speech and on speech synthetically mixed with meeting-room and cafe noise.
 
-Selected Korean SenseVoice results:
+Selected Korean results for SenseVoice (character error rate, CER):
 
-| Dataset | Clean CER | Meeting Noise, 5 dB | Meeting Noise, 0 dB |
+| Dataset | Clean | Meeting noise, 5 dB | Meeting noise, 0 dB |
 | --- | ---: | ---: | ---: |
 | Zeroth | 1.86% | 8.65% | 23.44% |
 | FLEURS | 8.10% | 11.08% | 18.11% |
 | Pansori | 4.19% | 13.49% | 31.47% |
 
-The evaluation includes both read and spontaneous speech.
+The test sets include both read and spontaneous speech.
 
-![Speech Recognition Benchmark](paper/figures/fig5_stt_ko.png)
+![Speech recognition benchmark](figures/fig5_stt_ko.png)
 
 ### Overlapping Speech Recognition
 
-Concatenated minimum-permutation character error rate (cpCER) on synthetic Zeroth speech mixtures:
+Concatenated minimum-permutation character error rate (cpCER) on synthetic two-speaker mixtures of Zeroth speech:
 
-| Method | 25% Overlap | 50% Overlap | 100% Overlap |
+| Method | 25% overlap | 50% overlap | 100% overlap |
 | --- | ---: | ---: | ---: |
 | No processing | 81.2% | 74.9% | 59.2% |
 | VAD-based segmentation | 52.0% | 55.1% | 58.4% |
 | Continuous separation | 26.6% | 28.4% | 22.8% |
 | Gated separation | 23.4% | 24.0% | 26.8% |
 
-Some experimental conditions use ground-truth speaker assignment and are therefore partially oracle-assisted.
+Some conditions use ground-truth speaker assignment, so they are partly oracle-assisted.
 
-![Overlapping Speech Evaluation](paper/figures/fig8_overlap.png)
+![Overlapping speech evaluation](figures/fig8_overlap.png)
 
 ### Head-Mounted Camera Robustness
 
-The 500-class ASL model was evaluated under simulated changes in camera resolution, distance, motion, and viewpoint.
+The 500-sign ASL model was tested on simulated changes in camera resolution, distance, head motion and viewing angle.
 
-| Condition | Top-1 Accuracy |
+| Condition | Top-1 accuracy |
 | --- | ---: |
 | Original | 82.33% |
 | Reduced resolution | 80.17% |
 | Increased distance | 80.17% |
 | Head-motion jitter | 67.50% |
-| 15-degree side view | 50.00% |
-| 30-degree side view | 13.17% |
+| 15° side view | 50.00% |
+| 30° side view | 13.17% |
 
-These experiments identify camera motion and off-axis viewpoints as major technical challenges for wearable sign recognition.
+Camera motion and off-axis viewing angles are the main technical challenges for sign recognition from glasses.
 
-The reported perturbations are simulated and do not constitute evaluation using the assembled glasses.
+These perturbations are simulated. They are not measurements made with the assembled glasses.
 
 ### End-to-End Latency
 
-The software pipeline was evaluated on an Intel i7-7820HQ CPU without GPU acceleration.
+The full software pipeline was measured on an Intel i7-7820HQ laptop CPU with no GPU.
 
-| Pipeline | Median Latency |
+| Pipeline | Median latency |
 | --- | ---: |
-| Speech end to caption | 1,516 ms |
-| Speech end to first sign frame | 1,605 ms |
-| Sign end to recognized text | 586 ms |
-| HUD rendering | 25 ms/frame |
-| Glasses-preview rendering | 28 ms/frame |
+| Speech end → caption | 1,516 ms |
+| Speech end → first sign frame | 1,605 ms |
+| Sign end → recognized text | 586 ms |
+| Avatar rendering (HUD) | 25 ms/frame |
+| Avatar rendering (glasses preview) | 28 ms/frame |
 
-Speech-to-output latency was measured on 30 replayed Korean utterances. Sign-to-text latency was measured using 13 frontal KSL clips.
+Speech latency was measured on 30 replayed Korean utterances. Sign-to-text latency was measured on 13 front-view KSL clips. About 700 ms of the speech latency is the deliberate wait that decides the speaker has finished.
 
-![Latency Evaluation](paper/figures/fig9_latency.png)
+![Latency breakdown](figures/fig9_latency.png)
 
 ## Hardware and Wearable Interface
 
-VOVI's wearable architecture consists of two role-specific glasses designs.
+The two pairs of glasses have different hardware because they do different jobs.
 
 | Component | Function |
 | --- | --- |
 | ESP32-S3 | Embedded device control |
-| ESP32-CAM | Visual input for sign recognition |
-| LCD display | Avatar and caption output |
-| Microphone array | Acoustic input and direction estimation |
-| Vibration motors | Directional haptic information |
-| Connected computer | Multimodal processing and AI inference |
+| ESP32-CAM | Camera input for sign recognition (hearing user's glasses) |
+| LCD / transparent OLED display | Avatar, caption and recognized-text output |
+| Microphone array (4 × INMP441) | Audio input and direction estimation (Deaf user's glasses) |
+| Vibration motors | Directional haptic cues (Deaf user's glasses) |
+| Laptop | Multimodal processing and AI inference |
 
-The software architecture separates computational inference from wearable input and output, allowing individual modules to be developed and evaluated independently.
+AI inference runs on the laptop, separate from the wearable input and output. This lets each module be developed and evaluated on its own.
 
-A breadboard demonstration using the VOVI 1.0 hardware successfully executed the Korean speech-to-KSL-avatar pipeline.
+![Glasses prototype and haptic design](figures/fig13_proto.png)
 
-The dedicated glasses hardware has been designed, and its firmware compiles. Full assembled-device validation remains ongoing.
+*(a) Prototype display mount. (b) Microphone and motor placement on the Deaf user's glasses. (c) How the speaker's direction is mapped to the two vibration motors.*
+
+A breadboard demonstration on the VOVI 1.0 hardware ran the full Korean speech → KSL avatar pipeline end to end.
+
+The dedicated glasses hardware has been designed and its firmware compiles. Validation of the fully assembled glasses is in progress.
+
+Wiring diagrams: [Deaf user's glasses](hardware/glasses/drawings/wiring_deaf_xiao.png) · [hearing user's glasses](hardware/glasses/drawings/wiring_hearing.png) · [breadboard demo](hardware/glasses/drawings/wiring_bench.png)
 
 ## Repository Structure
 
-| Directory | Description |
+| Path | Contents |
 | --- | --- |
-| `vovi_hud/` | Real-time communication interface and multimodal integration |
-| `vovi_recog/` | Sign recognition, training, and inference |
-| `vovi_eval/` | Experimental evaluation and benchmarking |
-| `hardware/` | Wearable design and embedded firmware |
-| `Demonstration/` | Physical prototype demonstrations |
-| `notebooks/` | Research and model training notebooks |
-| `models/` | Model-related resources |
-| `data/` | Data-related resources |
-| `results/` | Quantitative evaluation results |
-| `paper/` | Research figures and documentation |
-| `tests/` | Software validation |
-| `presentation/` | Research presentation materials |
-| `video/` | Demonstration video resources |
+| [`vovi_hud/`](vovi_hud/) | Real-time communication interface and multimodal integration |
+| [`vovi_recog/`](vovi_recog/) | Sign recognition: landmark extraction, training, live inference |
+| [`vovi_eval/`](vovi_eval/) | Evaluation and benchmarking scripts |
+| [`figures/`](figures/) | Research figures in this README and the script that generates them |
+| [`results/`](results/) | Quantitative evaluation results (CSV / JSON) |
+| [`hardware/`](hardware/) | Glasses CAD, wiring diagrams and embedded firmware |
+| [`Demonstration/`](Demonstration/) | Breadboard prototype demo (OLED signing avatar + haptics) |
+| [`notebooks/`](notebooks/) | Model training notebooks (Colab) |
+| [`models/`](models/) | Trained sign-recognition models (ONNX) |
+| [`data/`](data/) | Vocabulary and label lists (no raw video) |
+| [`presentation/`](presentation/) | Presentation slides |
+| [`tests/`](tests/) | Unit tests |
 
 ## Technology Stack
 
-| Research Component | Technologies |
+| Component | Technologies |
 | --- | --- |
-| Machine Learning | PyTorch, ONNX |
-| Computer Vision | MediaPipe, OpenCV |
-| Speech Processing | SenseVoice, Whisper, sherpa-onnx |
-| Signal Processing | Python, NumPy, SciPy |
-| Avatar Rendering | Parametric SVG |
-| Embedded Systems | ESP32, C/C++ |
-| Experimental Analysis | Python, pandas, Jupyter |
+| Machine learning | PyTorch, ONNX Runtime |
+| Computer vision | MediaPipe, OpenCV |
+| Speech processing | SenseVoice, Whisper, sherpa-onnx |
+| Signal processing | Python, NumPy, SciPy |
+| Avatar rendering | Parametric SVG |
+| Embedded systems | ESP32, C/C++ (Arduino) |
+| Analysis | Python, pandas, matplotlib, Jupyter |
 
-## Research Documentation and Reproducibility
+## Reproducibility
 
-The repository provides experimental scripts, implementation documentation, model configurations, evaluation outputs, and research figures.
+- [Sign recognition](vovi_recog/)
+- [Communication interface](vovi_hud/)
+- [Evaluation framework](vovi_eval/)
+- [Experimental results](results/)
+- [Figures and figure script](figures/make_figures.py): `python -m figures.make_figures`
+- [Glasses hardware](hardware/glasses/README.md) (Korean)
+- [Physical prototype demo](Demonstration/oled_sign_demo/README.md) (Korean)
 
-- [Research Manuscript](PAPER.md)
-- [Sign Recognition](vovi_recog/)
-- [Multimodal Communication Interface](vovi_hud/)
-- [Evaluation Framework](vovi_eval/)
-- [Experimental Results](results/)
-- [Glasses Hardware Documentation](hardware/glasses/README.md)
-- [Physical Prototype Demonstration](Demonstration/oled_sign_demo/README.md)
+Some module-level notes were written during development and are in Korean.
 
-The research manuscript describes experimental protocols, model architectures, evaluation methodologies, technical limitations, and references.
-
-Some datasets and locally stored model artifacts are not redistributed in this repository.
+The sign-language video datasets (AI-Hub, ASL Citizen) are licensed and are not redistributed here. Only label lists, trained models and derived results are included.
 
 ## Development Status
 
 - [x] Speech recognition pipeline
-- [x] KSL and ASL sign dictionary-based production
+- [x] Dictionary-based KSL and ASL sign production
 - [x] Parametric signing avatar
 - [x] Rule-based non-manual marker rendering
 - [x] Transformer-based isolated sign recognition
 - [x] Signer-independent ASL evaluation
 - [x] Speaker identification experiments
-- [x] Offline overlapping speech experiments
+- [x] Offline overlapping-speech experiments
 - [x] CPU latency benchmarking
 - [x] Breadboard hardware demonstration
 - [x] Role-specific glasses hardware design
-- [ ] Full assembled-device validation
-- [ ] Live integration of overlapping speech separation
+- [ ] Validation of the fully assembled glasses
+- [ ] Live integration of overlapping-speech separation
 - [ ] Formal sign comprehension evaluation
-- [ ] Human-participant usability evaluation
-- [ ] Real-world conversational validation
+- [ ] Usability study with human participants
+- [ ] Real-world conversation validation
 
 ## Limitations and Responsible AI
 
-VOVI is an ongoing research prototype and is not intended to replace professional sign language interpreters.
+VOVI is a research prototype. It is not meant to replace professional sign language interpreters.
 
-The current system has several important limitations:
+Current limitations:
 
-- Sign recognition is restricted to isolated signs within the supported vocabularies.
-- Retrieval-based sign production does not provide unrestricted grammatical translation.
-- KSL recognition remains substantially less accurate than ASL recognition under the evaluated conditions.
-- Sign comprehension and conversational usability have not yet been established through formal human-participant studies.
-- Several robustness experiments rely on synthetic noise, overlap, and viewpoint perturbations.
-- Full wearable hardware performance has not yet been independently validated.
+- Sign recognition covers isolated signs within the supported vocabularies only.
+- Retrieval-based sign production cannot translate arbitrary grammar.
+- KSL recognition is much less accurate than ASL recognition in the conditions tested.
+- Sign comprehension and conversational usability have not yet been tested in formal studies with people.
+- Several robustness experiments use synthetic noise, overlap and viewpoint changes.
+- The performance of the fully assembled glasses has not been validated yet.
 
-Future human-participant evaluations will be conducted subject to appropriate ethical review and approval.
+Any future study with human participants will go through the appropriate ethical review and approval first.
 
 ## Project Evolution
 
-### VOVI 1.0 — Multimodal Speech Visualization
+### VOVI 1.0: Multimodal Speech Visualization
 
-The initial project investigated visual representations of speech style, emotional information, and sound direction through an embedded wearable prototype.
+The first stage showed speech style, emotion and sound direction to DHH users on a wearable prototype with embedded displays.
 
 [Explore VOVI 1.0](https://github.com/mnjoo-real/VOVI-1.0)
 
-### VOVI 2.0 — Bidirectional Multimodal Communication
+### VOVI 2.0: Two-Way Multimodal Communication
 
-The current project extends speech visualization toward bidirectional communication through sign recognition, sign production, speaker-aware processing, and role-specific wearable interfaces.
+The current stage makes communication two-way. It adds sign recognition, sign production, speaker-aware processing and a different pair of glasses for each conversation partner.
 
-The broader research objective is to investigate how multimodal AI can support accessible communication while preserving the linguistic and social context of human interaction.
+The broader goal is to study how multimodal AI can make communication accessible while keeping the linguistic and social context of a face-to-face conversation.
 
 ## Research Team
 
-**Minjoo Lee (이민주)**  
-First Author · Research and Engineering Lead
+**Minjoo Lee**: First author · Research and engineering lead
 
-**Jaewon Lee (이재원)**  
-Second Author · Research and Development
+**Jaewon Lee**: Second author · Research and development
 
 ## Contact
 

@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="860" viewBox="0 0 960 860" font-family="Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif">
-<title>VoVi 농인용 안경 배선도 — XIAO ESP32S3 1개 · 1.69" LCD · 진동 모터 2 · INMP441 마이크 4</title>
+<title>VoVi Deaf glasses wiring — 1× XIAO ESP32S3 · 1.69" LCD · 2 vibration motors · 4× INMP441 mics</title>
 <rect width="960" height="860" fill="#ffffff"/>
-<text x="30" y="36" font-size="18" font-weight="500" fill="#2C2C2A">VoVi 농인용 안경 배선도</text>
-<text x="30" y="58" font-size="12" fill="#73726c">XIAO ESP32S3 1개 · 1.69" LCD · 진동 모터 2 · INMP441 마이크 4 · 배터리 602535 · 스위치 SS-12F15</text>
+<text x="30" y="36" font-size="18" font-weight="500" fill="#2C2C2A">VoVi Deaf glasses wiring</text>
+<text x="30" y="58" font-size="12" fill="#73726c">1× XIAO ESP32S3 · 1.69" LCD · 2 vibration motors · 4× INMP441 mics · 602535 battery · SS-12F15 switch</text>
 <g font-size="12">
 <rect x="680" y="22" width="12" height="4" fill="#185FA5"/><text x="698" y="28" fill="#3d3d3a">LCD</text>
-<rect x="740" y="22" width="12" height="4" fill="#0F6E56"/><text x="758" y="28" fill="#3d3d3a">마이크</text>
-<rect x="812" y="22" width="12" height="4" fill="#993C1D"/><text x="830" y="28" fill="#3d3d3a">모터</text>
-<rect x="680" y="42" width="12" height="4" fill="#A32D2D"/><text x="698" y="48" fill="#3d3d3a">전원 +</text>
+<rect x="740" y="22" width="12" height="4" fill="#0F6E56"/><text x="758" y="28" fill="#3d3d3a">Mic</text>
+<rect x="812" y="22" width="12" height="4" fill="#993C1D"/><text x="830" y="28" fill="#3d3d3a">Motor</text>
+<rect x="680" y="42" width="12" height="4" fill="#A32D2D"/><text x="698" y="48" fill="#3d3d3a">Power +</text>
 <rect x="752" y="42" width="12" height="4" fill="#2C2C2A"/><text x="770" y="48" fill="#3d3d3a">GND</text>
 </g>
 
@@ -24,61 +24,61 @@
 <line x1="570" y1="140" x2="620" y2="140" stroke="#B4B2A9" stroke-dasharray="3 3"/><line x1="570" y1="170" x2="620" y2="170" stroke="#2C2C2A"/><line x1="570" y1="200" x2="620" y2="200" stroke="#A32D2D"/><line x1="570" y1="230" x2="620" y2="230" stroke="#185FA5"/><line x1="570" y1="260" x2="620" y2="260" stroke="#993C1D"/><line x1="570" y1="290" x2="620" y2="290" stroke="#185FA5"/><line x1="570" y1="320" x2="620" y2="320" stroke="#0F6E56"/>
 </g>
 <g font-size="12" fill="#3d3d3a">
-<text x="334" y="144" text-anchor="end">마이크 SD — 왼쪽 쌍 (마이크 1·2)</text>
+<text x="334" y="144" text-anchor="end">Mic SD — left pair (mics 1·2)</text>
 <text x="334" y="174" text-anchor="end">LCD CS</text>
 <text x="334" y="204" text-anchor="end">LCD DC</text>
 <text x="334" y="234" text-anchor="end">LCD RES</text>
-<text x="334" y="264" text-anchor="end">마이크 SD — 오른쪽 쌍 (마이크 3·4)</text>
-<text x="334" y="294" text-anchor="end">오른쪽 모터 (트랜지스터 베이스)</text>
-<text x="334" y="324" text-anchor="end">마이크 SCK (4개 공통)</text>
-<text x="626" y="144" fill="#888780">사용 안 함 (배터리일 때 0 V)</text>
-<text x="626" y="174">GND (LCD · 마이크 · 모터 이미터 · 배터리 −)</text>
-<text x="626" y="204">3V3 → LCD VCC · LCD BLK · 마이크 VDD ×4</text>
+<text x="334" y="264" text-anchor="end">Mic SD — right pair (mics 3·4)</text>
+<text x="334" y="294" text-anchor="end">Right motor (transistor base)</text>
+<text x="334" y="324" text-anchor="end">Mic SCK (shared by 4)</text>
+<text x="626" y="144" fill="#888780">Unused (0 V on battery)</text>
+<text x="626" y="174">GND (LCD · mics · motor emitters · battery −)</text>
+<text x="626" y="204">3V3 → LCD VCC · LCD BLK · mic VDD ×4</text>
 <text x="626" y="234">LCD SDA (MOSI)</text>
-<text x="626" y="264">왼쪽 모터 (트랜지스터 베이스)</text>
+<text x="626" y="264">Left motor (transistor base)</text>
 <text x="626" y="294">LCD SCL (SCK)</text>
-<text x="626" y="324">마이크 WS (4개 공통)</text>
+<text x="626" y="324">Mic WS (shared by 4)</text>
 </g>
-<text x="480" y="362" text-anchor="middle" font-size="11" fill="#73726c">뒷면 BAT+ / BAT− 패드 ← 배터리 (아래 ①)</text>
+<text x="480" y="362" text-anchor="middle" font-size="11" fill="#73726c">Back BAT+ / BAT− pads ← battery (① below)</text>
 
 <!-- ============ ① power ============ -->
 <rect x="20" y="390" width="290" height="230" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="34" y="414" font-size="14" font-weight="500" fill="#2C2C2A">① 전원</text>
+<text x="34" y="414" font-size="14" font-weight="500" fill="#2C2C2A">① Power</text>
 <rect x="40" y="440" width="76" height="44" rx="4" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="78" y="458" text-anchor="middle" font-size="12" fill="#2C2C2A">배터리</text>
+<text x="78" y="458" text-anchor="middle" font-size="12" fill="#2C2C2A">Battery</text>
 <text x="78" y="474" text-anchor="middle" font-size="11" fill="#5F5E5A">602535 3.7 V</text>
 <line x1="116" y1="450" x2="150" y2="450" stroke="#A32D2D" stroke-width="2"/>
 <circle cx="152" cy="450" r="3" fill="#A32D2D"/><line x1="154" y1="449" x2="178" y2="438" stroke="#A32D2D" stroke-width="2"/><circle cx="182" cy="450" r="3" fill="#A32D2D"/>
-<text x="166" y="432" text-anchor="middle" font-size="11" fill="#5F5E5A">스위치</text>
+<text x="166" y="432" text-anchor="middle" font-size="11" fill="#5F5E5A">Switch</text>
 <line x1="185" y1="450" x2="230" y2="450" stroke="#A32D2D" stroke-width="2"/>
 <circle cx="230" cy="450" r="3" fill="#A32D2D"/>
 <line x1="230" y1="450" x2="290" y2="450" stroke="#A32D2D" stroke-width="2"/>
 <text x="292" y="446" text-anchor="end" font-size="11" fill="#A32D2D">XIAO BAT+</text>
 <line x1="230" y1="450" x2="230" y2="520" stroke="#A32D2D" stroke-width="2"/>
-<text x="238" y="500" font-size="11" fill="#A32D2D">모터 V+</text>
-<text x="238" y="514" font-size="11" fill="#A32D2D">(2개, ② 위쪽)</text>
+<text x="238" y="500" font-size="11" fill="#A32D2D">Motor V+</text>
+<text x="238" y="514" font-size="11" fill="#A32D2D">(×2, top of ②)</text>
 <line x1="116" y1="474" x2="140" y2="474" stroke="#2C2C2A" stroke-width="2"/><line x1="140" y1="474" x2="140" y2="560" stroke="#2C2C2A" stroke-width="2"/><line x1="140" y1="560" x2="290" y2="560" stroke="#2C2C2A" stroke-width="2"/>
 <text x="292" y="554" text-anchor="end" font-size="11" fill="#2C2C2A">XIAO BAT− (= GND)</text>
-<text x="34" y="590" font-size="11" fill="#5F5E5A">배터리 노란 선(NTC)은 절연하고 사용 안 함</text>
-<text x="34" y="606" font-size="11" fill="#5F5E5A">충전: XIAO USB-C (스위치 켠 상태에서)</text>
+<text x="34" y="590" font-size="11" fill="#5F5E5A">Battery yellow lead (NTC): insulated, unused</text>
+<text x="34" y="606" font-size="11" fill="#5F5E5A">Charging: XIAO USB-C (with switch on)</text>
 
 <!-- ============ ② motor driver ============ -->
 <rect x="330" y="390" width="300" height="230" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="344" y="414" font-size="14" font-weight="500" fill="#2C2C2A">② 진동 모터 회로 ×2</text>
-<text x="344" y="432" font-size="11" fill="#5F5E5A">오른쪽 = D5 · 왼쪽 = D9 (같은 회로 2벌)</text>
-<text x="470" y="452" text-anchor="middle" font-size="11" fill="#A32D2D">모터 V+ (스위치 뒤 배터리 +)</text>
+<text x="344" y="414" font-size="14" font-weight="500" fill="#2C2C2A">② Vibration motor circuit ×2</text>
+<text x="344" y="432" font-size="11" fill="#5F5E5A">Right = D5 · Left = D9 (same circuit, twice)</text>
+<text x="470" y="452" text-anchor="middle" font-size="11" fill="#A32D2D">Motor V+ (battery + after switch)</text>
 <line x1="470" y1="458" x2="470" y2="472" stroke="#A32D2D" stroke-width="2"/>
 <circle cx="470" cy="472" r="2.5" fill="#A32D2D"/>
 <line x1="470" y1="472" x2="470" y2="478" stroke="#993C1D" stroke-width="2"/>
 <circle cx="470" cy="496" r="18" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/><text x="470" y="501" text-anchor="middle" font-size="13" font-weight="500" fill="#712B13">M</text>
-<text x="444" y="500" text-anchor="end" font-size="11" fill="#712B13">코인 모터</text>
+<text x="444" y="500" text-anchor="end" font-size="11" fill="#712B13">Coin motor</text>
 <line x1="470" y1="514" x2="470" y2="540" stroke="#993C1D" stroke-width="2"/>
 <circle cx="470" cy="540" r="2.5" fill="#993C1D"/>
 <line x1="470" y1="472" x2="530" y2="472" stroke="#993C1D" stroke-width="1.2"/><line x1="530" y1="472" x2="530" y2="486" stroke="#993C1D" stroke-width="1.2"/>
 <line x1="520" y1="488" x2="540" y2="488" stroke="#993C1D" stroke-width="1.6"/><polygon points="520,506 540,506 530,489" fill="#993C1D"/>
 <line x1="530" y1="506" x2="530" y2="540" stroke="#993C1D" stroke-width="1.2"/><line x1="530" y1="540" x2="470" y2="540" stroke="#993C1D" stroke-width="1.2"/>
 <text x="548" y="494" font-size="11" fill="#712B13">1N4148</text>
-<text x="548" y="508" font-size="11" fill="#5F5E5A">띠(캐소드)가 + 쪽</text>
+<text x="548" y="508" font-size="11" fill="#5F5E5A">Cathode band: + side</text>
 <circle cx="470" cy="566" r="16" fill="none" stroke="#5F5E5A" stroke-width="1"/>
 <line x1="470" y1="540" x2="470" y2="556" stroke="#993C1D" stroke-width="2"/>
 <line x1="462" y1="558" x2="462" y2="574" stroke="#5F5E5A" stroke-width="2"/>
@@ -87,13 +87,13 @@
 <line x1="462" y1="598" x2="482" y2="598" stroke="#2C2C2A" stroke-width="1.6"/><line x1="466" y1="602" x2="478" y2="602" stroke="#2C2C2A" stroke-width="1.4"/><line x1="470" y1="606" x2="474" y2="606" stroke="#2C2C2A" stroke-width="1.2"/>
 <text x="490" y="602" font-size="11" fill="#2C2C2A">GND</text>
 <text x="492" y="562" font-size="11" fill="#5F5E5A">NPN 2N2222A / S8050</text>
-<text x="492" y="576" font-size="11" fill="#5F5E5A">위 = 컬렉터, 아래 = 이미터</text>
+<text x="492" y="576" font-size="11" fill="#5F5E5A">Top = collector, bottom = emitter</text>
 <line x1="350" y1="566" x2="372" y2="566" stroke="#993C1D" stroke-width="2"/>
 <polyline points="372,566 376,560 382,572 388,560 394,572 400,560 406,572 410,566" fill="none" stroke="#5F5E5A" stroke-width="1.2"/>
 <line x1="410" y1="566" x2="462" y2="566" stroke="#993C1D" stroke-width="2"/>
 <text x="391" y="554" text-anchor="middle" font-size="11" fill="#5F5E5A">1 kΩ</text>
 <text x="350" y="586" font-size="11" fill="#993C1D">D5 / D9</text>
-<text x="350" y="600" font-size="11" fill="#993C1D">(베이스)</text>
+<text x="350" y="600" font-size="11" fill="#993C1D">(base)</text>
 
 <!-- ============ ③ LCD ============ -->
 <rect x="650" y="390" width="290" height="230" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
@@ -106,33 +106,33 @@
 <text x="680" y="532" fill="#2C2C2A">RES</text><text x="760" y="532" fill="#185FA5">→ D3</text>
 <text x="680" y="554" fill="#2C2C2A">DC</text><text x="760" y="554" fill="#185FA5">→ D2</text>
 <text x="680" y="576" fill="#2C2C2A">CS</text><text x="760" y="576" fill="#185FA5">→ D1</text>
-<text x="680" y="598" fill="#2C2C2A">BLK</text><text x="760" y="598" fill="#A32D2D">→ 3V3 (항상 켜짐)</text>
+<text x="680" y="598" fill="#2C2C2A">BLK</text><text x="760" y="598" fill="#A32D2D">→ 3V3 (always on)</text>
 </g>
-<text x="664" y="614" font-size="11" fill="#5F5E5A">BLK를 D0에서 3V3로 옮겨 D0을 마이크에 씀</text>
+<text x="664" y="614" font-size="11" fill="#5F5E5A">BLK moved from D0 to 3V3 to free D0 for mics</text>
 
 <!-- ============ ④ mics ============ -->
 <rect x="20" y="640" width="920" height="200" rx="8" fill="none" stroke="#D3D1C7" stroke-width="0.8"/>
-<text x="34" y="664" font-size="14" font-weight="500" fill="#2C2C2A">④ INMP441 마이크 ×4 — 모두 같은 클럭 (SCK · WS 공통)</text>
+<text x="34" y="664" font-size="14" font-weight="500" fill="#2C2C2A">④ INMP441 mics ×4 — shared clock (SCK · WS)</text>
 <g font-size="12">
 <rect x="40" y="690" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="140" y="710" text-anchor="middle" font-weight="500" fill="#085041">마이크 1 (왼쪽 앞)</text>
+<text x="140" y="710" text-anchor="middle" font-weight="500" fill="#085041">Mic 1 (left front)</text>
 <text x="140" y="728" text-anchor="middle" fill="#0F6E56">SD → D0 · L/R → GND</text>
-<text x="140" y="744" text-anchor="middle" fill="#0F6E56">(왼쪽 채널)</text>
+<text x="140" y="744" text-anchor="middle" fill="#0F6E56">(left channel)</text>
 <rect x="260" y="690" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="360" y="710" text-anchor="middle" font-weight="500" fill="#085041">마이크 2 (왼쪽 뒤)</text>
+<text x="360" y="710" text-anchor="middle" font-weight="500" fill="#085041">Mic 2 (left back)</text>
 <text x="360" y="728" text-anchor="middle" fill="#0F6E56">SD → D0 · L/R → 3V3</text>
-<text x="360" y="744" text-anchor="middle" fill="#0F6E56">(오른쪽 채널)</text>
+<text x="360" y="744" text-anchor="middle" fill="#0F6E56">(right channel)</text>
 <rect x="500" y="690" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="600" y="710" text-anchor="middle" font-weight="500" fill="#085041">마이크 3 (오른쪽 앞)</text>
+<text x="600" y="710" text-anchor="middle" font-weight="500" fill="#085041">Mic 3 (right front)</text>
 <text x="600" y="728" text-anchor="middle" fill="#0F6E56">SD → D4 · L/R → GND</text>
-<text x="600" y="744" text-anchor="middle" fill="#0F6E56">(왼쪽 채널)</text>
+<text x="600" y="744" text-anchor="middle" fill="#0F6E56">(left channel)</text>
 <rect x="720" y="690" width="200" height="66" rx="6" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
-<text x="820" y="710" text-anchor="middle" font-weight="500" fill="#085041">마이크 4 (오른쪽 뒤)</text>
+<text x="820" y="710" text-anchor="middle" font-weight="500" fill="#085041">Mic 4 (right back)</text>
 <text x="820" y="728" text-anchor="middle" fill="#0F6E56">SD → D4 · L/R → 3V3</text>
-<text x="820" y="744" text-anchor="middle" fill="#0F6E56">(오른쪽 채널)</text>
+<text x="820" y="744" text-anchor="middle" fill="#0F6E56">(right channel)</text>
 </g>
 <g stroke="#0F6E56" stroke-width="1.6"><line x1="140" y1="756" x2="140" y2="776"/><line x1="360" y1="756" x2="360" y2="776"/><line x1="600" y1="756" x2="600" y2="776"/><line x1="820" y1="756" x2="820" y2="776"/><line x1="140" y1="776" x2="820" y2="776"/></g>
-<text x="480" y="796" text-anchor="middle" font-size="12" fill="#0F6E56">4개 공통: VDD → 3V3 · GND → GND · SCK → D6 · WS → D7</text>
-<text x="34" y="820" font-size="11" fill="#5F5E5A">D0·D4 두 데이터 줄 = ESP32-S3의 I2S 2개 (클럭은 D6·D7을 함께 씀) — 펌웨어 MICS 4 (노트북: python -m vovi_hud.glasses_mic). 실제 보드 확인 전</text>
-<text x="34" y="834" font-size="11" fill="#5F5E5A">선 경로: 오른쪽 다리 = 마이크 3·4 (5가닥) + 오른쪽 모터 (2) · 눈썹 막대 → 왼쪽 다리 = 마이크 1·2 (VDD·GND·SCK·WS·SD 5가닥) + 왼쪽 모터 (V+ · 모터 − 2가닥) = 7가닥</text>
+<text x="480" y="796" text-anchor="middle" font-size="12" fill="#0F6E56">All 4: VDD → 3V3 · GND → GND · SCK → D6 · WS → D7</text>
+<text x="34" y="820" font-size="11" fill="#5F5E5A">D0 · D4 data lines = the ESP32-S3's two I2S ports (sharing D6 · D7 clocks) — firmware MICS 4 (laptop: python -m vovi_hud.glasses_mic). Not yet verified on hardware</text>
+<text x="34" y="834" font-size="11" fill="#5F5E5A">Wire routing: right temple = mics 3·4 (5 wires) + right motor (2) · brow bar → left temple = mics 1·2 (VDD·GND·SCK·WS·SD, 5 wires) + left motor (V+ · motor −, 2 wires) = 7 wires</text>
 </svg>
