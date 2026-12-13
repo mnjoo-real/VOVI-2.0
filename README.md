@@ -1,3 +1,350 @@
+# VOVI 2.0: Two-way Multimodal Live Sign Language Translator Glasses
+
+This repository contains the software, evaluation code, and hardware design files for VOVI 2.0, a research prototype in which a deaf signer and a hearing speaker each wear a pair of glasses with a different role. The deaf user's glasses show the hearing speaker's speech as a sign language avatar with captions; the hearing user's glasses capture the signer and show recognized signs as text. A single laptop does all computation. Korean speech is paired with Korean Sign Language (KSL) and English speech with American Sign Language (ASL).
+
+The English research summary below is written for readers outside the project. The original Korean development and run guide follows it unchanged, starting at [VoVi HUD — 노트북 프로토타입](#vovi-hud--노트북-프로토타입). The full Korean research write-up, including experiment protocols, references, and a status label for every component, is [PAPER.md](PAPER.md).
+
+Authors (as listed in [PAPER.md](PAPER.md)): Minjoo Lee (이민주, first author), Jaewon Lee (이재원, second author).
+
+> **Status at a glance.** The laptop software for both directions is implemented and has been evaluated offline on public datasets. A breadboard demonstration on VOVI-1.0 hardware (ESP32-S3, four microphones, two OLED displays, vibration motors) ran Korean speech to a KSL avatar on 2026-11-27. The two glasses are designed and their firmware compiles, but tests on the assembled glasses have not been reported. No study with deaf or hearing participants has been carried out; sign comprehension, usability, and real-world conversational performance are therefore not claimed.
+
+## Contents
+
+1. [Research Motivation](#1-research-motivation)
+2. [Key Technical Contributions](#2-key-technical-contributions)
+3. [Bidirectional Multimodal Sign Language Translation](#3-bidirectional-multimodal-sign-language-translation)
+4. [System Architecture](#4-system-architecture)
+5. [KSL and ASL Processing](#5-ksl-and-asl-processing)
+6. [Sign Language Recognition](#6-sign-language-recognition)
+7. [Parametric SVG Avatar Rendering](#7-parametric-svg-avatar-rendering)
+8. [Manual and Non-Manual Linguistic Markers](#8-manual-and-non-manual-linguistic-markers)
+9. [Speaker Identification](#9-speaker-identification)
+10. [Overlapping Speech Processing](#10-overlapping-speech-processing)
+11. [Speech Recognition Benchmarking](#11-speech-recognition-benchmarking)
+12. [Noise Robustness and Latency](#12-noise-robustness-and-latency)
+13. [Experimental Results](#13-experimental-results)
+14. [Current Prototype Status and Limitations](#14-current-prototype-status-and-limitations)
+
+## 1. Research Motivation
+
+Captioning and sign language translation tools are usually designed for one side of a conversation: the deaf user receives text, and the hearing partner is expected to read a phone screen or wait. In a face-to-face exchange, both people need to see the other's language at the moment it is produced, without looking away from each other's faces. VOVI 2.0 studies a role-split design in which both participants wear glasses with different functions:
+
+- **Deaf user's glasses (display):** speech from the hearing partner is shown as a sign avatar and caption, and the direction of the current speaker is conveyed through two vibration motors in the temples.
+- **Hearing user's glasses (camera and display):** a camera captures the deaf partner's signing, and the recognized signs are shown as text.
+
+![Two-way glasses concept: the hearing user's speech is shown to the deaf user as a sign avatar, and the deaf user's signing is shown to the hearing user as text](results/presentation_figures/01_two_way/figure_01_two_way.png)
+
+The project builds on VOVI-1.0, which visualized speech style (pitch, loudness, pauses) and sound direction for deaf users with captions alone. VOVI 2.0 adds sign language output, sign recognition in the opposite direction, and speaker-level information (who is speaking and where).
+
+## 2. Key Technical Contributions
+
+1. **A role-split two-way glasses system** in which one laptop serves both glasses: speech to sign avatar for the deaf user, and isolated sign recognition to text for the hearing user. Verified on the laptop and with a device emulator; not yet on the assembled glasses.
+2. **Retrieval-based sign production with rule-based overlays** for KSL and ASL. Glosses are matched to a keypoint dictionary built from public datasets (KSL 6,174 clips; ASL 2,710 clips), clips are joined with transition interpolation, and sentence-type non-manual markers, intensity, and mouthing are added by rules. This is not a generative sign model.
+3. **A parametric SVG avatar renderer** that draws each channel (body, hands, face) at a selectable level of detail and reports a visual complexity measure (number of primitives and ink coverage) for each level, intended for small near-eye displays.
+4. **Benchmarks for the speech front end** under conditions relevant to a wearable: Korean and English STT engines in meeting and cafe noise, speech enhancement front ends, gated speech separation for overlapping talkers, and voice-based speaker identification.
+5. **An isolated sign recognition model** (MediaPipe Holistic keypoints and a Transformer encoder) evaluated on unseen signers for ASL, with a simulation of the hearing user's head-mounted viewpoint and a small-data KSL experiment.
+
+## 3. Bidirectional Multimodal Sign Language Translation
+
+The term "translation" in this project is used in a restricted sense, summarized below. The distinction follows the facts table in [PAPER.md](PAPER.md) section 0-1.
+
+| Direction | What the system does | What it does not do |
+|---|---|---|
+| Speech to sign (hearing to deaf) | Streaming STT, then morphological analysis (Korean) or rules (English) to a gloss sequence, then retrieval of dictionary clips with rule-based grammar markers, intensity and mouthing, rendered as an SVG avatar with captions | Generate novel signs, or model sign language grammar beyond the listed rules |
+| Sign to text (deaf to hearing) | Isolated sign recognition (ISLR): signs are segmented from the live keypoint stream and each segment is classified into one gloss | Continuous sign language translation (SLT) into full sentences |
+| Multimodal cues for the deaf user | Speaker label (camera mouth movement and voice embedding), speaker direction (face position in the camera, or SRP-PHAT from four microphones), haptic direction cue | Emotion recognition (no speech emotion model is used in VOVI 2.0) |
+
+## 4. System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Hearing["Hearing user's glasses"]
+        CAM[Camera, ESP32-CAM or laptop webcam]
+        HD[Text display]
+    end
+    subgraph Laptop["Laptop (all computation, CPU only)"]
+        VAD[Energy VAD] --> STT[STT: SenseVoice ko / Whisper small.en en]
+        STT --> GL[Gloss conversion]
+        GL --> SP[Sign player: dictionary retrieval, NMM, intensity, mouthing]
+        SP --> RD[SVG avatar renderer]
+        STT --> SPK[Speaker ID: CAM++ and mouth movement]
+        MP[MediaPipe Holistic 15 fps] --> SEG[Sign segmentation] --> CLS[ONNX Transformer classifier]
+    end
+    subgraph Deaf["Deaf user's glasses"]
+        MIC[Microphone or 4-mic array]
+        DD[LCD: avatar and caption]
+        HAP[Two vibration motors]
+    end
+    MIC --> VAD
+    RD --> DD
+    SPK --> DD
+    SPK --> HAP
+    CAM --> MP
+    CLS --> HD
+```
+
+| Layer | Implementation | Code |
+|---|---|---|
+| Laptop application | Camera and microphone capture, HUD composition, display modes (laptop, transparent, passthrough, glasses preview) | [vovi_hud/app.py](vovi_hud/app.py) |
+| Speech to sign | STT, gloss conversion, grammar markers, sign player, renderer | [vovi_hud/](vovi_hud/), [vovi_hud/sign/](vovi_hud/sign/) |
+| Sign recognition | Keypoint extraction, training, live segmentation | [vovi_recog/](vovi_recog/) |
+| Evaluation | STT, denoising, overlap, speaker ID, latency, viewpoint benchmarks | [vovi_eval/](vovi_eval/), [results/](results/) |
+| Hardware | Glasses CAD, wiring, firmware (ESP32-S3 Super Mini roles 0/1, ESP32-CAM) | [hardware/glasses/README.md](hardware/glasses/README.md) |
+| Breadboard demonstration | Speech to sign avatar on the VOVI-1.0 dual-OLED board | [Demonstration/oled_sign_demo/README.md](Demonstration/oled_sign_demo/README.md) |
+
+The original pipeline figure from the paper draft (Korean labels):
+
+![Pipeline of both directions (paper figure 1, Korean labels)](paper/figures/fig1_pipeline.png)
+
+## 5. KSL and ASL Processing
+
+**Speech recognition.** Korean uses SenseVoice-Small (int8, sherpa-onnx); English uses faster-whisper `small.en` with beam size 5. SenseVoice was chosen for Korean because it was the most accurate and fastest engine on the Korean benchmarks (Section 11). For English, SenseVoice was more noise-robust on native speech, but it failed on Korean-accented English synthesized with a macOS voice, which Whisper `small.en` transcribed almost correctly; Whisper `small.en` is therefore the English default. SenseVoice's Korean output splits particles and endings from their stems, so the text is re-spaced with the Kiwi morphological analyzer. An energy VAD closes an utterance after 700 ms of silence.
+
+**Gloss conversion.** Korean text is analyzed into morphemes with `kiwipiepy` and mapped to KSL glosses with rules (for example, `-습니다` produces no sign, and noun or root + `하다` uses the verb's sign). English uses rules: time words move to the front and wh-words to the end, pronouns become pointing (IX), and dummy subjects such as "it" in "It is hot" are not signed. Synonym tables map words without a dictionary entry to existing glosses; short out-of-vocabulary nouns can be fingerspelled.
+
+**Sign dictionaries.** All dictionaries consist of keypoint clips extracted from public video datasets:
+
+| Language | Source | Clips used | Selection |
+|---|---|---|---|
+| ASL | ASL Citizen (83,399 videos, 2,731 glosses, 52 signers) | 2,710 of 2,731 (21 excluded with tracking score below 0.3) | Up to three candidate videos per gloss tracked with MediaPipe Holistic; the video with the highest share of frames showing shoulders, hands and face is kept |
+| KSL | AI-Hub sign language video dataset (OpenPose keypoints) | 3,022 (2,771 words + 251 segments cut from sentences) | Sign intervals cut using morpheme labels; signers with high hand-detection rates preferred |
+| KSL | 공유마당 "일상생활 수어" and "전문용어 수어" (CC BY) | 3,152 | 1080p frontal videos tracked with Holistic and FaceLandmarker |
+
+KSL total: 6,174 clips. Licenses and data acquisition steps are documented in the Korean guide below and in [PAPER.md](PAPER.md).
+
+## 6. Sign Language Recognition
+
+The sign-to-text direction is isolated sign recognition (ISLR), implemented in [vovi_recog/](vovi_recog/).
+
+- **Input:** MediaPipe Holistic keypoints at 15 fps (body, both hands; the face can be added), normalized relative to the shoulders.
+- **Model:** linear projection, a 4-layer Transformer encoder (d = 256), masked mean pooling, and a softmax over glosses. Each sign is resampled to 64 frames. Training: 80 epochs, batch size 128, learning rate 0.001.
+- **Inference:** ONNX Runtime on CPU, about 6 ms per sign.
+- **Live segmentation:** a sign is segmented while the hands are raised; a label is shown when its probability is at least 0.2 and the segment is at least 5 frames long.
+- **Evaluation protocol:** ASL Citizen official split, in which the 11 test signers do not appear in training. Vocabulary subsets of 100, 300, 500 and 800 glosses (each nested in the next) and the full 2,731 glosses.
+
+Results are in [Section 13.4](#134-sign-recognition).
+
+## 7. Parametric SVG Avatar Rendering
+
+The avatar is drawn as SVG from the keypoints at every frame ([vovi_hud/sign/svgrender.py](vovi_hud/sign/svgrender.py)). A `Style` object sets the level of detail separately for the hands, the body and the face, and presets (`sketch`, `full`, `manual_only`, `nmm_plain`, `cartoon`) combine them. For each level the renderer reports two complexity measures: the number of drawn primitives and the ink coverage (fraction of non-background pixels). A neon color mode is used for transparent displays, where black renders as transparent.
+
+![Channel simplification levels with primitive counts and ink coverage (top row), sentence-type facial markers (bottom left) and motion augmentation (bottom right); Korean labels](paper/figures/fig14_renderer.png)
+
+In the top row of the figure, the full skeleton uses 114 primitives (8.1% ink), the default `sketch` style 38 (7.0%), the hands-only condition without a face channel 31 (6.8%), and hands drawn as points 19 (6.6%). These are measures of drawing complexity only; whether simpler levels are easier to understand has not been tested with signers.
+
+## 8. Manual and Non-Manual Linguistic Markers
+
+**Manual channel.** Signs are retrieved dictionary clips joined by interpolated transitions. Motion augmentation scales trajectory, depth and impact (for example ×1.3) to express emphasis.
+
+**Sentence-type non-manual markers (rule-based, [vovi_hud/sign/grammar.py](vovi_hud/sign/grammar.py)).** For KSL, eight sentence types are classified from the Korean sentence ending and mapped to markers following the National Institute of Korean Language KSL grammar:
+
+| KSL sentence type | Non-manual marker |
+|---|---|
+| Declarative | Head nod |
+| Wh-question | Raised eyebrows, widened eyes |
+| Yes/no question | Raised eyebrows, widened eyes, chin tuck |
+| Imperative | Movement scaled ×1.2 |
+| Propositive | Head bow |
+| Exclamative | Widened eyes, rounded mouth |
+| Negation | Head shake starting 0.4 s before the hands |
+| Conditional | Raised eyebrows and a 0.35 s pause |
+
+For ASL, the head shake of negation spans only from the negator to the end of its clause, and the furrowed brows of a wh-question cover only the last two signs when the question has four or more signs (tested in `tests/test_asl_scope.py`).
+
+**Intensity.** Degree adverbs (for example 엄청, 너무, "very", "really") multiply the intensity of the next sign by 1.35, and downtoners (조금, "a little") by 0.7. From the audio, pitch and loudness are converted to per-word z-scores after removing the sentence-level declination trend with a Theil–Sen slope, so that the first word is not always marked as emphasized.
+
+**Mouthing.** Korean syllables (English vowel letters) are mapped to four mouth shapes: open, rounded, spread and closed.
+
+## 9. Speaker Identification
+
+Two cues identify who is speaking ([vovi_hud/speaker.py](vovi_hud/speaker.py)):
+
+- **Voice:** a CAM++ speaker embedding is computed in parallel with STT and compared by cosine similarity to enrolled speakers (threshold 0.55) and to speakers already seen in the session (threshold 0.45). Unknown voices are labeled Speaker A, B, and so on.
+- **Camera:** mouth movement from FaceMesh indicates which visible face is talking. The position of that face in the image (within the camera's ±39° horizontal field of view) is the speaker direction used by the running system.
+
+CAM++ was chosen over WeSpeaker ResNet34 based on the benchmark in [Section 13.3](#133-speaker-identification-public-data-simulated-session), and the two thresholds were set with a simulated meeting session.
+
+## 10. Overlapping Speech Processing
+
+When two people talk at once, STT on the mixture fails. VOVI 2.0 evaluates gated separation: an overlap detector (pyannote `segmentation-3.0`, overlap probability ≥ 0.3) decides when to run Conv-TasNet separation, and non-overlapping speech is passed through unchanged. It is compared with no processing, VAD-based turn splitting, separating everything, and an oracle that uses the clean sources ([vovi_eval/overlap.py](vovi_eval/overlap.py)). This pipeline is evaluated offline only; it is not part of the live application.
+
+## 11. Speech Recognition Benchmarking
+
+The STT benchmark ([vovi_eval/](vovi_eval/)) compares engines on read and spontaneous Korean and English speech, with additive noise at fixed SNR. All runs use the same laptop CPU (Intel i7-7820HQ, no GPU).
+
+| Item | Setting |
+|---|---|
+| Korean datasets | Zeroth-Korean (read, CC BY 4.0), FLEURS ko (read, CC BY 4.0), Pansori-TEDxKR (spontaneous talks, CC BY-NC-ND 4.0) |
+| English datasets | LibriSpeech test-clean (read), FLEURS en (read), AMI headset (spontaneous meetings, CC BY 4.0) |
+| Noise | DEMAND OMEETING (meeting) and a cafe recording, mixed at clean, 5 dB and 0 dB SNR; speech level normalized to −20 dBFS |
+| Sample size | 40 utterances per dataset and condition (`multi_v1`); 20 in the earlier pilot |
+| Engines | SenseVoice-Small int8; Whisper `small` (beam 5); Whisper `small.en` (English); a Korean streaming Zipformer |
+| Metrics | CER for Korean, WER for English, real-time factor (RTF = processing time / audio duration) |
+
+Front-end speech enhancement (GTCRN, DPDFNet2, spectral subtraction) was evaluated in front of SenseVoice in `denoise_v1`.
+
+## 12. Noise Robustness and Latency
+
+Noise robustness is measured with the synthetic mixtures above (Section 13.1). Latency was measured per pipeline stage by replaying 30 Zeroth test utterances through the live code path on the same CPU (`results/latency/latency_stages.json`), and separately from live microphone sessions recorded in the application's logs (reported in [PAPER.md](PAPER.md) section 7.4; the logs are not part of the repository). The two measurements start their clocks at different points and are reported separately in Section 13.5.
+
+## 13. Experimental Results
+
+Each result is labeled by evaluation type:
+
+- **Public data:** public recordings, unmodified.
+- **Synthetic:** public recordings with added noise, artificial overlap, or simulated camera perturbations.
+- **Oracle-assisted:** part of the pipeline uses ground-truth information.
+- **End-to-end:** the full live code path, timed.
+
+No result below involves human participants.
+
+### 13.1 Speech recognition (public data and synthetic noise)
+
+Source: [results/stt/multi_v1/summary.csv](results/stt/multi_v1/summary.csv). Error rate in percent (CER for Korean, WER for English) at clean / meeting noise 5 dB / meeting noise 0 dB; n = 40 per cell.
+
+| Dataset | SenseVoice | Whisper small (b5) | Whisper small.en (b5) | Zipformer |
+|---|---|---|---|---|
+| Zeroth (ko, read) | **1.86** / **8.65** / **23.44** | 10.82 / 24.40 / 51.38 | – | 60.22 / 67.79 / 85.04 |
+| FLEURS (ko, read) | 8.10 / **11.08** / **18.11** | **6.66** / 12.31 / 30.05 | – | 21.74 / 34.52 / 53.86 |
+| Pansori (ko, spontaneous) | **4.19** / **13.49** / **31.47** | 4.65 / 16.74 / 43.57 | – | 20.31 / 36.12 / 61.24 |
+| LibriSpeech (en, read) | 3.52 / **7.27** / **15.68** | 4.09 / 8.18 / 23.41 | **3.07** / 7.50 / 25.80 | – |
+| FLEURS (en, read) | 8.98 / **15.92** / **29.29** | 9.08 / **15.92** / 46.12 | **5.82** / 18.57 / 43.06 | – |
+| AMI (en, spontaneous) | 23.69 / **46.18** / **70.28** | 26.51 / 56.22 / 78.92 | **23.09** / 52.61 / 75.90 | – |
+
+SenseVoice ran at RTF ≈ 0.06 on Zeroth, against about 0.49 for Whisper small. On Korean, SenseVoice had the lowest error in 8 of 9 cells; in clean English, Whisper `small.en` was lowest. Spontaneous speech in 0 dB meeting noise remains difficult for every engine (31–79% error).
+
+![Korean STT error by noise condition (paper figure 5, Korean labels)](paper/figures/fig5_stt_ko.png)
+
+**Speech enhancement front end (synthetic).** Source: [results/stt/denoise_v1/summary.csv](results/stt/denoise_v1/summary.csv), SenseVoice, n = 40. Enhancement increased the error rate at 0 dB rather than reducing it, so the live system uses no denoiser.
+
+| Front end | Zeroth meeting 0 dB | Zeroth cafe 0 dB | FLEURS meeting 0 dB |
+|---|---|---|---|
+| None | **23.44** | **26.68** | **18.11** |
+| GTCRN | 48.02 | 48.26 | 30.85 |
+| DPDFNet2 | 44.29 | 46.33 | – |
+| Spectral subtraction | – | – | 24.67 |
+
+### 13.2 Overlapping speech (synthetic mixtures, partly oracle-assisted)
+
+Source: [results/overlap/ovl_v1/summary.csv](results/overlap/ovl_v1/summary.csv). Two utterances mixed at 0 dB signal-to-interference ratio with 0–100% temporal overlap; n = 40 pairs; SenseVoice STT; concatenated minimum-permutation CER (cpCER, %). For the VAD and gated methods, assigning each output turn to a speaker used the ground-truth labels, so those rows are oracle-assisted in that step. The oracle row transcribes the clean sources.
+
+| Method | Zeroth 0% | 25% | 50% | 100% | FLEURS 0% | 25% | 50% | 100% |
+|---|---|---|---|---|---|---|---|---|
+| No processing | 85.6 | 81.2 | 74.9 | 59.2 | 86.2 | 81.7 | 74.6 | 62.2 |
+| VAD turn split | **6.0** | 52.0 | 55.1 | 58.4 | **18.5** | 39.0 | 48.8 | 60.6 |
+| Conv-TasNet on everything | 29.4 | 26.6 | 28.4 | **22.8** | 29.2 | 26.2 | 22.4 | 23.4 |
+| Gated (detect, then separate) | 7.0 | **23.4** | **24.0** | 26.8 | 18.9 | **22.8** | **21.2** | **21.7** |
+| Oracle clean sources | 3.0 | | | | 9.9 | | | |
+
+Overlap detection on FLEURS at 50% overlap: precision 0.762, recall 0.89, F1 0.821, 2.74 s of false alarms per minute.
+
+![Overlapping speech results (paper figure 8, Korean labels)](paper/figures/fig8_overlap.png)
+
+### 13.3 Speaker identification (public data, simulated session)
+
+Source: [results/speaker/spk_v1/summary.csv](results/speaker/spk_v1/summary.csv). Values at test-segment lengths of 1 s / 2 s / 3 s where three values are given.
+
+| Dataset (speakers) | Model | EER (%) | Closed-set top-1 (%) | Open-set accuracy (%) |
+|---|---|---|---|---|
+| Zeroth (10) | CAM++ | 1.43 / 0 / 0 | 100 | 97.1 (2 s) |
+| Zeroth (10) | WeSpeaker ResNet34 | 11.43 / 3.02 / 1.43 | 81.4 / 94.3 / 98.6 | – |
+| LibriSpeech (40) | CAM++ | 1.35 / 1.07 / 0.36 | 98.9 / 99.6 / 99.6 | 85.7 / 90.0 / 96.1 |
+| LibriSpeech (40) | WeSpeaker ResNet34 | 8.6 / 6.1 / 5.7 | 80.4–91.1 | – |
+
+In a simulated meeting session built from the same recordings, the chosen thresholds (enrolled 0.55, session 0.45) labeled enrolled speakers with 0.90 accuracy, mislabeled no unenrolled speaker as an enrolled one, and produced 8 session clusters for 7 true speakers, with unknown-speaker cluster purity 1.00 ([results/speaker/spk_v1/session_sim.md](results/speaker/spk_v1/session_sim.md)).
+
+### 13.4 Sign recognition
+
+**ASL, unseen signers (public data).** ASL Citizen official split, 11 test signers not seen in training; keypoints without the face unless noted. Source: [PAPER.md](PAPER.md) section 7.9 (the model summary files are kept locally and are not in the repository).
+
+| Vocabulary | Test videos | Top-1 (%) | Top-5 (%) |
+|---|---|---|---|
+| 100 | 1,231 | 84.16 | 95.94 |
+| 300 | 3,654 | 82.40 | 94.42 |
+| 500 | 6,085 | 80.82 | 94.00 |
+| 800 | 9,719 | 76.08 | 92.10 |
+| 2,731 (full) | 32,941 | 68.90 | 88.84 |
+
+Adding face keypoints lowered top-1 accuracy (100 glosses: 78.72%; 500: 74.23%). Training with simulated camera shake and per-frame shoulder stabilization, intended for the head-mounted camera, kept accuracy at the original viewpoint (500 glosses: 81.12% with shake augmentation, 81.48% with shake augmentation and stabilization). In a simulation of live segmentation on 600 test videos ([PAPER.md](PAPER.md) section 7.10), 79.0% of videos produced the correct label (78.8% for whole-clip classification), 84.5% of displayed labels were correct, 6.5% produced no label and 2.3% produced more than one.
+
+![ASL accuracy by vocabulary size and under simulated viewpoint changes (paper figure 10, Korean labels)](paper/figures/fig10_recog.png)
+
+**Head-mounted viewpoint (synthetic perturbations).** Source: [results/recog_viewpoint/summary.csv](results/recog_viewpoint/summary.csv). The 500-gloss model on 600 unseen-signer test videos, with the hearing user's camera simulated by perturbing the keypoints.
+
+| Condition | Top-1 (%) |
+|---|---|
+| Original | 82.33 (95% CI 79.1–85.2) |
+| 320 px resolution | 80.17 |
+| Far distance | 80.17 |
+| 320 px and far | 75.33 |
+| Head-motion jitter | 67.50 |
+| 15° side view | 50.00 |
+| 30° side view | 13.17 |
+| 320 px, far and jitter | 42.17 |
+
+Side views and camera shake, not resolution or distance, were the main sources of error. These are simulated perturbations; frames from the actual ESP32-CAM have not been evaluated, and the shake-robust models were not re-evaluated under these perturbations.
+
+**KSL, small-data setting (public data).** Trained on AI-Hub signers and tested on one unseen 공유마당 signer with one video per gloss. Source: [PAPER.md](PAPER.md) section 7.12.
+
+| Vocabulary (test videos) | 1 training signer | 4 | 8 | 16 |
+|---|---|---|---|---|
+| 300 (157) | 30.57 | 36.94 | 42.68 | 43.31 |
+| 880 (419) | 34.37 | 40.10 | 41.05 | 44.15 |
+| 2,771 (420) | 25.71 | 35.24 | 37.62 | 41.90 |
+
+Top-1 accuracy in percent; top-5 with 16 signers was 57.3 / 54.4 / 52.9. KSL recognition is far below ASL, which is consistent with the much smaller number of signers per gloss.
+
+![KSL accuracy by number of training signers (paper figure 12, Korean labels)](paper/figures/fig12_ksl.png)
+
+### 13.5 Latency (end-to-end, CPU only)
+
+Source: [results/latency/latency_stages.json](results/latency/latency_stages.json). Intel i7-7820HQ without GPU; 30 Zeroth test utterances replayed through the live code path; medians unless noted.
+
+| Stage | Time |
+|---|---|
+| VAD end-of-speech wait (fixed) | 700 ms |
+| STT (SenseVoice, RTF 0.064) | 697 ms |
+| Speaker embedding (parallel with STT, no added wait) | 166 ms |
+| Prosody features | 102 ms |
+| Gloss conversion / reordering / first avatar frame | 26 / 30 / 32 ms |
+| Speech end to caption | 1,516 ms (p95 1,908) |
+| Speech end to first sign frame | 1,605 ms (p95 1,997) |
+| Per-frame HUD rendering / glasses neon frame | 25 / 28 ms |
+
+Sign-to-text direction (13 AI-Hub frontal clips, 2,791-gloss KSL model): keypoint tracking 43.8 ms per frame, end-of-sign wait 533 ms, classification 8.6 ms, sign end to text 586 ms (median).
+
+In live microphone sessions measured from the end of VAD instead of from the end of speech (n = 26, [PAPER.md](PAPER.md) section 7.4), the median time to caption was 0.39 s and to the first sign 0.55 s. A latency figure of 45.06 s to 1.48 s that appears in earlier project materials belongs to VOVI-1.0 and is not supported by data in this repository.
+
+![Latency by stage (paper figure 9, Korean labels)](paper/figures/fig9_latency.png)
+
+## 14. Current Prototype Status and Limitations
+
+Status labels follow the table in [PAPER.md](PAPER.md) section 0.
+
+| Component | Status |
+|---|---|
+| Laptop application, speech to KSL/ASL avatar with captions | Built; latency measured |
+| Isolated sign recognition (ASL, KSL) and live segmentation | Built; measured offline on public data |
+| Speaker ID (CAM++, camera mouth movement) | Built; measured on public data and a simulated session |
+| Gated overlap separation | Built and measured offline; not in the live application |
+| Breadboard demonstration on the VOVI-1.0 board (ESP32-S3, four INMP441 microphones over USB, two OLEDs, four motors) | Korean speech to KSL avatar confirmed on 2026-11-27; all four motors confirmed working on 2026-11-28; English from the board microphone not tested |
+| Two glasses (3M 1611 safety-glasses frame, 1.69-inch LCD 12 cm in front of the right eye, ESP32-S3 Super Mini; ESP32-CAM for the hearing user) | Designed; firmware compiles; laptop side verified with an emulator; tests on the assembled glasses not reported |
+| Four-microphone SRP-PHAT direction (360°) | Implemented; checked only with a synthetic-noise emulator |
+| See-through optical module (virtual image at 1.5 m) | Designed only |
+| Studies with deaf and hearing participants (avatar comprehension, haptic perception, conversation) | Planned; require IRB approval, being designed with a university HCI laboratory |
+
+Limitations:
+
+- **No human evaluation.** Comprehension of the avatar and its non-manual markers, usefulness of the haptic cue, and conversational usability have not been measured. Renderer complexity numbers are drawing measures, not comprehension measures.
+- **Isolated signs only.** The sign-to-text direction classifies one sign at a time and does not translate continuous signing. KSL accuracy on an unseen signer is 26–44% top-1.
+- **Retrieval-based production.** Signs outside the dictionary fall back to text cards or fingerspelling, and grammar beyond the rule set in Section 8 is not modelled. The KSL and ASL rules have not been reviewed by native signers in a recorded study.
+- **Synthetic conditions.** Noise, overlap and viewpoint experiments use artificial mixtures or keypoint perturbations; speaker assignment in the overlap experiment uses ground-truth labels.
+- **Hardware.** The current near-eye LCD is opaque and covers about 13° of the right eye's field of view. Weight, battery life and wireless latency of the glasses have not been measured. Speaker direction in the running system comes from the camera image; the microphone-array estimate has not been tested on hardware.
+
+AI assistance: most commits in this repository were made with the Claude Code assistant and carry a `Co-Authored-By` trailer; the video materials have a separate disclosure in [video/movenow/DISCLOSURE.md](video/movenow/DISCLOSURE.md).
+
+---
+
 # VoVi HUD — 노트북 프로토타입
 
 > 연구: **VOVI: Two-way Multimodal Live Sign Language Translator Glasses**
@@ -17,7 +364,7 @@ python3.12 -m venv .venv
 ## 실행
 
 ```bash
-cd /Users/minjoolee/Desktop/ISEF/VOVI-2.0
+cd VOVI-2.0   # repository root
 .venv/bin/python -m vovi_hud.app                # 카메라 + 마이크 (STT: 한국어 SenseVoice, 영어 Whisper small.en)
 .venv/bin/python -m vovi_hud.app --no-mic       # 카메라만, SPACE로 테스트 문장 입력
 .venv/bin/python -m vovi_hud.app --partials                     # 말하는 중 중간 자막 (SenseVoice라 부담 적음)
@@ -103,11 +450,11 @@ AI-Hub 「수어 영상」 데이터셋의 **키포인트(OpenPose JSON)와 형�
 
 ```bash
 # 1) 무엇이 들어 있는지 확인만 (파일 안 씀)
-.venv/bin/python -m vovi_hud.sign.aihub ~/Downloads/수어영상 --words-file data/aihub_vocab_demo.txt --dry-run
+.venv/bin/python -m vovi_hud.sign.aihub path/to/수어영상 --words-file data/aihub_vocab_demo.txt --dry-run
 # 2) 시연용 어휘 변환 → data/signs/*.json
-.venv/bin/python -m vovi_hud.sign.aihub ~/Downloads/수어영상 --words-file data/aihub_vocab_demo.txt
+.venv/bin/python -m vovi_hud.sign.aihub path/to/수어영상 --words-file data/aihub_vocab_demo.txt
 # 전체 단어 / 문장 영상에서도 형태소 단위로 잘라오기
-.venv/bin/python -m vovi_hud.sign.aihub ~/Downloads/수어영상 --include-sentences
+.venv/bin/python -m vovi_hud.sign.aihub path/to/수어영상 --include-sentences
 ```
 
 | 단계 | 처리 |
@@ -241,7 +588,7 @@ logs/latency_*.csv  발화 종료 → 자막 / 수어 시작까지 지연 기록
 2. 동시에 iPhone: **Live Link Face** 앱 → *Live Link (ARKit)* 모드 → 녹화. 노트북 카메라 바로 아래에 세워 얼굴 정면을 향하게. **시작할 때 눈을 세게 두 번 깜빡이기**(자동 시간 맞춤용).
 3. 테이크의 CSV를 맥으로 옮긴 뒤:
    ```bash
-   .venv/bin/python -m vovi_hud.sign.livelink 회의 ~/Downloads/take.csv
+   .venv/bin/python -m vovi_hud.sign.livelink 회의 path/to/take.csv
    ```
    눈 깜빡임 신호의 상호상관으로 시간차를 자동 계산해 클립 프레임마다 `nmm`, `head`를 붙인다(수동: `--offset 0.4`). 고개 좌우가 반대로 나오면 `--flip-yaw`.
 
